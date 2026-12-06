@@ -46,16 +46,26 @@ function setup() {
       untilLaidOut,
     }),
   )
-  return { e: result, g, seen }
+  return { e: result, g, seen, mapEl }
 }
 
 describe('useMapExport', () => {
+  it('says so when the map cannot be captured, instead of doing nothing', async () => {
+    const { e, mapEl } = setup()
+    mapEl.innerHTML = ''
+    e.exportOpen.value = true
+    await e.exportMap({ format: 'png', theme: 'dark', direction: 'RIGHT' })
+    expect(e.exportError.value).not.toBe('')
+    expect(e.exportOpen.value).toBe(true)
+    expect(vi.mocked(download)).not.toHaveBeenCalled()
+  })
+
   it('saves the data as JSON without laying the map out', async () => {
     const { e, seen } = setup()
     e.exportOpen.value = true
     await e.exportMap({ format: 'json', theme: 'dark', direction: 'RIGHT' })
     const [content, name] = vi.mocked(download).mock.calls[0]!
-    expect(JSON.parse(content).topology.nodes[0].id).toBe('dev:ap')
+    expect(JSON.parse(content as string).topology.nodes[0].id).toBe('dev:ap')
     expect(name).toMatch(/\.json$/)
     expect(seen).toEqual([])
     expect(e.exportOpen.value).toBe(false)
