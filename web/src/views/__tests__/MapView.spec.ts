@@ -307,7 +307,7 @@ describe('MapView', () => {
     await w.get('form#export-form').trigger('submit')
     await flushPromises()
     const [content, name] = vi.mocked(download).mock.calls[0]!
-    expect(JSON.parse(content).topology.nodes[0].id).toBe('dev:fw')
+    expect(JSON.parse(content as string).topology.nodes[0].id).toBe('dev:fw')
     expect(name).toMatch(/^omini-map-\d{4}-\d{2}-\d{2}\.json$/)
     w.unmount()
   })
@@ -343,7 +343,7 @@ describe('MapView', () => {
       drawn = [...viewport.querySelectorAll('.vue-flow__node')].map((n) =>
         n.getAttribute('data-id')!,
       )
-      return 'data:image/png;base64,'
+      return new Blob([], { type: 'image/png' })
     })
     const router = createRouter({
       history: createMemoryHistory(),
