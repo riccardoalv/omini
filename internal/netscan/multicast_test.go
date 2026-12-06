@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -99,5 +100,48 @@ func TestSSDP(t *testing.T) {
 	}
 	if !reflect.DeepEqual(a, want) {
 		t.Fatalf("announce = %+v", a)
+	}
+}
+
+// mdnsBroken is an mDNS response with one record whose header is valid but
+// whose data cannot be read: rdata is the record's data as sent (a length
+// that does not fit its type, or a name pointing to itself), in the answer or
+// the additional section.
+func mdnsBroken(typ dnsmessage.Type, rdata []byte, additional bool) []byte {
+	msg := []byte{0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0} // response, 1 answer
+	if additional {
+		msg[7], msg[11] = 0, 1 // 1 additional instead
+	}
+	msg = append(msg, 4, 'h', 'o', 's', 't', 5, 'l', 'o', 'c', 'a', 'l', 0)
+	msg = append(msg, byte(typ>>8), byte(typ), 0, 1, 0, 0, 0, 120, byte(len(rdata)>>8), byte(len(rdata)))
+	return append(msg, rdata...)
+}
+
+// A device that sends a record its type cannot hold must not hang the scan:
+// the parser used to read the same record again forever.
+func TestParseMDNSBrokenRecord(t *testing.T) {
+	selfPointer := []byte{0xc0, 0x18} // a name pointing to itself (offset 24)
+	cases := map[string][]byte{
+		"A":   {192, 168, 1},
+		"PTR": selfPointer,
+		"TXT": {9, 'm'},
+		"SRV": {0, 0, 0, 0},
+	}
+	types := map[string]dnsmessage.Type{
+		"A": dnsmessage.TypeA, "PTR": dnsmessage.TypePTR, "TXT": dnsmessage.TypeTXT, "SRV": dnsmessage.TypeSRV,
+	}
+	for name, rdata := range cases {
+		for _, additional := range []bool{false, true} {
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				parseMDNS(mdnsBroken(types[name], rdata, additional))
+			}()
+			select {
+			case <-done:
+			case <-time.After(2 * time.Second):
+				t.Errorf("%s record (additional=%v): parseMDNS does not return", name, additional)
+			}
+		}
 	}
 }
