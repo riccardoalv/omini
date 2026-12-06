@@ -293,7 +293,9 @@ The results are in the **DNS & DHCP** tab of the map's menu (☰), and problems
 become alerts.
 
 - **DHCP**: on each network this server is on, Omini asks for an address
-  (DHCPDISCOVER, broadcast) and collects the offers. It never sends a
+  (DHCPDISCOVER, broadcast; again every 750 ms while nobody answers, as a
+  DHCP client does, asking for an answer to its own MAC so a Wi-Fi interface
+  gets it too) and collects the offers. It never sends a
   REQUEST, so no address is taken, and it asks with its own MAC: the server
   offers the address Omini already has, not one of its pool. No offer is the
   `dhcp_no_offer` alert, unless a router that serves DHCP reports its DHCP
