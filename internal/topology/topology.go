@@ -582,8 +582,12 @@ func (b *builder) addNeighborEdges(id string) {
 }
 
 func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
+	direct := lldpPorts(d.Neighbors)
 	for i := range d.Neighbors {
 		nb := &d.Neighbors[i]
+		if direct[nb.LocalPort] && flooded(nb) {
+			continue
+		}
 		target := b.lookup(nb)
 		if target == "" {
 			target = b.addUnmanaged(nb)
@@ -628,6 +632,28 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 			b.uplinks[portKey{target, remotePort}] = id
 		}
 	}
+}
+
+// lldpPorts are the ports with an LLDP neighbor. LLDP is never forwarded by a
+// bridge, so that neighbor is the one at the other end of the cable.
+func lldpPorts(nbs []model.Neighbor) map[string]bool {
+	out := map[string]bool{}
+	for i := range nbs {
+		if model.Deref(nbs[i].Protocol) == model.NeighborProtocolLldp {
+			out[nbs[i].LocalPort] = true
+		}
+	}
+	return out
+}
+
+// flooded: the neighbor was found by a protocol that bridges forward (CDP,
+// MNDP), so on a port that also has an LLDP neighbor it is further away.
+func flooded(nb *model.Neighbor) bool {
+	switch model.Deref(nb.Protocol) {
+	case model.NeighborProtocolCdp, model.NeighborProtocolMndp:
+		return true
+	}
+	return false
 }
 
 // isPhone: the neighbor announces itself as a telephone (LLDP capabilities)

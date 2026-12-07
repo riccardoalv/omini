@@ -216,6 +216,10 @@ tested with fixtures). The rules that are easy to break:
   VRRP/CARP virtual MACs are never clients.
 - **An unmanaged switch beside a device** is drawn when a switch port has
   clients the device behind it does not list as its own.
+- **LLDP beats CDP and MNDP on a port** (proposed, awaiting the
+  maintainer). Bridges forward CDP and MNDP, so a port sees every switch and
+  access point behind the next one; LLDP is never forwarded. On a port that
+  has an LLDP neighbor, the others are not links.
 - **Port-channels** are uplinks when a member is; a **site-to-site VPN** gets
   a dashed link between the two routers, each site keeping its own internet.
 
