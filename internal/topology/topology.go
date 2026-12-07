@@ -255,8 +255,10 @@ type builder struct {
 	// remote_key); reportedBy is the integration of each device record.
 	byKey      map[deviceRef]string
 	reportedBy map[*model.Device]int64
-	// self: the addresses of the machine Omini runs on (Options.Self).
-	self []string
+	// self: the addresses of the machine Omini runs on (Options.Self), and
+	// its host name (Options.SelfName).
+	self     []string
+	selfName string
 }
 
 // deviceRef is a device as its integration names it: by its key.
@@ -286,8 +288,13 @@ type Options struct {
 	// Self holds the addresses of the machine Omini runs on. A device an
 	// integration reaches at a loopback address (a local API, a socket proxy
 	// on 127.0.0.1) is that machine: it takes the one of these addresses the
-	// network sees, and so joins that machine's node.
+	// network sees, and so joins that machine's node, when it carries that
+	// machine's host name (SelfName).
 	Self []string
+	// SelfName is the host name of the machine Omini runs on (os.Hostname).
+	// A device at a loopback address with another name (a tunnel or a shim
+	// on 127.0.0.1 to another machine) stays a node of its own.
+	SelfName string
 }
 
 func Build(sources []Source) Topology { return BuildWith(sources, Options{}) }
@@ -322,7 +329,7 @@ func BuildWith(sources []Source, opts Options) Topology {
 			b.addManaged(src, &src.Devices[i])
 		}
 	}
-	b.self = opts.Self
+	b.self, b.selfName = opts.Self, opts.SelfName
 	b.adoptMACs(sources)
 	b.followMovedAddresses(sources)
 	b.mergeReports()
@@ -515,11 +522,14 @@ func (b *builder) adoptMACs(sources []Source) {
 
 // reachedLocally gives a device reported at a loopback address the address of
 // the machine Omini runs on that the network sees (a lease, a scan, ARP):
-// the integration reached that machine. Without one (Omini in a container
-// with a network of its own) it keeps its loopback address.
+// the integration reached that machine. Only a device named like that
+// machine is it (a Docker host's name is its host name): a tunnel or a shim
+// on 127.0.0.1 to another machine stays apart. Without an address seen
+// (Omini in a container with a network of its own) it keeps its loopback
+// address.
 func (b *builder) reachedLocally(n *Node, seen map[string]model.MACAddress) {
 	a, err := netip.ParseAddr(n.IP)
-	if err != nil || !a.IsLoopback() {
+	if err != nil || !a.IsLoopback() || !sameHostName(n.Device.Name, b.selfName) {
 		return
 	}
 	for _, ip := range b.self {
@@ -531,6 +541,16 @@ func (b *builder) reachedLocally(n *Node, seen map[string]model.MACAddress) {
 		n.Device, n.IP = &d, ip
 		return
 	}
+}
+
+// sameHostName: two host names name the same machine, compared by their short
+// name ("Server1.lan" is "server1"). An empty one names none.
+func sameHostName(a, b string) bool {
+	short := func(s string) string {
+		s, _, _ = strings.Cut(strings.TrimSpace(s), ".")
+		return strings.ToLower(s)
+	}
+	return short(a) != "" && short(a) == short(b)
 }
 
 func (b *builder) index(id string, d *model.Device, macs []model.MACAddress) {

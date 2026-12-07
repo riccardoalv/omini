@@ -134,7 +134,7 @@ func TestDeviceReachedOnLoopbackIsOminisMachine(t *testing.T) {
 		{IntegrationID: 8, Online: true, Devices: []model.Device{host, net}},
 	}
 	// Omini's machine: a Docker bridge address first, the LAN one after.
-	topo := BuildWith(sources, Options{Self: []string{"172.17.0.1", "192.168.1.100"}})
+	topo := BuildWith(sources, Options{Self: []string{"172.17.0.1", "192.168.1.100"}, SelfName: "Server1.lan"})
 	var hostNode *Node
 	for i, n := range topo.Nodes {
 		if n.MAC == mac {
@@ -159,10 +159,47 @@ func TestDeviceReachedOnLoopbackIsOminisMachine(t *testing.T) {
 	}
 	// Omini not on the network it scans (its own container network): no
 	// address of its machine is seen, the host keeps its loopback address.
-	topo = BuildWith(sources, Options{Self: []string{"172.18.0.5"}})
+	topo = BuildWith(sources, Options{Self: []string{"172.18.0.5"}, SelfName: "server1"})
 	for _, n := range topo.Nodes {
 		if n.ID == "dev:8:docker:127.0.0.1" && n.IP != "127.0.0.1" {
 			t.Fatalf("no address of Omini's machine seen, yet it took %s", n.IP)
 		}
 	}
+}
+
+// A device at a loopback address that is not named like Omini's machine (a
+// tunnel or a shim on 127.0.0.1 to another machine) is not that machine: it
+// keeps its own node, and two of them are not one machine either.
+func TestLoopbackDeviceNamedOtherwiseStaysApart(t *testing.T) {
+	const mac = "aa:bb:cc:00:01:00"
+	router := model.Device{
+		Key: "aa:bb:cc:00:00:01", Name: "gw", Role: model.Ptr(model.DeviceRoleRouter), Host: model.Ptr("192.168.1.1"),
+		Arp: []model.ArpEntry{{IP: "192.168.1.100", MAC: mac, Interface: model.Ptr("lan")}},
+	}
+	sources := []Source{
+		{IntegrationID: 1, Online: true, Devices: []model.Device{router}},
+		{IntegrationID: 8, Online: true, Devices: []model.Device{{Key: "docker:127.0.0.1", Name: "vps1", Host: model.Ptr("127.0.0.1")}}},
+		{IntegrationID: 9, Online: true, Devices: []model.Device{{Key: "docker:127.0.0.1", Name: "vps2", Host: model.Ptr("127.0.0.1")}}},
+	}
+	for _, name := range []string{"server1", ""} { // another name, or none known
+		topo := BuildWith(sources, Options{Self: []string{"192.168.1.100"}, SelfName: name})
+		for _, id := range []string{"dev:8:docker:127.0.0.1", "dev:9:docker:127.0.0.1"} {
+			n := nodeByID(topo, id)
+			if n == nil {
+				t.Fatalf("self %q: %s merged away", name, id)
+			}
+			if n.IP != "127.0.0.1" || n.MAC != "" {
+				t.Fatalf("self %q: %s took Omini's machine: %+v", name, id, n)
+			}
+		}
+	}
+}
+
+func nodeByID(topo Topology, id string) *Node {
+	for i := range topo.Nodes {
+		if topo.Nodes[i].ID == id {
+			return &topo.Nodes[i]
+		}
+	}
+	return nil
 }

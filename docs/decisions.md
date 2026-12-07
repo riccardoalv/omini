@@ -191,9 +191,13 @@ tested with fixtures). The rules that are easy to break:
   Docker socket proxy on `127.0.0.1`) reports it at `127.0.0.1`. The topology
   gives it the one of Omini's own addresses the network sees (a lease, a scan,
   ARP), so it merges with that machine's node by the usual MAC adoption: the
-  Docker host is the server it runs on, its networks below it. When no address
-  of Omini's machine is seen (Omini in a container with a network of its own),
-  it keeps `127.0.0.1` and stands apart. A Docker host given by name is
+  Docker host is the server it runs on, its networks below it. Only a device
+  named like Omini's machine (its host name, short and case-insensitive: a
+  Docker host's name is its host name) is that machine: a tunnel or a shim on
+  `127.0.0.1` to another machine stays a node of its own, and a loopback
+  address merges no two devices. When no address of Omini's machine is seen
+  (Omini in a container with a network of its own, or one given another host
+  name), it keeps `127.0.0.1` and stands apart. A Docker host given by name is
   reported at the address its name resolves to; a remote one is matched by
   address like any device, and one on a network Omini does not scan is a node
   of its own, its networks still below it. Their addresses on those networks

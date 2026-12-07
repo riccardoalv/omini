@@ -134,8 +134,9 @@ clients: above the fold threshold a host gathers its networks in a bubble
 ("3 container networks") and a network its containers ("12 containers");
 click to unfold, or fold any of them from its menu. The Docker host is the
 node of the machine it runs on (by its address; a socket proxy on
-`127.0.0.1` is the machine Omini runs on), so the networks hang under that
-server like ports of a switch.
+`127.0.0.1` is the machine Omini runs on when the host carries that
+machine's host name), so the networks hang under that server like ports of
+a switch.
 Their addresses inside those networks are private to the host and are not
 shown as the container's address.
 

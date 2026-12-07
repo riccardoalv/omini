@@ -364,11 +364,15 @@ func openSecret(box *secret.Box, v string) (string, error) {
 	return box.Open(v)
 }
 
-// self is this machine: the MACs and addresses of its network interfaces. In a
-// container with its own network they are the container's, which the rest of
-// the network does not see: Omini is then not found on the map.
+// self is this machine: its host name and the MACs and addresses of its
+// network interfaces. In a container with its own network they are the
+// container's, which the rest of the network does not see: Omini is then not
+// found on the map.
 func self() collector.Self {
 	var s collector.Self
+	if name, err := os.Hostname(); err == nil {
+		s.Name = name
+	}
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return s

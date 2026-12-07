@@ -123,8 +123,10 @@ same map, with no I/O, so it is tested with JSON fixtures of real networks.
    data. A device without MACs (the Proxmox API exposes none) takes the MAC its
    address has in ARP tables, leases or scans; a device without MACs at an
    address already on the map is that device. One reported at a loopback
-   address (a local API) is the machine Omini runs on: it takes the address
-   of that machine the network sees (`Options.Self`). A device inside a host
+   address (a local API) and named like the machine Omini runs on
+   (`Options.SelfName`, its host name) is that machine: it takes the address
+   of that machine the network sees (`Options.Self`); a loopback address
+   merges nothing else. A device inside a host
    (a container network, a container without an address) is indexed by its
    key only, not its name.
 2. **Center.** Routers and firewalls with a WAN are the center. A router whose

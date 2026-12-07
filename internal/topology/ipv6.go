@@ -34,13 +34,14 @@ func IsIPv6(s string) bool {
 }
 
 // mergeable: an address that tells which machine it is: anything but an
-// IPv6 link-local address.
+// IPv6 link-local address or a loopback one (every machine has 127.0.0.1:
+// two devices reached there are not one machine for it).
 func mergeable(ip string) bool {
 	if ip == "" {
 		return false
 	}
 	a, err := netip.ParseAddr(ip)
-	return err != nil || !a.Is6() || !a.IsLinkLocalUnicast()
+	return err != nil || (!a.IsLoopback() && (!a.Is6() || !a.IsLinkLocalUnicast()))
 }
 
 // GlobalIPv6 are the addresses of ips6 that are not link-local (global and

@@ -566,7 +566,8 @@ internal) with every running container linked to the networks it is on
 host's services. Stopped containers are always the host's services. The
 Docker host merges with the node of the machine it runs on: by its address,
 by the address its name resolves to, or, for a local socket proxy on
-`127.0.0.1`, as the machine Omini runs on. Read-only.
+`127.0.0.1`, as the machine Omini runs on (when the host's name is that
+machine's host name). Read-only.
 
 **Account:** never expose the Docker socket itself. Put a read-only socket
 proxy in front of it (for example `tecnativa/docker-socket-proxy` with
