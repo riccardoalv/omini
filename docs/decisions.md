@@ -216,6 +216,12 @@ tested with fixtures). The rules that are easy to break:
   VRRP/CARP virtual MACs are never clients.
 - **An unmanaged switch beside a device** is drawn when a switch port has
   clients the device behind it does not list as its own.
+- **A link to a tunnel's end lands on its interface** (proposed, awaiting the
+  maintainer): a declared link (`protocol: other`) without a `remote_port`
+  whose `remote_ip` is the address of one interface of the device it names
+  (not its main address) is on that interface. A host on another site names
+  the router's end of the tunnel it is reached through (`10.99.0.2` on
+  `wg-vps1`) and hangs under that interface.
 - **Port-channels** are uplinks when a member is; a **site-to-site VPN** gets
   a dashed link between the two routers, each site keeping its own internet.
 
