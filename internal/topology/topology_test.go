@@ -1215,3 +1215,45 @@ func TestClientLabelFromDNSReservationAndLeases(t *testing.T) {
 		}
 	}
 }
+
+// CDP and MNDP cross switches (a bridge floods them), LLDP does not: on a port
+// that has an LLDP neighbor, what CDP or MNDP alone reports there is further
+// away, not a link of that port.
+func TestFloodedNeighborsAreNotLinks(t *testing.T) {
+	dev := func(name, mac string, nbs ...model.Neighbor) model.Device {
+		return model.Device{Key: mac, Name: name, MACs: []model.MACAddress{model.MACAddress(mac)}, Neighbors: nbs}
+	}
+	nb := func(port, mac string, proto model.NeighborProtocol) model.Neighbor {
+		return model.Neighbor{LocalPort: port, RemoteMAC: model.Ptr(model.MACAddress(mac)), Protocol: model.Ptr(proto)}
+	}
+	ap := dev("ap", "aa:00:00:00:00:01",
+		nb("ether1", "aa:00:00:00:00:02", model.NeighborProtocolLldp),
+		nb("ether1", "aa:00:00:00:00:03", model.NeighborProtocolCdp),
+		nb("ether1", "aa:00:00:00:00:04", model.NeighborProtocolMndp),
+	)
+	alone := dev("sw2", "aa:00:00:00:00:05", nb("ge1", "aa:00:00:00:00:04", model.NeighborProtocolMndp))
+	topo := topology.Build([]topology.Source{{IntegrationID: 1, Online: true, Devices: []model.Device{
+		ap, alone,
+		dev("router", "aa:00:00:00:00:02"), dev("sw", "aa:00:00:00:00:03"), dev("ap2", "aa:00:00:00:00:04"),
+	}}})
+	ids := map[string]string{}
+	for _, n := range topo.Nodes {
+		ids[n.ID] = n.Label
+	}
+	links := map[string]bool{}
+	for _, e := range topo.Edges {
+		links[ids[e.Source]+"-"+ids[e.Target]] = true
+		links[ids[e.Target]+"-"+ids[e.Source]] = true
+	}
+	if !links["ap-router"] {
+		t.Error("the LLDP neighbor lost its link")
+	}
+	for _, l := range []string{"ap-sw", "ap-ap2"} {
+		if links[l] {
+			t.Errorf("flooded neighbor drawn as a link: %s", l)
+		}
+	}
+	if !links["sw2-ap2"] {
+		t.Error("an MNDP neighbor alone on its port lost its link")
+	}
+}
