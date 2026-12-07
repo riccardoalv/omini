@@ -190,7 +190,7 @@ func devices(in Input) []*topology.Node {
 	return out
 }
 
-func deviceOffline(in Input, _ index) []Insight {
+func deviceOffline(in Input, idx index) []Insight {
 	errs := map[int64]string{}
 	waiting := map[int64]bool{} // failed, but not for long enough yet
 	for _, it := range in.Integrations {
@@ -206,7 +206,7 @@ func deviceOffline(in Input, _ index) []Insight {
 	}
 	var out []Insight
 	for _, n := range devices(in) {
-		if n.Online || waiting[n.IntegrationID] {
+		if n.Online || waiting[n.IntegrationID] || underOfflineSibling(n, idx) {
 			continue
 		}
 		p := map[string]any{}
@@ -219,6 +219,15 @@ func deviceOffline(in Input, _ index) []Insight {
 		out = append(out, node("device_offline", Critical, n, "", p))
 	}
 	return out
+}
+
+// underOfflineSibling: the device hangs below an offline device of the same
+// integration (a container network or container below its host). When the
+// integration fails they all go offline together; the top one says so.
+func underOfflineSibling(n *topology.Node, idx index) bool {
+	p := idx.byID[n.ParentID]
+	return p != nil && p.Kind == topology.KindDevice && p.Device != nil &&
+		!p.Online && p.IntegrationID == n.IntegrationID
 }
 
 // movedParams tell where a device its integration cannot reach answers now,
