@@ -216,6 +216,11 @@ tested with fixtures). The rules that are easy to break:
   VRRP/CARP virtual MACs are never clients.
 - **An unmanaged switch beside a device** is drawn when a switch port has
   clients the device behind it does not list as its own.
+- **A segment with one switch is that switch** (proposed, awaiting the
+  maintainer). When exactly one of an unmanaged segment's devices has the
+  type switch (the classifier's or the user's), it takes the segment's place
+  on the port, as an unmanaged device, and the others hang below it. No
+  switch, or several, keeps the segment.
 - **Port-channels** are uplinks when a member is; a **site-to-site VPN** gets
   a dashed link between the two routers, each site keeping its own internet.
 

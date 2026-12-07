@@ -79,7 +79,7 @@ nodes, link labels and areas they do not belong to.
 | WAN | An internet uplink of a router or firewall, drawn as its parent. Several WANs, several parents. Shows the uplink's name, speed (of the physical port, following PPPoE and VLANs down to it), gateway latency and a status dot: green, yellow when a gateway is degraded, red when down. The ISP modem hangs under it |
 | Wi-Fi network | A small node between an access point and its clients, one per network and band ("IOT · 2.4 GHz"), its icon colored by band. Click it to fold or unfold its clients. It has no panel |
 | App | A self-hosted app found on a device (Jellyfin, Grafana...), one per app, under the machine that runs it, with the container that serves it (see [Apps and containers](#apps-and-containers)) |
-| Unmanaged | A device announced by LLDP that no integration reads |
+| Unmanaged | A network device no integration reads: announced by LLDP, or the one switch among an unmanaged segment's devices (by its type, the classifier's or yours), which then takes the segment's place |
 | Unmanaged segment | Several devices behind one switch port with nothing integrated there: probably a small switch, a consumer access point or a hypervisor |
 | Bubble | Folded children: "12 clients", or an area's name. Click it to unfold |
 
