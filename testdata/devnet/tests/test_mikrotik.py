@@ -156,6 +156,8 @@ def test_branch_clients(runs: dict, world: World) -> None:
     arp = snap.arp("br-gw01")
     assert len(d["arp"]) == len(arp)
     ont = next(a for a in d["arp"] if a["ip"] == "198.51.100.17")
+    # A plugin that reports RouterOS's neighbor status adds its state.
+    assert ont.pop("state", "reachable") == "reachable"
     assert ont == {"ip": "198.51.100.17", "mac": world.nodes["br-ont"].mac, "interface": "ether1"}
     sw = next(a for a in d["arp"] if a["ip"] == "10.20.10.10")
     assert sw["mac"] == world.nodes["br-sw01"].mac and sw["interface"] == "vlan10"

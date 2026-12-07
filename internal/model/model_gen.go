@@ -18,6 +18,51 @@ type ArpEntry struct {
 
 	// MAC corresponds to the JSON schema field "mac".
 	MAC MACAddress `json:"mac" yaml:"mac"`
+
+	// The neighbor entry's state, as the device reports it (Linux NUD states;
+	// RouterOS uses the same names). Stale: not confirmed lately, so not proof the
+	// host is still there. Leave out when unknown.
+	State *ArpEntryState `json:"state,omitempty,omitzero" yaml:"state,omitempty"`
+}
+
+type ArpEntryState string
+
+const ArpEntryStateDelay ArpEntryState = "delay"
+const ArpEntryStateFailed ArpEntryState = "failed"
+const ArpEntryStateIncomplete ArpEntryState = "incomplete"
+const ArpEntryStatePermanent ArpEntryState = "permanent"
+const ArpEntryStateProbe ArpEntryState = "probe"
+const ArpEntryStateReachable ArpEntryState = "reachable"
+const ArpEntryStateStale ArpEntryState = "stale"
+
+var enumValues_ArpEntryState = []interface{}{
+	"reachable",
+	"delay",
+	"probe",
+	"stale",
+	"permanent",
+	"failed",
+	"incomplete",
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *ArpEntryState) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_ArpEntryState {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_ArpEntryState, v)
+	}
+	*j = ArpEntryState(v)
+	return nil
 }
 
 // UnmarshalJSON implements json.Unmarshaler.

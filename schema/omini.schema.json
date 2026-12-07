@@ -524,6 +524,19 @@
         },
         "interface": {
           "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "reachable",
+            "delay",
+            "probe",
+            "stale",
+            "permanent",
+            "failed",
+            "incomplete"
+          ],
+          "description": "The neighbor entry's state, as the device reports it (Linux NUD states; RouterOS uses the same names). Stale: not confirmed lately, so not proof the host is still there. Leave out when unknown."
         }
       }
     },

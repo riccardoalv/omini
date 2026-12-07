@@ -150,6 +150,13 @@ choices and the reasons behind them.
 The topology is a pure function of the devices integrations report (no I/O,
 tested with fixtures). The rules that are easy to break:
 
+- **A stale neighbor entry is not presence** (proposed, awaiting the
+  maintainer). Routers keep ARP and NDP entries long after a host left (Linux
+  collects them only above a minimum table size), which kept phones with
+  private MACs online. An entry whose state is `stale` counts only with a
+  second source: a bound DHCP lease, a MAC table, an access point's list or
+  the network scan. `failed` and `incomplete` never count; an entry without a
+  state counts as before.
 - **One machine, one node** (maintainer's rule): a device seen by several
   integrations, or by MAC in one and by IP in another, is merged; a device
   reported without a MAC takes the one its address has (DHCP, scans, then

@@ -410,7 +410,7 @@ returns itself. The main fields:
 | `interfaces` | Ports: `name`, `description`, `mac`, `up`, `speed_mbps`, `duplex`, `media`, `connector` (`rj45`, `sfp`, `qsfp`), `type`, `rx_bytes`/`tx_bytes` counters, `rx_errors`/`tx_errors`, `ips`, `wan`, `members` (bridges, LAGs), `lag` (the LAG a port belongs to), `stp` (spanning tree `state` and `role`), `parent`, `vlan`, `vlans` (untagged and tagged), `transceiver` |
 | `neighbors` | LLDP/CDP/MNDP neighbors: `local_port`, `remote_name`, `remote_port`, `remote_mac`, `remote_ip`, `protocol` |
 | `fdb` | MAC table: `mac`, `port`, `vlan` |
-| `arp`, `dhcp_leases` | IP ↔ MAC (and hostnames) |
+| `arp`, `dhcp_leases` | IP ↔ MAC (and hostnames). An ARP (or `ndp`) entry may carry its `state` (`reachable`, `delay`, `probe`, `stale`, `permanent`); a `stale` entry alone does not keep a client on the map. Leave out `failed`/`incomplete` entries |
 | `wireless_clients` | `mac`, `interface`, `ssid`, `band`, `signal_dbm`, link rates, `rx_bps`/`tx_bps` |
 | `gateways` | WAN gateways: `status` (`up`, `degraded`, `down`, `unknown`), `rtt_ms`, `loss_pct` |
 | `vlans`, `services`, `vpn_peers`, `dhcp_pools`, `firewall_states` | Extras shown in the device panel |
