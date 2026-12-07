@@ -1215,3 +1215,45 @@ func TestClientLabelFromDNSReservationAndLeases(t *testing.T) {
 		}
 	}
 }
+
+// A host on another site (a VPS) names the address of the router's end of the
+// tunnel it is reached through: it hangs under that router, on the tunnel's
+// interface. A link naming the router's main address says nothing about the
+// port.
+func TestReachedThroughATunnelInterface(t *testing.T) {
+	router := model.Device{
+		Key: "aa:bb:cc:00:00:01", Name: "gw", Role: model.Ptr(model.DeviceRoleRouter), Host: model.Ptr("192.168.1.1"),
+		IPs: []string{"10.99.0.2", "192.168.1.1"},
+		Interfaces: []model.Interface{
+			{Name: "bridge", IPs: []string{"192.168.1.1/24"}},
+			{Name: "wg-vps1", IPs: []string{"10.99.0.2/24"}},
+		},
+	}
+	vps := func(remoteIP string) model.Device {
+		return model.Device{
+			Key: "vps1", Name: "vps1", Host: model.Ptr("10.99.0.1"), IPs: []string{"10.99.0.1"},
+			Neighbors: []model.Neighbor{{
+				LocalPort: "tunnel", Protocol: model.Ptr(model.NeighborProtocolOther), RemoteIP: model.Ptr(remoteIP),
+			}},
+		}
+	}
+	const gw, host = "dev:aa:bb:cc:00:00:01", "dev:2:vps1"
+	for remoteIP, want := range map[string]string{"10.99.0.2": "wg-vps1", "192.168.1.1": ""} {
+		topo := topology.Build([]topology.Source{
+			{IntegrationID: 1, Online: true, Devices: []model.Device{router}},
+			{IntegrationID: 2, Online: true, Devices: []model.Device{vps(remoteIP)}},
+		})
+		var link *topology.Edge
+		for i, e := range topo.Edges {
+			if e.Source == gw && e.Target == host {
+				link = &topo.Edges[i]
+			}
+		}
+		if link == nil {
+			t.Fatalf("%s: the VPS does not hang below the router: %+v", remoteIP, topo.Edges)
+		}
+		if link.SourcePort != want || link.TargetPort != "tunnel" {
+			t.Fatalf("%s: router port %q, host port %q; want %q, tunnel", remoteIP, link.SourcePort, link.TargetPort, want)
+		}
+	}
+}
