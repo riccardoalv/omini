@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/riccardoalv/omini/internal/model"
@@ -204,5 +205,113 @@ func TestStoppedServiceAppIsOffline(t *testing.T) {
 	attachContainers(&topo)
 	if a := byID(topo)["app:"+host.ID+":7000"]; a.Online || a.Kind != topology.KindApp {
 		t.Fatalf("a service with no replica running is an offline app, got %+v", a)
+	}
+}
+
+// virtualNet is a container network node on a host: a device that is a
+// virtual network, linked to its host.
+func virtualNet(host, name string) (topology.Node, topology.Edge) {
+	id := "dev:docker:net:" + name
+	driver := "bridge"
+	n := topology.Node{
+		ID: id, Kind: topology.KindDevice, Label: name, Online: true,
+		Device: &model.Device{Key: "docker:net:" + name, Name: name, VirtualNetwork: &model.VirtualNetwork{Driver: &driver}},
+	}
+	return n, topology.Edge{ID: "e:" + host + "|" + id, Source: host, Target: id, Kind: topology.EdgeLLDP}
+}
+
+// onNet links a container to a virtual network, the way its neighbor does
+// (the container's end is named after the network).
+func onNet(net, c string) topology.Edge {
+	name := strings.TrimPrefix(net, "dev:docker:net:")
+	return topology.Edge{ID: "e:" + net + "|" + c, Source: net, Target: c, SourcePort: "br-acme", TargetPort: name, Kind: topology.EdgeLLDP}
+}
+
+func TestContainerAppKeepsItsNetworks(t *testing.T) {
+	host := master()
+	front, ef := virtualNet(host.ID, "acme_front")
+	back, eb := virtualNet(host.ID, "acme_back")
+	// Jellyfin: the scan found its app. Speedy: no app found, an app of its own.
+	jf, e1 := containerNode(host.ID, host.IP, "acme_jellyfin", "lscr.io/linuxserver/jellyfin:latest", "acme", tcp(8096, 8096))
+	st, e2 := containerNode(host.ID, host.IP, "acme_speedy", "registry.local/team/speedy:1", "acme", tcp(3000, 3000))
+	st.Device.Neighbors[0].RemoteIP = nil // a host known by name only: its first link that is no network
+	topo := topology.Topology{
+		Nodes: []topology.Node{host, front, back, jf, st},
+		// The network links first: the host is still the one its ports are on.
+		Edges: []topology.Edge{onNet(front.ID, jf.ID), onNet(back.ID, jf.ID), onNet(back.ID, st.ID), ef, eb, e1, e2},
+	}
+	expandApps(&topo)
+	attachContainers(&topo)
+	nodes := byID(topo)
+
+	jfApp, stApp := nodes["app:"+host.ID+":8096"], nodes["app:"+host.ID+":3000"]
+	if jfApp.Container == nil || stApp.Container == nil || stApp.ParentID != host.ID {
+		t.Fatalf("apps = %+v / %+v", jfApp, stApp)
+	}
+	links := map[string]bool{}
+	for _, e := range topo.Edges {
+		if e.Source == jf.ID || e.Target == jf.ID || e.Source == st.ID || e.Target == st.ID {
+			t.Fatalf("edge to a container left: %+v", e)
+		}
+		if e.Source == back.ID && e.Target == jfApp.ID && (e.SourcePort != "br-acme" || e.TargetPort != "acme_back") {
+			t.Fatalf("a moved link keeps its ports: %+v", e)
+		}
+		links[e.Source+">"+e.Target] = true
+	}
+	for _, want := range []string{
+		front.ID + ">" + jfApp.ID, back.ID + ">" + jfApp.ID, // one app, two networks
+		back.ID + ">" + stApp.ID, host.ID + ">" + stApp.ID,
+	} {
+		if !links[want] {
+			t.Fatalf("missing link %s in %+v", want, topo.Edges)
+		}
+	}
+	if _, ok := nodes["app:"+front.ID+":8096"]; ok {
+		t.Fatal("a network is not the host the container publishes on")
+	}
+}
+
+func TestVirtualNetworkAndContainerTypes(t *testing.T) {
+	net, _ := virtualNet("dev:host", "immich_default")
+	classifyNode(&net)
+	if net.Type != "virtual_network" || net.Product != "" {
+		t.Fatalf("a network named after an app is still a network: type %q product %q", net.Type, net.Product)
+	}
+	host := master()
+	c, _ := containerNode(host.ID, host.IP, "acme-grafana-1", "grafana/grafana:11", "acme")
+	c.Role = "server"
+	classifyNode(&c)
+	if c.Type != "container" || c.Product != "grafana" {
+		t.Fatalf("a container without an address of its own: type %q product %q", c.Type, c.Product)
+	}
+	ip := "192.168.1.60"
+	mv, _ := containerNode(host.ID, host.IP, "acme-pihole", "pihole/pihole", "acme")
+	mv.Role, mv.Device.IPs = "server", []string{ip}
+	classifyNode(&mv)
+	if mv.Type != "server" {
+		t.Fatalf("a container with an address of its own stays what it is, got %q", mv.Type)
+	}
+}
+
+func TestTwoContainersOfOneAppOnOneNetworkMakeOneLink(t *testing.T) {
+	host := master()
+	back, eb := virtualNet(host.ID, "acme_back")
+	a, e1 := containerNode(host.ID, host.IP, "acme-web-1", "nginx:1", "acme", tcp(8096, 80))
+	b, e2 := containerNode(host.ID, host.IP, "acme-web-2", "nginx:1", "acme", tcp(8096, 80))
+	topo := topology.Topology{
+		Nodes: []topology.Node{host, back, a, b},
+		Edges: []topology.Edge{eb, e1, e2, onNet(back.ID, a.ID), onNet(back.ID, b.ID)},
+	}
+	expandApps(&topo)
+	attachContainers(&topo)
+	ids := map[string]int{}
+	for _, e := range topo.Edges {
+		ids[e.ID]++
+		if ids[e.ID] > 1 {
+			t.Fatalf("edge %s twice", e.ID)
+		}
+	}
+	if ids["e:"+back.ID+"|app:"+host.ID+":8096"] != 1 {
+		t.Fatalf("the app hangs from its network once: %v", ids)
 	}
 }

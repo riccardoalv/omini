@@ -286,6 +286,10 @@
         "container": {
           "$ref": "#/$defs/Container",
           "description": "The device is a container, or a service of containers (a Swarm service): what it runs and the ports it publishes on its host (the device it hangs from by a neighbor of protocol \"other\"). Omini shows it as the app the network scan finds on those ports."
+        },
+        "virtual_network": {
+          "$ref": "#/$defs/VirtualNetwork",
+          "description": "The device is a virtual network inside a host (a container network): the containers on it link to it with a neighbor of protocol \"other\" and its remote_key, and it links to its host the same way."
         }
       }
     },
@@ -463,6 +467,10 @@
         },
         "remote_platform": {
           "type": "string"
+        },
+        "remote_key": {
+          "type": "string",
+          "description": "The key of another device the same integration reports, at the other end of a link it declares (protocol \"other\"): found by that key first, then by MAC, address and name. Two devices of one integration may share a name (a container network named \"bridge\" on every host)."
         },
         "capabilities": {
           "type": "array",
@@ -1891,6 +1899,32 @@
             "type": "string"
           },
           "description": "Other addresses its published ports answer on besides its host's (a Swarm service published through the routing mesh answers on every node of the swarm)."
+        }
+      }
+    },
+    "VirtualNetwork": {
+      "type": "object",
+      "description": "A virtual network inside a host, as its runtime reports it (a container network).",
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string",
+          "description": "Its kind, as the runtime names it (bridge, overlay, macvlan, ipvlan, host, null...)."
+        },
+        "internal": {
+          "type": "boolean",
+          "description": "No way out of it: its members reach only each other, not the host's network or the internet."
+        },
+        "subnets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Its address ranges (CIDR), IPv4 then IPv6. Private to the host: they name no device on the network."
+        },
+        "scope": {
+          "type": "string",
+          "description": "Where it spans, as the runtime says it (local: this host; swarm: every node of a swarm)."
         }
       }
     },

@@ -228,6 +228,37 @@ describe('NodePanel app node', () => {
   })
 })
 
+describe('NodePanel virtual network', () => {
+  it('shows a container network: driver, internal, subnets and scope', async () => {
+    vi.mocked(api.webServices).mockResolvedValue([])
+    const w = mountPanel({
+      id: 'dev:8:docker:192.0.2.5:net:acme_back',
+      kind: 'device',
+      label: 'acme_back',
+      online: true,
+      type: 'virtual_network',
+      device: {
+        key: 'docker:192.0.2.5:net:acme_back',
+        name: 'acme_back',
+        virtual_network: {
+          driver: 'bridge',
+          internal: true,
+          subnets: ['172.20.0.0/16', 'fd00:ac::/64'],
+          scope: 'local',
+        },
+      },
+    })
+    await flushPromises()
+    const s = w.get('[data-test=virtual-network]')
+    expect(s.get('[data-test=virtual-network-driver]').text()).toBe('bridge')
+    expect(s.get('[data-test=virtual-network-internal]').text()).toBe(
+      'yes: its containers reach only each other',
+    )
+    expect(s.get('[data-test=virtual-network-subnets]').text()).toBe('172.20.0.0/16, fd00:ac::/64')
+    expect(s.get('[data-test=virtual-network-scope]').text()).toBe('this host')
+  })
+})
+
 describe('NodePanel hide and delete', () => {
   beforeEach(() => {
     vi.mocked(api.webServices).mockResolvedValue([])

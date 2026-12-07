@@ -251,6 +251,20 @@ type builder struct {
 	// v6: the IPv6 addresses seen for each MAC (NDP, DHCPv6 leases).
 	ndp map[model.MACAddress]arpSeen
 	v6  map[model.MACAddress][]string
+	// byKey finds a device by its integration and key (a neighbor's
+	// remote_key); reportedBy is the integration of each device record.
+	byKey      map[deviceRef]string
+	reportedBy map[*model.Device]int64
+	// self: the addresses of the machine Omini runs on (Options.Self), and
+	// its host name (Options.SelfName).
+	self     []string
+	selfName string
+}
+
+// deviceRef is a device as its integration names it: by its key.
+type deviceRef struct {
+	integration int64
+	key         string
 }
 
 // Build computes the topology for the given sources.
@@ -271,6 +285,16 @@ type Options struct {
 	// access point's list, a switch port of its own): a phone missing from its
 	// access point's list for a round is not taken for one on a cable.
 	Attached map[model.MACAddress]Attachment
+	// Self holds the addresses of the machine Omini runs on. A device an
+	// integration reaches at a loopback address (a local API, a socket proxy
+	// on 127.0.0.1) is that machine: it takes the one of these addresses the
+	// network sees, and so joins that machine's node, when it carries that
+	// machine's host name (SelfName).
+	Self []string
+	// SelfName is the host name of the machine Omini runs on (os.Hostname).
+	// A device at a loopback address with another name (a tunnel or a shim
+	// on 127.0.0.1 to another machine) stays a node of its own.
+	SelfName string
 }
 
 func Build(sources []Source) Topology { return BuildWith(sources, Options{}) }
@@ -278,31 +302,34 @@ func Build(sources []Source) Topology { return BuildWith(sources, Options{}) }
 // BuildWith builds the topology with options.
 func BuildWith(sources []Source, opts Options) Topology {
 	b := &builder{
-		before:   opts.Attached,
-		attached: map[model.MACAddress]Attachment{},
-		nodes:    map[string]*Node{},
-		edges:    map[string]*Edge{},
-		byMAC:    map[model.MACAddress]string{},
-		byIP:     map[string]string{},
-		byName:   map[string]string{},
-		uplinks:  map[portKey]string{},
-		wanPorts: map[portKey]string{},
-		fdbPorts: map[model.MACAddress][]portKey{},
-		macVLANs: map[model.MACAddress][]uint16{},
-		wanVLANs: map[uint16]string{},
-		portMACs: map[portKey]int{},
-		sources:  map[string][]*model.Device{},
-		beside:   map[portKey][]string{},
-		phones:   map[portKey]string{},
-		hangsBy:  map[string]string{},
-		ndp:      map[model.MACAddress]arpSeen{},
-		v6:       map[model.MACAddress][]string{},
+		before:     opts.Attached,
+		attached:   map[model.MACAddress]Attachment{},
+		nodes:      map[string]*Node{},
+		edges:      map[string]*Edge{},
+		byMAC:      map[model.MACAddress]string{},
+		byIP:       map[string]string{},
+		byName:     map[string]string{},
+		uplinks:    map[portKey]string{},
+		wanPorts:   map[portKey]string{},
+		fdbPorts:   map[model.MACAddress][]portKey{},
+		macVLANs:   map[model.MACAddress][]uint16{},
+		wanVLANs:   map[uint16]string{},
+		portMACs:   map[portKey]int{},
+		sources:    map[string][]*model.Device{},
+		beside:     map[portKey][]string{},
+		phones:     map[portKey]string{},
+		hangsBy:    map[string]string{},
+		ndp:        map[model.MACAddress]arpSeen{},
+		v6:         map[model.MACAddress][]string{},
+		byKey:      map[deviceRef]string{},
+		reportedBy: map[*model.Device]int64{},
 	}
 	for _, src := range sources {
 		for i := range src.Devices {
 			b.addManaged(src, &src.Devices[i])
 		}
 	}
+	b.self, b.selfName = opts.Self, opts.SelfName
 	b.adoptMACs(sources)
 	b.followMovedAddresses(sources)
 	b.mergeReports()
@@ -364,6 +391,7 @@ func (b *builder) dropEmptyNetworks() {
 }
 
 func (b *builder) addManaged(src Source, d *model.Device) {
+	b.reportedBy[d] = src.IntegrationID
 	macs := deviceMACs(d)
 	// The same physical device may be reported by two integrations (e.g. SNMP
 	// and a vendor plugin): merge by any shared MAC, keeping the richer data.
@@ -471,6 +499,7 @@ func (b *builder) adoptMACs(sources []Source) {
 		if n.IP == "" || len(deviceMACs(n.Device)) > 0 {
 			continue
 		}
+		b.reachedLocally(n, byIP)
 		m, ok := byIP[ipKey(n.IP)]
 		if !ok {
 			continue
@@ -491,7 +520,41 @@ func (b *builder) adoptMACs(sources []Source) {
 	}
 }
 
+// reachedLocally gives a device reported at a loopback address the address of
+// the machine Omini runs on that the network sees (a lease, a scan, ARP):
+// the integration reached that machine. Only a device named like that
+// machine is it (a Docker host's name is its host name): a tunnel or a shim
+// on 127.0.0.1 to another machine stays apart. Without an address seen
+// (Omini in a container with a network of its own) it keeps its loopback
+// address.
+func (b *builder) reachedLocally(n *Node, seen map[string]model.MACAddress) {
+	a, err := netip.ParseAddr(n.IP)
+	if err != nil || !a.IsLoopback() || !sameHostName(n.Device.Name, b.selfName) {
+		return
+	}
+	for _, ip := range b.self {
+		if _, ok := seen[ipKey(ip)]; !ok {
+			continue
+		}
+		d := *n.Device // a copy: the collected data stays as it came
+		d.Host = &ip
+		n.Device, n.IP = &d, ip
+		return
+	}
+}
+
+// sameHostName: two host names name the same machine, compared by their short
+// name ("Server1.lan" is "server1"). An empty one names none.
+func sameHostName(a, b string) bool {
+	short := func(s string) string {
+		s, _, _ = strings.Cut(strings.TrimSpace(s), ".")
+		return strings.ToLower(s)
+	}
+	return short(a) != "" && short(a) == short(b)
+}
+
 func (b *builder) index(id string, d *model.Device, macs []model.MACAddress) {
+	b.byKey[deviceRef{b.reportedBy[d], d.Key}] = id
 	for _, m := range macs {
 		if _, ok := b.byMAC[m]; !ok {
 			b.byMAC[m] = id
@@ -504,11 +567,24 @@ func (b *builder) index(id string, d *model.Device, macs []model.MACAddress) {
 			}
 		}
 	}
-	if name := strings.ToLower(d.Name); name != "" {
+	// A device only found by its key (a container network, a container
+	// without an address) lends its name to nothing: "bridge" or "pihole"
+	// may be another device's name.
+	if name := strings.ToLower(d.Name); name != "" && !inside(d) {
 		if _, ok := b.byName[name]; !ok {
 			b.byName[name] = id
 		}
 	}
+}
+
+// inside: the device lives inside a host and has no address of its own on
+// the network (a virtual network, a container without one): its integration
+// links to it by its key.
+func inside(d *model.Device) bool {
+	if d == nil || (d.VirtualNetwork == nil && d.Container == nil) {
+		return false
+	}
+	return len(deviceMACs(d)) == 0 && len(d.IPs) == 0 && model.Deref(d.Host) == ""
 }
 
 // managedID is stable across collections: a MAC when available.
@@ -550,7 +626,15 @@ func richness(d *model.Device) int {
 	return len(d.Interfaces) + len(d.Neighbors) + len(d.Fdb) + len(d.Arp) + len(d.Ndp)
 }
 
-func (b *builder) lookup(nb *model.Neighbor) string {
+// lookup finds the node at the other end of a neighbor that integration
+// reported: by the key of one of its own devices first, then by MAC, address
+// and name.
+func (b *builder) lookup(integration int64, nb *model.Neighbor) string {
+	if k := model.Deref(nb.RemoteKey); k != "" {
+		if id, ok := b.byKey[deviceRef{integration, k}]; ok {
+			return id
+		}
+	}
 	if nb.RemoteMAC != nil {
 		if id, ok := b.byMAC[*nb.RemoteMAC]; ok {
 			return id
@@ -584,7 +668,7 @@ func (b *builder) addNeighborEdges(id string) {
 func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 	for i := range d.Neighbors {
 		nb := &d.Neighbors[i]
-		target := b.lookup(nb)
+		target := b.lookup(b.reportedBy[d], nb)
 		if target == "" {
 			target = b.addUnmanaged(nb)
 		}
@@ -1761,6 +1845,8 @@ func (b *builder) rootIDs(adj map[string][]string) []string {
 			return 0
 		case n.Kind == KindDevice && n.Role == string(model.DeviceRoleRouter):
 			return 1
+		case n.Kind == KindDevice && inside(n.Device):
+			return 3 // below its host, however many containers it links
 		case n.Kind == KindDevice:
 			return 2
 		case n.Kind == KindUnmanaged:

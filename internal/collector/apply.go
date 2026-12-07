@@ -476,10 +476,13 @@ func isRouter(role string) bool {
 	return role == string(model.DeviceRoleRouter) || role == string(model.DeviceRoleFirewall)
 }
 
-// Self is the machine Omini runs on: its MACs and addresses.
+// Self is the machine Omini runs on: its MACs, addresses and host name.
 type Self struct {
 	MACs []model.MACAddress
 	IPs  []string
+	// Name is its host name (os.Hostname): a device reached on a loopback
+	// address is this machine only when it carries this name.
+	Name string
 }
 
 // NodeIn is the node of the machine Omini runs on ("" when it is not on the map).

@@ -364,11 +364,15 @@ func openSecret(box *secret.Box, v string) (string, error) {
 	return box.Open(v)
 }
 
-// self is this machine: the MACs and addresses of its network interfaces. In a
-// container with its own network they are the container's, which the rest of
-// the network does not see: Omini is then not found on the map.
+// self is this machine: its host name and the MACs and addresses of its
+// network interfaces. In a container with its own network they are the
+// container's, which the rest of the network does not see: Omini is then not
+// found on the map.
 func self() collector.Self {
 	var s collector.Self
+	if name, err := os.Hostname(); err == nil {
+		s.Name = name
+	}
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return s
@@ -387,5 +391,33 @@ func self() collector.Self {
 			}
 		}
 	}
+	s.IPs = primaryFirst(s.IPs, primaryIP())
 	return s
+}
+
+// primaryIP is the address this machine reaches the internet from: the
+// source of its preferred default route. Dialing UDP sends nothing; it only
+// picks the route. "" when there is no default route.
+func primaryIP() string {
+	c, err := net.Dial("udp4", "192.0.2.1:9") // TEST-NET-1, never answered
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = c.Close() }()
+	if a, ok := c.LocalAddr().(*net.UDPAddr); ok {
+		return a.IP.String()
+	}
+	return ""
+}
+
+// primaryFirst moves the primary address to the front, so a device reached at
+// a loopback address joins the machine's main link rather than whichever
+// interface happens to be listed first (a backup Wi-Fi, say).
+func primaryFirst(ips []string, primary string) []string {
+	i := slices.Index(ips, primary)
+	if i <= 0 {
+		return ips
+	}
+	out := append([]string{primary}, ips[:i]...)
+	return append(out, ips[i+1:]...)
 }

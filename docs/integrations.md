@@ -559,13 +559,23 @@ ports is the app the network scan finds on them (the app's panel shows its
 container: image, stack, state and replicas), or an app of its own when the
 scan found none ([apps and containers](map.md#apps-and-containers)). A
 container with an address of its own (macvlan, ipvlan) is a device under its
-host; the others are the host's services. Read-only.
+host. With **Show container networks** (on by default) each Docker network
+that has running containers is drawn under its host (driver, subnets,
+internal) with every running container linked to the networks it is on
+([container networks](map.md#apps-and-containers)); off, the others are the
+host's services. Stopped containers are always the host's services. The
+Docker host merges with the node of the machine it runs on: by its address,
+by the address its name resolves to, or, for a local socket proxy on
+`127.0.0.1`, as the machine Omini runs on (when the host's name is that
+machine's host name). Read-only.
 
 **Account:** never expose the Docker socket itself. Put a read-only socket
 proxy in front of it (for example `tecnativa/docker-socket-proxy` with
 `CONTAINERS=1`, `NETWORKS=1`, `INFO=1` and `POST=0`, plus `SERVICES=1`,
 `TASKS=1` and `NODES=1` on a Swarm manager) and give Omini its address, or use
-a Portainer access token. The plugin's README has the details.
+a Portainer access token. Only the lists are read (`/containers/json`,
+`/networks`), never a container's or a network's inspect: a proxy that allows
+just those is enough. The plugin's README has the details.
 
 ## TrueNAS
 

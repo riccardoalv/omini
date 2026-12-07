@@ -29,13 +29,14 @@ import NodeTraffic from '@/components/map/NodeTraffic.vue'
 import PanelSection from '@/components/map/PanelSection.vue'
 import PortPanel from '@/components/map/PortPanel.vue'
 import ResourceBars from '@/components/map/ResourceBars.vue'
+import VirtualNetworkFacts from '@/components/map/VirtualNetworkFacts.vue'
 import WifiChannelsDialog from '@/components/map/WifiChannelsDialog.vue'
 import { alertsState, alertText, concerns, resolvable, sortAlerts } from '@/lib/alerts'
 import { api, ApiError } from '@/lib/api'
 import { ui } from '@/lib/ui'
 import { formatAgo, formatSpeed, formatUptime } from '@/lib/format'
 import type { ClientGroup } from '@/lib/graph'
-import { childrenOf, linkOnPort } from '@/lib/graph'
+import { childrenOf, groupLabelKey, linkOnPort } from '@/lib/graph'
 import { deviceTypes, logos, productSlugs, slugName } from '@/lib/icons'
 import { compactIPv6, globalIPv6, isLinkLocal6 } from '@/lib/ipv6'
 import { displayName } from '@/lib/names'
@@ -587,14 +588,7 @@ async function save(patch: {
               {{
                 group.area
                   ? group.area.name
-                  : t(
-                      group.clients.every((c) => c.kind === 'app')
-                        ? 'map.appsLabel'
-                        : 'map.groupLabel',
-                      {
-                        n: group.clients.length,
-                      },
-                    )
+                  : t(groupLabelKey(group.clients), { n: group.clients.length })
               }}
             </h2>
             <span class="muted">{{ t('map.groupOnline', { n: group.online }) }}</span>
@@ -893,6 +887,7 @@ async function save(patch: {
         </PanelSection>
 
         <ContainerFacts v-if="container" :container="container" :fixed="n.kind === 'app'" />
+        <VirtualNetworkFacts v-if="n.device?.virtual_network" :network="n.device.virtual_network" />
 
         <NodeTraffic
           :node="n"

@@ -326,6 +326,8 @@ export const typeIcons: Record<string, string> = {
   ip_phone: 'phone',
   ups: 'battery-charging',
   segment: 'network',
+  container: 'container',
+  virtual_network: 'waypoints',
   app: 'app-window',
   unknown: 'circle-question-mark',
 }
@@ -373,4 +375,6 @@ export function logoColor(hex: string, dark: boolean): string | undefined {
 }
 
 /** Device types users can choose from, in display order. */
-export const deviceTypes = Object.keys(typeIcons).filter((t) => t !== 'segment' && t !== 'app')
+export const deviceTypes = Object.keys(typeIcons).filter(
+  (t) => t !== 'segment' && t !== 'app' && t !== 'virtual_network',
+)

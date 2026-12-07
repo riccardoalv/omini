@@ -408,7 +408,7 @@ returns itself. The main fields:
 | `cpu_pct`, `cpu_count`, `mem_pct`, `mem_used_bytes`, `mem_total_bytes`, `swap_pct`, `load_avg` | Health |
 | `temperatures`, `storage`, `firmware` | Sensors (`kind`: cpu, disk, board, other), disks, pending updates (what the device knows from its own last check) |
 | `interfaces` | Ports: `name`, `description`, `mac`, `up`, `speed_mbps`, `duplex`, `media`, `connector` (`rj45`, `sfp`, `qsfp`), `type`, `rx_bytes`/`tx_bytes` counters, `rx_errors`/`tx_errors`, `ips`, `wan`, `members` (bridges, LAGs), `lag` (the LAG a port belongs to), `stp` (spanning tree `state` and `role`), `parent`, `vlan`, `vlans` (untagged and tagged), `transceiver` |
-| `neighbors` | LLDP/CDP/MNDP neighbors: `local_port`, `remote_name`, `remote_port`, `remote_mac`, `remote_ip`, `protocol` |
+| `neighbors` | LLDP/CDP/MNDP neighbors: `local_port`, `remote_name`, `remote_port`, `remote_mac`, `remote_ip`, `protocol`; a link you declare (`protocol: other`) may name one of your own devices by `remote_key` |
 | `fdb` | MAC table: `mac`, `port`, `vlan` |
 | `arp`, `dhcp_leases` | IP ↔ MAC (and hostnames) |
 | `wireless_clients` | `mac`, `interface`, `ssid`, `band`, `signal_dbm`, link rates, `rx_bps`/`tx_bps` |
@@ -420,6 +420,7 @@ returns itself. The main fields:
 | `port_forwards` | A router's port forwards (NAT): `protocol` (`tcp`, `udp`, `tcp/udp`), `external_port` and `external_port_end` (a range), `internal_ip` and `internal_port` (the first of a range), `source` (an address or prefix; empty: anyone), `interface` (the WAN), `description`, `enabled`, and `upnp: true` for one a device opened by itself (UPnP IGD or NAT-PMP). Read-only: shown under **Exposed to the internet** and told as alerts |
 | `radios`, `wireless_uplink` | An access point's Wi-Fi radios: `name` (as the device names it: what `wifi.channel` names), `band`, `channel`, `width_mhz`, `auto` (the device or its controller picks the channel), `tx_power_dbm`, `enabled`; `wireless_uplink: true` for a mesh unit or repeater (it reaches the network over Wi-Fi). See [Wi-Fi channels](#wi-fi-channels) |
 | `container` | The device is a container or a service of containers (a Swarm service): `name`, `image`, `stack`, `state`, `replicas` and `running` (a service), `ports` it publishes on its host (`port`, `protocol`, `target_port`) and `addresses` they also answer on (a Swarm routing mesh: every node). Hang it from its host with a neighbor of protocol `other`; Omini shows it as the app the network scan finds on those ports (see [the map](map.md#apps-and-containers)) |
+| `virtual_network` | The device is a virtual network inside a host (a container network): `driver`, `internal` (its members reach only each other), `subnets` (CIDR, private to the host) and `scope` (`local`, `swarm`). Hang it from its host with a neighbor of protocol `other`, and its members from it the same way (by `remote_key`). Shown as a container network with its members below (see [the map](map.md#apps-and-containers)) |
 | `stp_root` | The spanning tree root bridge the device sees: `<priority>.<mac>` |
 | `hosts` | End devices your integration observed with extra details (scanners, controllers) |
 
@@ -440,6 +441,11 @@ Rules of the data model:
   {"local_port": "net0", "protocol": "other", "remote_name": "pve1",
    "remote_port": "vmbr0", "remote_ip": "192.168.1.10"}
   ```
+
+  When the other end is a device your integration reports itself, give its
+  `key` as `remote_key`: it is found by that key first (within your
+  integration), then by MAC, address and name. Names repeat (every Docker
+  host has a network called `bridge`); keys do not.
 
 The full schema, with every field and its description, is
 `schema/omini.schema.json` in the Omini repository.

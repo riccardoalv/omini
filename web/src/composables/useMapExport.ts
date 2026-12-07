@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { ExportOptions } from '@/components/map/ExportDialog.vue'
 import { formatSpeed } from '@/lib/format'
-import type { GraphView } from '@/lib/graph'
+import { groupLabelKey, type GraphView } from '@/lib/graph'
 import { globalIPv6 } from '@/lib/ipv6'
 import type { Direction } from '@/lib/layout'
 import { displayName } from '@/lib/names'
@@ -112,7 +112,7 @@ export function useMapExport(options: {
       })),
       ...v.groups.map((g) => ({
         id: g.id,
-        label: g.area?.name ?? t('map.groupLabel', { n: g.clients.length }),
+        label: g.area?.name ?? t(groupLabelKey(g.clients), { n: g.clients.length }),
         kind: 'group',
         ...(positions.value[g.id] ?? { x: 0, y: 0 }),
         ...NODE_SIZES.group!,
