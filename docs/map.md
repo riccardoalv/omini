@@ -80,7 +80,7 @@ nodes, link labels and areas they do not belong to.
 | Wi-Fi network | A small node between an access point and its clients, one per network and band ("IOT · 2.4 GHz"), its icon colored by band. Click it to fold or unfold its clients. It has no panel |
 | App | A self-hosted app found on a device (Jellyfin, Grafana...), one per app, under the machine that runs it, with the container that serves it (see [Apps and containers](#apps-and-containers)) |
 | Unmanaged | A device announced by LLDP that no integration reads |
-| Unmanaged segment | Several devices behind one switch port with nothing integrated there: probably a small switch, a consumer access point or a hypervisor |
+| Unmanaged segment | Several devices behind one switch port with nothing integrated there (or only an end device such as a printer): probably a small switch, a consumer access point or a hypervisor |
 | Bubble | Folded children: "12 clients", or an area's name. Click it to unfold |
 
 Marks on a node:
