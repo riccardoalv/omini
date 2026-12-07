@@ -34,6 +34,11 @@ func (b *builder) mergeInto(from, to string) {
 			b.byName[name] = to
 		}
 	}
+	for ref, id := range b.byKey {
+		if id == from {
+			b.byKey[ref] = to
+		}
+	}
 	delete(b.nodes, from)
 	delete(b.sources, from)
 }
@@ -96,7 +101,8 @@ func fill(dst, src *model.Device) {
 	dst.Interfaces = joinBy(dst.Interfaces, src.Interfaces, func(i model.Interface) string { return i.Name })
 	dst.Services = joinBy(dst.Services, src.Services, func(s model.Service) string { return s.Name })
 	dst.Neighbors = joinBy(dst.Neighbors, src.Neighbors, func(nb model.Neighbor) string {
-		return nb.LocalPort + "|" + string(model.Deref(nb.RemoteMAC)) + "|" + model.Deref(nb.RemoteIP) + "|" + model.Deref(nb.RemoteName)
+		return nb.LocalPort + "|" + string(model.Deref(nb.RemoteMAC)) + "|" + model.Deref(nb.RemoteIP) + "|" + model.Deref(nb.RemoteName) +
+			"|" + model.Deref(nb.RemoteKey)
 	})
 	dst.MACs = joinMACs(dst.MACs, src.MACs)
 	dst.IPs = joinBy(dst.IPs, src.IPs, func(ip string) string { return ip })

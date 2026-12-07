@@ -454,6 +454,11 @@ type Device struct {
 	// Vendor corresponds to the JSON schema field "vendor".
 	Vendor *string `json:"vendor,omitempty,omitzero" yaml:"vendor,omitempty"`
 
+	// The device is a virtual network inside a host (a container network): the
+	// containers on it link to it with a neighbor of protocol "other" and its
+	// remote_key, and it links to its host the same way.
+	VirtualNetwork *VirtualNetwork `json:"virtual_network,omitempty,omitzero" yaml:"virtual_network,omitempty"`
+
 	// VLANs defined on the device.
 	Vlans []Vlan `json:"vlans,omitempty,omitzero" yaml:"vlans,omitempty"`
 
@@ -1437,6 +1442,12 @@ type Neighbor struct {
 	// RemoteIP corresponds to the JSON schema field "remote_ip".
 	RemoteIP *string `json:"remote_ip,omitempty,omitzero" yaml:"remote_ip,omitempty"`
 
+	// The key of another device the same integration reports, at the other end of a
+	// link it declares (protocol "other"): found by that key first, then by MAC,
+	// address and name. Two devices of one integration may share a name (a container
+	// network named "bridge" on every host).
+	RemoteKey *string `json:"remote_key,omitempty,omitzero" yaml:"remote_key,omitempty"`
+
 	// Chassis MAC, when the chassis id is a MAC.
 	RemoteMAC *MACAddress `json:"remote_mac,omitempty,omitzero" yaml:"remote_mac,omitempty"`
 
@@ -2374,6 +2385,26 @@ func (j *Transceiver) UnmarshalJSON(value []byte) error {
 	}
 	*j = Transceiver(plain)
 	return nil
+}
+
+// A virtual network inside a host, as its runtime reports it (a container
+// network).
+type VirtualNetwork struct {
+	// Its kind, as the runtime names it (bridge, overlay, macvlan, ipvlan, host,
+	// null...).
+	Driver *string `json:"driver,omitempty,omitzero" yaml:"driver,omitempty"`
+
+	// No way out of it: its members reach only each other, not the host's network or
+	// the internet.
+	Internal *bool `json:"internal,omitempty,omitzero" yaml:"internal,omitempty"`
+
+	// Where it spans, as the runtime says it (local: this host; swarm: every node of
+	// a swarm).
+	Scope *string `json:"scope,omitempty,omitzero" yaml:"scope,omitempty"`
+
+	// Its address ranges (CIDR), IPv4 then IPv6. Private to the host: they name no
+	// device on the network.
+	Subnets []string `json:"subnets,omitempty,omitzero" yaml:"subnets,omitempty"`
 }
 
 // A VLAN defined on the device.

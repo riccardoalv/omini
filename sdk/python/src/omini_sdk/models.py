@@ -652,6 +652,32 @@ class PortForward(BaseModel):
     """
 
 
+class VirtualNetwork(BaseModel):
+    """
+    A virtual network inside a host, as its runtime reports it (a container network).
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    driver: str | None = None
+    """
+    Its kind, as the runtime names it (bridge, overlay, macvlan, ipvlan, host, null...).
+    """
+    internal: bool | None = None
+    """
+    No way out of it: its members reach only each other, not the host's network or the internet.
+    """
+    subnets: list[str] | None = None
+    """
+    Its address ranges (CIDR), IPv4 then IPv6. Private to the host: they name no device on the network.
+    """
+    scope: str | None = None
+    """
+    Where it spans, as the runtime says it (local: this host; swarm: every node of a swarm).
+    """
+
+
 class ContainerPort(BaseModel):
     """
     A port a container publishes on its host.
@@ -763,6 +789,10 @@ class Neighbor(BaseModel):
     """
     remote_ip: str | None = None
     remote_platform: str | None = None
+    remote_key: str | None = None
+    """
+    The key of another device the same integration reports, at the other end of a link it declares (protocol "other"): found by that key first, then by MAC, address and name. Two devices of one integration may share a name (a container network named "bridge" on every host).
+    """
     capabilities: (
         list[
             Literal["other", "repeater", "bridge", "ap", "router", "telephone", "docsis", "station"]
@@ -1283,6 +1313,10 @@ class Device(BaseModel):
     container: Container | None = None
     """
     The device is a container, or a service of containers (a Swarm service): what it runs and the ports it publishes on its host (the device it hangs from by a neighbor of protocol "other"). Omini shows it as the app the network scan finds on those ports.
+    """
+    virtual_network: VirtualNetwork | None = None
+    """
+    The device is a virtual network inside a host (a container network): the containers on it link to it with a neighbor of protocol "other" and its remote_key, and it links to its host the same way.
     """
 
 

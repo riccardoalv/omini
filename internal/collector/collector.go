@@ -449,7 +449,9 @@ func (c *Collector) rebuild(ctx context.Context) error {
 	now := c.opts.Now()
 	c.loadPorts(ctx, now)
 	c.loadAttachments(ctx)
-	topo := topology.BuildWith(sources, topology.Options{LastSeen: c.rememberedPorts(now), Attached: c.rememberedAttachments()})
+	topo := topology.BuildWith(sources, topology.Options{
+		LastSeen: c.rememberedPorts(now), Attached: c.rememberedAttachments(), Self: c.opts.Self.IPs,
+	})
 	if err := c.store.SaveMACPorts(ctx, c.rememberPorts(topo, now), now.Add(-LastSeenTTL)); err != nil {
 		slog.Warn("could not save where MACs were learned", "err", err)
 	}
@@ -654,6 +656,22 @@ func classifyWith(n *topology.Node, upstream bool) {
 	}
 	r := classify.Classify(in)
 	n.Type, n.OS, n.Brand, n.Product, n.Reasons = r.Type, r.OS, r.Brand, r.Product, r.Reasons
+	virtualType(n)
+}
+
+// virtualType: what an integration says a device is inside its host. A
+// virtual network is that whatever its name says ("immich_default" is no
+// Immich); a container without an address of its own is a container, its
+// product (its logo) kept.
+func virtualType(n *topology.Node) {
+	d := n.Device
+	switch {
+	case n.Kind != topology.KindDevice || d == nil:
+	case d.VirtualNetwork != nil:
+		n.Type, n.Product, n.Reasons = classify.VirtualNetwork, "", []string{"integration:" + classify.VirtualNetwork}
+	case d.Container != nil && !ownAddress(d):
+		n.Type, n.Reasons = classify.Container, append(n.Reasons, "integration:"+classify.Container)
+	}
 }
 
 // applyOverrides applies the user's corrections of the classification.

@@ -150,6 +150,7 @@ var typeNames = map[string]map[string]string{
 		"phone": "Phone", "tablet": "Tablet", "tv": "TV", "media_player": "Media player", "speaker": "Speaker",
 		"printer": "Printer", "3d_printer": "3D printer", "camera": "Camera", "smart_home": "Smart home device", "appliance": "Appliance",
 		"game_console": "Game console", "wearable": "Wearable", "segment": "Unmanaged segment",
+		"container": "Container", "virtual_network": "Container network",
 	},
 	"pt-BR": {
 		"solar_inverter": "Inversor solar", "ip_phone": "Telefone IP", "ups": "Nobreak", "wan": "Link de internet",
@@ -159,6 +160,7 @@ var typeNames = map[string]map[string]string{
 		"phone": "Celular", "tablet": "Tablet", "tv": "TV", "media_player": "Media player", "speaker": "Caixa de som",
 		"printer": "Impressora", "3d_printer": "Impressora 3D", "camera": "Câmera", "smart_home": "Casa inteligente", "appliance": "Eletrodoméstico",
 		"game_console": "Videogame", "wearable": "Vestível", "segment": "Segmento não gerenciado",
+		"container": "Contêiner", "virtual_network": "Rede de contêineres",
 	},
 }
 

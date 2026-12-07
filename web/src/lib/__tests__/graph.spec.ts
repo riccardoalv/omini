@@ -6,6 +6,7 @@ import {
   collapseClients,
   edgeLook,
   groupId,
+  groupLabelKey,
   isWifiNetwork,
   linkOnPort,
   withoutHidden,
@@ -114,6 +115,44 @@ describe('collapseClients', () => {
     const view = collapseClients(nodes, edges, 8, new Set())
     expect(view.nodes.map((n) => n.id)).toEqual(['ap', 'c0', 'c1', 'c2'])
     expect(view.groups[0]!.clients).toHaveLength(7)
+  })
+
+  it('folds container networks under their host and containers under their network', () => {
+    const host = device('host', 'server')
+    const nets: TopoNode[] = Array.from({ length: 3 }, (_, i) => ({
+      ...device(`net${i}`, 'unknown'),
+      type: 'virtual_network',
+    }))
+    const containers = Array.from({ length: 10 }, (_, i) => ({
+      ...device(`c${i}`, 'server'),
+      type: 'container',
+    }))
+    const nodes = [host, ...nets, ...containers]
+    const edges = [
+      ...nets.map((n) => edge('host', n.id)),
+      ...containers.map((c) => edge('net0', c.id)),
+    ]
+    // Above the threshold: net0's containers fold into a bubble.
+    const view = collapseClients(nodes, edges, 8, new Set())
+    expect(view.nodes.map((n) => n.id)).toEqual(['host', 'net0', 'net1', 'net2'])
+    expect(view.groups.map((g) => [g.parentId, g.clients.length])).toEqual([['net0', 10]])
+    expect(groupLabelKey(view.groups[0]!.clients)).toBe('map.containersLabel')
+    // Below it, the user folds the host: its networks, and what hangs below them.
+    const folded = collapseClients(nodes, edges, 8, new Set(), new Set(['host']))
+    expect(folded.nodes.map((n) => n.id)).toEqual(['host'])
+    expect(groupLabelKey(folded.groups[0]!.clients)).toBe('map.networksLabel')
+    // Expanded by the user: everything shows.
+    expect(collapseClients(nodes, edges, 8, new Set(['net0'])).nodes).toHaveLength(14)
+  })
+
+  it('names a folded group after what it holds', () => {
+    const app: TopoNode = { ...client('a'), kind: 'app' }
+    const ct: TopoNode = { ...device('c', 'server'), type: 'container' }
+    const nw: TopoNode = { ...device('n', 'unknown'), type: 'virtual_network' }
+    expect(groupLabelKey([app, app])).toBe('map.appsLabel')
+    expect(groupLabelKey([nw])).toBe('map.networksLabel')
+    expect(groupLabelKey([app, ct, nw])).toBe('map.containersAppsLabel')
+    expect(groupLabelKey([client('p'), ct])).toBe('map.groupLabel')
   })
 
   it('never collapses devices, only clients', () => {

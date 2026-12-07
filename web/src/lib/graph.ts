@@ -30,6 +30,20 @@ const infrastructure = new Set([
   'virtual_machine',
 ])
 
+/**
+ * The i18n key naming a folded group: its apps, containers or container
+ * networks when it holds only those, else its clients.
+ */
+export function groupLabelKey(members: TopoNode[]): string {
+  if (members.every((c) => c.kind === 'app')) return 'map.appsLabel'
+  if (members.every((c) => c.type === 'container')) return 'map.containersLabel'
+  if (members.every((c) => c.type === 'virtual_network')) return 'map.networksLabel'
+  const inside = new Set(['app', 'container', 'virtual_network'])
+  if (members.every((c) => c.kind === 'app' || inside.has(c.type ?? '')))
+    return 'map.containersAppsLabel'
+  return 'map.groupLabel'
+}
+
 /** Homelab software and infrastructure always stay on the map. */
 export const alwaysVisible = (n: TopoNode) =>
   n.kind !== 'app' && (!!n.product || infrastructure.has(n.type ?? ''))

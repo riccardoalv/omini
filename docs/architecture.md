@@ -122,11 +122,16 @@ same map, with no I/O, so it is tested with JSON fixtures of real networks.
    a controller) is merged into one node by any shared MAC, keeping the richer
    data. A device without MACs (the Proxmox API exposes none) takes the MAC its
    address has in ARP tables, leases or scans; a device without MACs at an
-   address already on the map is that device.
+   address already on the map is that device. One reported at a loopback
+   address (a local API) is the machine Omini runs on: it takes the address
+   of that machine the network sees (`Options.Self`). A device inside a host
+   (a container network, a container without an address) is indexed by its
+   key only, not its name.
 2. **Center.** Routers and firewalls with a WAN are the center. A router whose
    WAN sits in another managed device's LAN (double NAT) is not.
 3. **Device links.** LLDP/CDP/MNDP neighbors are matched to known devices
-   (chassis MAC, management IP or name). A link seen from both ends becomes
+   (chassis MAC, management IP or name); a link an integration declares to
+   one of its own devices names it by `remote_key`. A link seen from both ends becomes
    one edge with both ports. Unknown neighbors become **unmanaged** nodes.
    Links declared with protocol `other` place only the side that reported
    them. A firewall running as a VM is never linked to its host (its panel
@@ -170,8 +175,11 @@ After the build, the collector adds what is not topology:
 - **Apps**: one node per self-hosted app found on a device.
 - **Containers** (`attachContainers`): a device with `container` and
   published ports is the app found on its host and port (the app node
-  carries it), else an app node of its own; one with an address of its own
-  stays a device. Matched by host and port only.
+  carries it), else an app node of its own, and its links to virtual
+  networks (`virtual_network` devices) move to that app; one with an address
+  of its own stays a device. Matched by host and port only. Virtual networks
+  are typed `virtual_network` and containers without an address of their own
+  `container`, whatever their names say.
 - **VMs**: with exactly one Proxmox host on the network and no Proxmox
   integration, devices with a Proxmox MAC hang under it.
 - **User data**: names, pinned, hidden, type and icon overrides, port names.
