@@ -119,7 +119,8 @@ export default {
     segment: 'Unmanaged segment',
     segmentHint:
       'Several devices are behind this port, but nothing here is integrated: probably a dumb switch, a consumer access point or a hypervisor.',
-    unmanagedHint: 'Seen through LLDP, but not integrated yet.',
+    unmanagedHint:
+      'A network device no integration reads: announced by LLDP, or the switch of the devices behind a port.',
     areas: {
       collapse: 'Collapse',
       devices: '{n} devices · {online} online',

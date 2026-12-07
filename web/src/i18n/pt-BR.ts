@@ -123,7 +123,8 @@ const ptBR: typeof en = {
     segment: 'Segmento não gerenciado',
     segmentHint:
       'Há vários dispositivos atrás desta porta, mas nada aqui está integrado: provavelmente um switch burro, um roteador doméstico em modo AP ou um hypervisor.',
-    unmanagedHint: 'Visto via LLDP, mas ainda não integrado.',
+    unmanagedHint:
+      'Um equipamento de rede que nenhuma integração lê: anunciado por LLDP, ou o switch dos dispositivos atrás de uma porta.',
     areas: {
       collapse: 'Recolher',
       devices: '{n} dispositivos · {online} online',

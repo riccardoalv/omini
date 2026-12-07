@@ -498,6 +498,7 @@ func (c *Collector) rebuild(ctx context.Context) error {
 	}
 	attachVMs(&topo)
 	applyInventory(&topo, inventory, now)
+	absorbSegments(&topo)
 	labels, err := c.store.PortLabels(ctx)
 	if err != nil {
 		return err
