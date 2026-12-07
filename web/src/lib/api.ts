@@ -28,6 +28,8 @@ import type {
   ChannelPlan,
   ChannelResult,
   ChangeSettings,
+  AlertThresholds,
+  AlertThresholdSettings,
   ConfigChange,
   DnsName,
   HostActions,
@@ -226,6 +228,9 @@ export const api = {
   changeSettings: () => request<ChangeSettings>('GET', '/api/change-settings'),
   setChangeSettings: (input: Partial<ChangeSettings>) =>
     request<ChangeSettings>('PUT', '/api/change-settings', input),
+  alertThresholds: () => request<AlertThresholdSettings>('GET', '/api/alert-thresholds'),
+  setAlertThresholds: (input: Partial<AlertThresholds>) =>
+    request<AlertThresholdSettings>('PUT', '/api/alert-thresholds', input),
   /** What the device's panel can do: wake it, pause its internet. */
   hostActions: (nodeId: string) =>
     request<HostActions>('GET', `/api/nodes/${encodeURIComponent(nodeId)}/actions`),

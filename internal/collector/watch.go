@@ -60,6 +60,8 @@ func (c *Collector) watch(ctx context.Context, topo topology.Topology, inventory
 	if moved := readdressed(topo, all, statuses, c.fields); len(moved) > 0 {
 		in.Moved = moved
 	}
+	th := c.AlertThresholds(ctx)
+	in.Thresholds = &th
 	in.SlowDNS = c.slow.update(topo)
 	in.Detectors = detectors()
 	if changed, err := c.store.ChangedOutside(ctx, now.Add(-ChangedOutsideFor)); err == nil && len(changed) > 0 {

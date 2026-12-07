@@ -6,6 +6,7 @@ resolves by itself when the problem is gone. Alerts are shown in Omini and can
 be sent to Telegram, e-mail, Slack, Discord, ntfy or any webhook.
 
 - [Alert rules](#alert-rules)
+- [Alert thresholds](#alert-thresholds)
 - [How an alert lives](#how-an-alert-lives)
 - [The Alerts screen](#the-alerts-screen)
 - [Popups and marks](#popups-and-marks)
@@ -33,12 +34,12 @@ attention) and **info** (worth knowing).
 
 | Rule | Severity | Opens when |
 |---|---|---|
-| `high_cpu` | warning above 80 %, critical from 95 % | CPU use of an online device |
+| `high_cpu` | warning above 80 %, critical from 95 %¹ | CPU use of an online device |
 | `high_memory` | warning from 90 % | Memory use of an online device |
 | `high_swap` | warning above 50 % | Swap use of an online device |
-| `hot_cpu` | warning from 70 °C, critical from 85 °C | The hottest CPU temperature sensor |
+| `hot_cpu` | warning from 70 °C, critical from 85 °C¹ | The hottest CPU temperature sensor |
 | `hot_sensor` | warning | A disk sensor above 55 °C or a board sensor above 80 °C (CPUs are `hot_cpu`'s) |
-| `disk_full` | warning from 80 %, critical from 90 % | Use of a disk or filesystem |
+| `disk_full` | warning from 80 %, critical from 90 %¹ | Use of a disk or filesystem |
 | `update_pending` | warning | The device knows of a pending update (from its own last check; Omini never starts one) |
 | `reboot_pending` | info | The device asks for a restart (to finish an update or a change), whether or not an update is pending |
 | `dhcp_pool_full` | warning from 90 % | Addresses in use in a DHCP pool. A router that reports its networks' DHCP ranges but no pools is counted by Omini: its leases and reservations inside each range |
@@ -49,17 +50,17 @@ attention) and **info** (worth knowing).
 
 | Rule | Severity | Opens when |
 |---|---|---|
-| `slow_uplink` | warning | A wired link between two network devices (switches, access points, routers, segments) runs below 1 Gbps |
+| `slow_uplink` | warning | A wired link between two network devices (switches, access points, routers, segments) runs below 1 Gbps¹ |
 | `fast_ethernet` | warning | A wired link to an end device runs at 100 Mbps or less (a Fast Ethernet port, a cable with a broken pair, a forced speed). Not for devices made with a 100 Mbps port: cameras, UPSes, air conditioning, badge readers and other smart home gear, appliances, solar inverters, desk phones |
 | `saturated_link` | warning | A physical port uses more than 80 % of its speed, in either direction, averaged over the last collection |
-| `interface_errors` | warning | A port's receive or transmit errors grew since the last collection |
+| `interface_errors` | warning | A port's receive and transmit errors grew by 10 or more a minute over the last round, or a Wi-Fi radio's by 120 or more¹. A radio always counts some frames it could not read (neighbors, interference), so a few errors on Wi-Fi are no alert; on a cable any steady rate is suspect |
 | `link_flapping` | warning | A port went up or down 3 or more times in the last hour (not counting the hour after Omini enabled or disabled it) |
 | `half_duplex` | warning | A port that is up negotiated half duplex |
 | `sfp_low_rx` | warning | An SFP module receives less than its low alarm threshold, or less than -20 dBm when it has none |
 | `sfp_hot` | warning | An SFP module is at or above its high temperature alarm, or 70 °C when it has none |
 | `lag_member_down` | warning | A port of a LAG (bond, aggregate) is down while the LAG is up: less bandwidth, no redundancy. A port turned off on purpose is not told |
 | `stp_root_changed` | warning | The spanning tree root a switch sees changed (a new switch won the election, or the old root or its link went down). Stays open for 1 hour |
-| `weak_wifi` | warning | A Wi-Fi client's signal is below -75 dBm |
+| `weak_wifi` | warning | A Wi-Fi client's signal is below -75 dBm¹ |
 | `wifi_channel_conflict` | warning, or info when Omini can move none of them | Two access points are on the same or overlapping 2.4 GHz channels (less than 5 apart), or one is on a channel other than 1, 6 or 11 (with more than three access points, a channel holds more than its even share of the three). One alert for the network, listing the access points and their channels and those on automatic channel; every access point is taken to hear the others. **Resolve** on the alert moves them ([Wi-Fi channels](map.md#wi-fi-channels)) |
 
 ### Network and security
@@ -89,9 +90,33 @@ attention) and **info** (worth knowing).
 | `unmanaged_switch` | info | Three or more devices sit behind one switch port where nothing is integrated: probably a small switch, an access point or a hypervisor |
 | `unknown_neighbor` | info | A device announces itself by LLDP but no integration reads it |
 
+¹ The default: you can change it in [Alert thresholds](#alert-thresholds).
+
 Rules only look at what the integrations report: a rule about temperatures,
 for example, needs an integration that reads them (an SNMP profile, the
 OPNsense plugin...).
+
+## Alert thresholds
+
+**Settings → Alert thresholds** sets when these rules alert. The values are
+saved in Omini (the same for every user) and used from the next round; an
+alert that no longer meets them resolves then. **Reset to defaults** puts
+them all back.
+
+| Setting | Default | Range | Rule |
+|---|---|---|---|
+| Errors on a wired port | 10 errors/min | 0 (never) to 100000 | `interface_errors` on an interface that is not Wi-Fi |
+| Errors on a Wi-Fi radio | 120 errors/min | 0 (never) to 100000 | `interface_errors` on an interface the device reports as wireless |
+| Weak Wi-Fi signal below | -75 dBm | -95 to -50 | `weak_wifi` |
+| Disk almost full from | 80 % warning, 90 % critical | 1 to 100 | `disk_full` |
+| High CPU above | 80 % warning, 95 % critical | 1 to 100 | `high_cpu` |
+| Hot CPU from | 70 °C warning, 85 °C critical | 30 to 120 | `hot_cpu` |
+| Slow uplink below | 1 Gbps | 100 Mbps, 1, 2.5 or 10 Gbps | `slow_uplink` |
+
+A warning level must be below its critical one. Errors are counted between
+two collections of the device (receive and transmit together) and divided by
+the time between them (at least a minute, so a round run seconds after the
+last one does not turn one error into dozens a minute).
 
 ## How an alert lives
 

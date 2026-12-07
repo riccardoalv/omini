@@ -73,7 +73,7 @@ func TestInterfaceErrorsBetweenCollections(t *testing.T) {
 	m.observe(snap(t0.Add(time.Minute), 52))
 	tp := topology.Topology{Nodes: []topology.Node{{ID: "dev:58:9c:fc:00:00:01", Kind: topology.KindDevice}}}
 	m.attach(&tp)
-	if r := tp.Nodes[0].Traffic["re0"]; r.RxErrors != 12 || r.TxErrors != 0 {
+	if r := tp.Nodes[0].Traffic["re0"]; r.RxErrors != 12 || r.TxErrors != 0 || r.IntervalS != 60 {
 		t.Fatalf("errors during the interval: %+v", r)
 	}
 }

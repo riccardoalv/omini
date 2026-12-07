@@ -63,10 +63,11 @@ func (t *trafficMeter) observe(snap store.Snapshot) {
 				byDevice[d.Key] = map[string]topology.Rate{}
 			}
 			byDevice[d.Key][i.Name] = topology.Rate{
-				RxBps:    uint64(rx),
-				TxBps:    uint64(tx),
-				RxErrors: grew(prev.rxErr, now.rxErr),
-				TxErrors: grew(prev.txErr, now.txErr),
+				RxBps:     uint64(rx),
+				TxBps:     uint64(tx),
+				RxErrors:  grew(prev.rxErr, now.rxErr),
+				TxErrors:  grew(prev.txErr, now.txErr),
+				IntervalS: secs,
 			}
 		}
 	}

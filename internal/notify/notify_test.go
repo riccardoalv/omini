@@ -476,3 +476,22 @@ func TestOfflineDeviceThatMovedTexts(t *testing.T) {
 		}
 	}
 }
+
+func TestInterfaceErrorsTellTheRate(t *testing.T) {
+	p := map[string]any{"node": "sw", "iface": "ether2", "rx_errors": 12.0, "tx_errors": 0.0, "per_min": 24.0, "limit": 10.0}
+	if _, detail := Describe(alert("interface_errors", "warning", p), "en"); detail != "24 errors a minute in the last round (12 receive, 0 transmit); the limit is 10." {
+		t.Fatalf("detail: %q", detail)
+	}
+	// An alert opened before the rate existed.
+	old := map[string]any{"node": "sw", "iface": "ether2", "rx_errors": 4.0, "tx_errors": 0.0}
+	if _, detail := Describe(alert("interface_errors", "warning", old), "pt-BR"); detail != "4 erros de recepção e 0 de transmissão na última coleta." {
+		t.Fatalf("old: %q", detail)
+	}
+}
+
+func TestSlowUplinkTellsTheThreshold(t *testing.T) {
+	p := map[string]any{"node": "ap", "from": "sw", "port": "3", "speed_mbps": 1000.0, "limit_mbps": 2500.0}
+	if _, detail := Describe(alert("slow_uplink", "warning", p), "en"); detail != "The link from sw (3) runs at 1G: below 2.5 Gbps." {
+		t.Fatalf("detail: %q", detail)
+	}
+}

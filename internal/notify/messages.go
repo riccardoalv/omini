@@ -29,8 +29,9 @@ var texts = map[string]map[string][2]string{
 		"hot_cpu":                    {"{node} is running hot", "{sensor} at {celsius} °C."},
 		"high_cpu":                   {"High CPU on {node}", "CPU at {pct}%."},
 		"high_memory":                {"Memory almost full on {node}", "Memory at {pct}%."},
-		"slow_uplink":                {"Slow uplink to {node}", "The link from {from} ({port}) runs at {speed}: below 1 Gbps."},
-		"interface_errors":           {"Errors on {iface} of {node}", "{rx_errors} receive and {tx_errors} transmit errors in the last poll."},
+		"slow_uplink":                {"Slow uplink to {node}", "The link from {from} ({port}) runs at {speed}: below {limit}."},
+		"interface_errors":           {"Errors on {iface} of {node}", "{per_min} errors a minute in the last round ({rx_errors} receive, {tx_errors} transmit); the limit is {limit}."},
+		"interface_errors_count":     {"Errors on {iface} of {node}", "{rx_errors} receive and {tx_errors} transmit errors in the last poll."},
 		"weak_wifi":                  {"Weak Wi-Fi signal on {node}", "{signal_dbm} dBm on {ap}."},
 		"saturated_link":             {"{iface} of {node} is saturated", "{pct}% of {speed} in use."},
 		"unmanaged_switch":           {"Likely unmanaged switch on {parent}", "{macs} devices behind {port}."},
@@ -91,8 +92,9 @@ var texts = map[string]map[string][2]string{
 		"hot_cpu":                    {"{node} está esquentando", "{sensor} a {celsius} °C."},
 		"high_cpu":                   {"CPU alta em {node}", "CPU em {pct}%."},
 		"high_memory":                {"Memória quase cheia em {node}", "Memória em {pct}%."},
-		"slow_uplink":                {"Uplink lento para {node}", "O link a partir de {from} ({port}) roda a {speed}: abaixo de 1 Gbps."},
-		"interface_errors":           {"Erros em {iface} de {node}", "{rx_errors} erros de recepção e {tx_errors} de transmissão na última coleta."},
+		"slow_uplink":                {"Uplink lento para {node}", "O link a partir de {from} ({port}) roda a {speed}: abaixo de {limit}."},
+		"interface_errors":           {"Erros em {iface} de {node}", "{per_min} erros por minuto na última coleta ({rx_errors} de recepção, {tx_errors} de transmissão); o limite é {limit}."},
+		"interface_errors_count":     {"Erros em {iface} de {node}", "{rx_errors} erros de recepção e {tx_errors} de transmissão na última coleta."},
 		"weak_wifi":                  {"Sinal Wi-Fi fraco em {node}", "{signal_dbm} dBm em {ap}."},
 		"saturated_link":             {"{iface} de {node} está saturada", "{pct}% de {speed} em uso."},
 		"unmanaged_switch":           {"Provável switch não gerenciável em {parent}", "{macs} dispositivos atrás de {port}."},
@@ -171,6 +173,14 @@ func formatSpeed(mbps float64) string {
 	return fmt.Sprintf("%.0fM", mbps)
 }
 
+// formatBandwidth is a link speed in words: 100 Mbps, 2.5 Gbps.
+func formatBandwidth(mbps float64) string {
+	if mbps >= 1000 {
+		return fmt.Sprintf("%g Gbps", mbps/1000)
+	}
+	return fmt.Sprintf("%g Mbps", mbps)
+}
+
 func formatRate(bps float64) string {
 	switch {
 	case bps >= 1e9:
@@ -196,6 +206,13 @@ func params(a store.Alert) map[string]string {
 	if v, ok := number(a.Params["speed_mbps"]); ok {
 		out["speed"] = formatSpeed(v)
 	}
+	if a.Rule == "slow_uplink" {
+		limit, ok := number(a.Params["limit_mbps"])
+		if !ok {
+			limit = 1000 // an alert from before the threshold could be set
+		}
+		out["limit"] = formatBandwidth(limit)
+	}
 	for _, k := range []string{"rx_bps", "tx_bps"} {
 		if v, ok := number(a.Params[k]); ok {
 			out[k] = formatRate(v)
@@ -220,6 +237,8 @@ func Describe(a store.Alert, locale string) (title, detail string) {
 		rule = "update_pending_latest" // nor how many updates
 	case rule == "wifi_channel_conflict" && a.Params["auto_aps"] != nil:
 		rule = "wifi_channel_conflict_auto" // some are left to their controller
+	case rule == "interface_errors" && a.Params["per_min"] == nil:
+		rule = "interface_errors_count" // an alert from before the rate
 	case (rule == "device_offline" || rule == "integration_failed") && a.Params["moved_to"] != nil:
 		rule += "_moved" // DHCP gave the device another address
 	}

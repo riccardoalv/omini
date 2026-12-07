@@ -374,6 +374,24 @@ tested with fixtures). The rules that are easy to break:
   forward, open while it exists; `upnp_forward` (warning) for one a device
   opened by itself through UPnP or NAT-PMP. The router's panel lists them in
   an **Exposed to the internet** section. Omini never changes them.
+- **Alert thresholds the user sets** (proposed, awaiting the maintainer):
+  `interface_errors` fired on any error grown since the last round, which on a
+  busy Wi-Fi radio (a MikroTik counting a few undecodable frames each round)
+  is a constant warning. It now alerts on a **rate**: errors per minute over
+  the last round (the counters' growth divided by the time between the two
+  collections, at least a minute so a refresh seconds after a round does not
+  inflate one error), from 10 a minute on a wired port and 120 on a radio (an
+  interface whose type is `wireless`). Packet counts would give a fraction,
+  but the schema has none; a rate needs nothing new from the plugins. Settings
+  → Alert thresholds sets those two (0: never), the weak Wi-Fi signal, disk,
+  CPU and CPU temperature warning and critical levels and the slow uplink
+  speed, with the old constants as defaults. Stored as one `alert_thresholds`
+  setting (JSON; a field it lacks keeps its default, a value that no longer
+  validates falls back to the defaults); the rules get them in
+  `insights.Input.Thresholds` and stay pure. Validated at the API (ranges,
+  warning below critical, speeds from a list). Left out: memory, swap,
+  saturation and the rest (fixed until someone needs them), and per-device or
+  per-interface overrides.
 - **Notifications**: Telegram, e-mail, Slack, Discord, ntfy and webhooks; one
   message per channel per round, a **card per device** with its details, what
   to do and a link to it (maintainer's rule: informative, and no emoji — the
