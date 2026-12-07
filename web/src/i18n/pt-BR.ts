@@ -1478,7 +1478,7 @@ const ptBR: typeof en = {
     accountHint: 'O administrador deste Omini.',
     sections: {
       general: { title: 'Geral', hint: 'Tema e idioma' },
-      map: { title: 'Mapa', hint: 'Como o mapa agrupa os clientes' },
+      map: { title: 'Mapa', hint: 'Como o mapa agrupa os clientes e guarda os que saíram' },
       changes: { title: 'Alterações', hint: 'O que o Omini pode mudar nos seus equipamentos' },
       notifications: {
         title: 'Notificações',
@@ -1500,6 +1500,20 @@ const ptBR: typeof en = {
     map: 'Mapa',
     collapseThreshold: 'Agrupar clientes quando houver mais de',
     collapseHint: 'Vale para cada access point, switch ou segmento.',
+    retention: {
+      offlineVisible: 'Dispositivos offline ficam no mapa por',
+      offlineVisibleHint:
+        'Esmaecidos, no último lugar, para que um celular dormindo à noite não suma. Depois disso continuam na lista de dispositivos.',
+      hours: '{n} hora | {n} horas',
+      days: '{n} dia | {n} dias',
+      forget: 'Esquecer dispositivos offline há mais de',
+      forgetHint:
+        'Eles saem da lista de dispositivos de vez. Dispositivos aos quais você deu nome, nota, dono, que ocultou, cujo tipo ou ícone mudou, que posicionou no mapa ou numa área, com endereço reservado, internet pausada ou nome local são sempre mantidos, assim como os equipamentos de rede.',
+      never: 'Nunca',
+      randomOnly: 'Só dispositivos com MAC privado (aleatório)',
+      randomOnlyHint:
+        'Celulares e tablets usam um endereço novo por rede e se acumulam; um dispositivo com seu endereço real é mantido.',
+    },
     account: 'Conta',
     signedInAs: 'Conectado como {name}',
     password: {

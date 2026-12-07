@@ -38,9 +38,22 @@ The bar at the top shows:
 The toolbar on the right has the orientation toggle, **New area**,
 **Export**, **Reset layout** and **Refresh now** (starts a collection round).
 
-Devices that went offline stay on the map, dimmed, for one hour; after that
-they leave the map but stay in the device list. Unchecking **Offline
-devices** in the menu's Devices tab removes them at once.
+Devices that went offline stay on the map, dimmed, for one hour (**Settings →
+Map → Offline devices stay on the map for**: 1 hour, 24 hours or 7 days, so a
+phone asleep overnight is not lost); after that they leave the map but stay in
+the device list. Unchecking **Offline devices** in the menu's Devices tab
+removes them at once.
+
+The device list keeps a device until you delete it, or, with **Settings → Map
+→ Forget devices offline for more than** (off by default: 1, 7, 30, 90 days
+or a year), until it has been offline for that long. By default only devices
+with a private (randomized) MAC are forgotten, the phones and tablets that
+leave a new entry per address; turn **Only devices with a private
+(randomized) MAC** off to forget any client. Omini looks once an hour and
+never forgets network gear (managed and unmanaged devices, segments), nor a
+client you named, gave a note or an owner, hid, changed the type or icon of,
+dragged on the map or put in an area, reserved an address for, paused, or gave
+a local DNS name. A forgotten device that comes back is a new entry.
 
 ## Layout
 
@@ -256,8 +269,8 @@ own it cannot, and then only the way to the internet is protected.
   Omini on its own networks, or by the router of the device's network
   (OPNsense with os-wol, pfSense, MikroTik, OpenWrt with etherwake). It is
   kept in the device's **Changes**; the device shows online when it answers.
-  A device off for more than an hour has left the map: wake it from the
-  [device list](#the-device-list).
+  A device off for longer than the map keeps it (an hour by default) has left
+  the map: wake it from the [device list](#the-device-list).
 - **Pause internet** / **Resume internet** (a client on a network whose router
   Omini manages: OPNsense 26.7+, pfSense, MikroTik, OpenWrt): after one short
   confirmation, the router blocks it toward the internet over IPv4 and IPv6 (by its MAC where the router can,
@@ -527,10 +540,11 @@ network:
   vendor, note) and filters: all, online, offline, only randomized MACs,
 - rename, hide or unhide,
 - **Wake** (the power button) on an offline device with a MAC, also one
-  that left the map (off for more than an hour, a PC off overnight): the same
+  that left the map (off for longer than the map keeps it, a PC off overnight): the same
   Wake-on-LAN as the device's panel, with its last address,
 - select several and **Delete selected** (phones with randomized MACs can
-  leave many entries behind),
+  leave many entries behind; **Settings → Map** can forget them on its own,
+  see [above](#the-map)),
 - above it, the devices whose internet is paused (click one to open it).
 
 Click a name to close the drawer and open that device on the map, centered,

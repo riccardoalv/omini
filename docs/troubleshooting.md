@@ -102,8 +102,9 @@ layout** to start over.
 
 - **Randomized MACs.** Phones and laptops use a private MAC per network, and
   some change it over time: each new MAC is a new entry. The device list can
-  filter **Only randomized MACs** and delete them in bulk. Old entries never
-  come back unless the MAC is seen again.
+  filter **Only randomized MACs** and delete them in bulk, or forget them on its
+  own after some days offline (**Settings → Map**). Old entries never come
+  back unless the MAC is seen again.
 - **No common MAC.** Omini merges what two integrations report about one
   machine by a shared MAC (or by address when one side has no MACs). If a
   device reports a different MAC than the one the network sees (a bridge MAC,

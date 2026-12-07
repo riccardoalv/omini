@@ -72,7 +72,7 @@ func sendMagic(p netip.Prefix, mac net.HardwareAddr) error {
 
 // wakeTarget is where a device's packet goes: Omini's own network holding
 // its address, or the router whose network does. A device off for long has
-// left the map (OfflineVisible) but not the inventory: its last MAC and
+// left the map (Retention.OfflineVisible) but not the inventory: its last MAC and
 // address there are used.
 func (c *Collector) wakeTarget(ctx context.Context, nodeID string) (model.MACAddress, netip.Addr, netip.Prefix, WakeVia, error) {
 	n, ok := c.node(nodeID)
