@@ -1001,6 +1001,30 @@ type arpSeen struct {
 	node  string
 	iface string
 	ip    string
+	// weak: every entry for this MAC is stale (not confirmed lately); it is
+	// not proof the host is still there.
+	weak bool
+}
+
+// neighborState sorts a neighbor entry: gone (failed, incomplete: the host
+// did not answer) is skipped, weak (stale) needs a second source, anything
+// else (reachable, delay, probe, permanent, or a state not reported) counts.
+func neighborState(a model.ArpEntry) (gone, weak bool) {
+	switch model.Deref(a.State) {
+	case model.ArpEntryStateFailed, model.ArpEntryStateIncomplete:
+		return true, false
+	case model.ArpEntryStateStale:
+		return false, true
+	}
+	return false, false
+}
+
+// addNeighbor records a neighbor entry for its MAC: the first one wins, but a
+// confirmed entry replaces a weak one.
+func addNeighbor(seen map[model.MACAddress]arpSeen, m model.MACAddress, a arpSeen) {
+	if prev, ok := seen[m]; !ok || (prev.weak && !a.weak) {
+		seen[m] = a
+	}
 }
 
 // hostSeen is a host reported by an integration (network scan, controller).
@@ -1158,8 +1182,8 @@ func (b *builder) collectClientsOf(id string, d *model.Device,
 		}
 	}
 	for _, a := range d.Arp {
-		if _, ok := arp[a.MAC]; !ok {
-			arp[a.MAC] = arpSeen{node: id, iface: model.Deref(a.Interface), ip: a.IP}
+		if gone, weak := neighborState(a); !gone {
+			addNeighbor(arp, a.MAC, arpSeen{node: id, iface: model.Deref(a.Interface), ip: a.IP, weak: weak})
 		}
 	}
 	b.collectNDP(id, d)
@@ -1226,6 +1250,8 @@ func (b *builder) placeCollected(
 
 	// A client must be present now (Wi-Fi, MAC table, ARP or a scan); a DHCP
 	// lease alone only enriches, since leases outlive devices leaving the network.
+	// A stale ARP or NDP entry alone does not count either (routers keep them
+	// long after the host left); with a bound lease or any source above it does.
 	// An access point's or switch's list only counts while it answers: when its
 	// collection fails, its last list is old (a MAC that left, a device that
 	// changed its card) and would keep ghosts online. ARP still counts, so a
@@ -1242,11 +1268,15 @@ func (b *builder) placeCollected(
 			present[m] = true
 		}
 	}
-	for m := range arp {
-		present[m] = true
+	for m, a := range arp {
+		if !a.weak || leaseIPs[m] != "" {
+			present[m] = true
+		}
 	}
-	for m := range b.ndp {
-		present[m] = true
+	for m, a := range b.ndp {
+		if !a.weak || leaseIPs[m] != "" {
+			present[m] = true
+		}
 	}
 	for m := range hostsByMAC {
 		present[m] = true

@@ -46,6 +46,12 @@ class ArpEntry(BaseModel):
     Lowercase, colon separated: aa:bb:cc:dd:ee:ff.
     """
     interface: str | None = None
+    state: (
+        Literal["reachable", "delay", "probe", "stale", "permanent", "failed", "incomplete"] | None
+    ) = None
+    """
+    The neighbor entry's state, as the device reports it (Linux NUD states; RouterOS uses the same names). Stale: not confirmed lately, so not proof the host is still there. Leave out when unknown.
+    """
 
 
 class DhcpLease(BaseModel):
