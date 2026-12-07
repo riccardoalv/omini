@@ -1319,14 +1319,16 @@ func (b *builder) placeCollected(
 				n.ParentID, n.Port, kind = phone, "", EdgeInferred
 			} else if uplink {
 				// Only seen towards other infrastructure: the client is behind it —
-				// unless that device lists its clients without this one: then both
-				// hang from an unmanaged switch on that port.
+				// unless that device lists its clients without this one, or is an
+				// end device that forwards no one's traffic (a printer read over
+				// SNMP): then both hang from an unmanaged switch on that port.
 				if behind := b.nodes[b.uplinks[port]]; behind != nil &&
 					(behind.Kind == KindUnmanaged || len(behind.Device.Fdb) == 0) {
-					if b.listsClients(behind.ID) && !b.isClientOf(behind.ID, m) {
+					lists := b.listsClients(behind.ID)
+					if (lists && !b.isClientOf(behind.ID, m)) || b.endDevice(behind) {
 						// Only that MAC table vouches for it (no ARP, no scan): a
 						// stale entry, or something the AP itself does not see.
-						if _, inARP := b.neighborOf(arp, m); !inARP && !scanned {
+						if _, inARP := b.neighborOf(arp, m); lists && !inARP && !scanned {
 							continue
 						}
 						b.beside[port] = append(b.beside[port], n.ID)
@@ -1505,6 +1507,14 @@ func (b *builder) listsClients(id string) bool {
 		}
 	}
 	return false
+}
+
+// endDevice tells a device read by an integration that carries no one else's
+// traffic: no switching or routing role (switch, router, firewall, access
+// point, or a server that may run VMs) and no client list of its own. What
+// shares its switch port is beside it, not behind it.
+func (b *builder) endDevice(n *Node) bool {
+	return n.Kind == KindDevice && n.Role == string(model.DeviceRoleUnknown) && !b.listsClients(n.ID)
 }
 
 func (b *builder) isClientOf(id string, m model.MACAddress) bool {

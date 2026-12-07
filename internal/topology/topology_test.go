@@ -553,6 +553,76 @@ func TestUnmanagedSwitchBesideAnAccessPoint(t *testing.T) {
 	}
 }
 
+// Port 8 → unmanaged switch → {printer, two hosts}: the printer answers SNMP,
+// so an integration reads it and it is placed on Port 8. It forwards no
+// one's traffic (no role, no MAC table, no Wi-Fi clients), so the hosts seen
+// on that port are beside it, on an unmanaged switch, not behind it.
+func TestUnmanagedSwitchBesideAnEndDevice(t *testing.T) {
+	const (
+		swMAC  = "1c:2a:a3:00:00:02"
+		prMAC  = "3c:2a:f4:00:00:01"
+		hostA  = "dc:a6:32:00:00:01"
+		hostB  = "68:5b:35:00:00:01"
+		fwMAC  = "58:9c:fc:00:00:02"
+		swID   = "dev:" + swMAC
+		prID   = "dev:" + prMAC
+		segID  = "seg:" + swID + ":ether8"
+		bridge = "bridge0"
+	)
+	build := func(role *model.DeviceRole) map[string]topology.Node {
+		fw := model.Device{
+			Key: fwMAC, Name: "fw", Role: model.Ptr(model.DeviceRoleFirewall), MACs: []model.MACAddress{fwMAC},
+			Arp: []model.ArpEntry{
+				{IP: "192.168.1.2", MAC: swMAC, Interface: model.Ptr(bridge)},
+				{IP: "192.168.1.13", MAC: prMAC, Interface: model.Ptr(bridge)},
+				{IP: "192.168.1.127", MAC: hostA, Interface: model.Ptr(bridge)},
+				{IP: "192.168.1.12", MAC: hostB, Interface: model.Ptr(bridge)},
+			},
+		}
+		sw := model.Device{
+			Key: swMAC, Name: "sw", Role: model.Ptr(model.DeviceRoleSwitch), MACs: []model.MACAddress{swMAC},
+			Interfaces: []model.Interface{{Name: "ether8", SpeedMbps: model.Ptr(uint64(1000)), Up: model.Ptr(true)}},
+			Fdb: []model.FdbEntry{
+				{MAC: fwMAC, Port: "ether1"},
+				{MAC: prMAC, Port: "ether8"},
+				{MAC: hostA, Port: "ether8"},
+				{MAC: hostB, Port: "ether8"},
+			},
+		}
+		printer := model.Device{Key: prMAC, Name: "printer", Role: role, MACs: []model.MACAddress{prMAC}}
+		topo := topology.Build([]topology.Source{
+			{IntegrationID: 1, Online: true, Devices: []model.Device{fw}},
+			{IntegrationID: 2, Online: true, Devices: []model.Device{sw}},
+			{IntegrationID: 3, Online: true, Devices: []model.Device{printer}},
+		})
+		nodes := map[string]topology.Node{}
+		for _, n := range topo.Nodes {
+			nodes[n.ID] = n
+		}
+		return nodes
+	}
+
+	for _, role := range []*model.DeviceRole{nil, model.Ptr(model.DeviceRoleUnknown)} {
+		nodes := build(role)
+		seg, ok := nodes[segID]
+		if !ok || seg.ParentID != swID || seg.Port != "ether8" {
+			t.Fatalf("role %v: an unmanaged segment on ether8 expected: %+v", role, seg)
+		}
+		for _, id := range []string{prID, "mac:" + hostA, "mac:" + hostB} {
+			if nodes[id].ParentID != segID {
+				t.Fatalf("role %v: %s under the segment, got %q", role, id, nodes[id].ParentID)
+			}
+		}
+	}
+
+	// A server (a hypervisor) does carry others' traffic: what is seen only on
+	// its port stays behind it.
+	nodes := build(model.Ptr(model.DeviceRoleServer))
+	if _, ok := nodes[segID]; ok || nodes["mac:"+hostA].ParentID != prID {
+		t.Fatalf("behind a server the hosts stay under it: %q", nodes["mac:"+hostA].ParentID)
+	}
+}
+
 // The switch's MAC table forgets the router for a while: its uplink stays
 // where the router was last learned, so what is behind the router does not
 // turn into an unmanaged segment on that port.
