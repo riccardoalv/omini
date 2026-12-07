@@ -175,8 +175,10 @@ After the build, the collector adds what is not topology:
 - **VMs**: with exactly one Proxmox host on the network and no Proxmox
   integration, devices with a Proxmox MAC hang under it.
 - **User data**: names, pinned, hidden, type and icon overrides, port names.
-- Devices offline for more than an hour leave the map (they stay in the
-  inventory).
+- Devices offline for longer than the map keeps them (an hour by default,
+  `collector.Retention`) leave the map (they stay in the inventory); clients
+  gone for longer than the forget setting leave the inventory too
+  (`collector.ToForget`, at most once an hour).
 
 ## Traffic
 

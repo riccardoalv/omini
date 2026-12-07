@@ -231,8 +231,17 @@ tested with fixtures). The rules that are easy to break:
 - **"Run a round now"** on the Integrations screen (no "Run now" per
   integration, maintainer's rule) runs a whole round skipping caches; the
   map's "Refresh now" runs an ordinary one.
-- **Detected devices are kept forever** (manual cleanup), hidden from the map
-  after an hour offline, dimmed until then.
+- **Detected devices are kept forever** (manual cleanup) unless the user turns
+  on **forgetting** (proposed, awaiting the maintainer): clients offline for
+  more than N days (1 to 365, off by default) leave the inventory, by default
+  only those with a randomized MAC. Checked once an hour, deleted as **Delete
+  selected** does. Never forgotten: anything not a client, and a client with
+  anything the user set (alias, note, owner, hidden, type or icon, a dragged
+  position, an area, a DHCP reservation, a paused internet, a local DNS name).
+- **Offline clients stay on the map, dimmed,** for an hour by default; 24
+  hours or 7 days in Settings → Map (proposed, awaiting the maintainer), so
+  sleeping phones stay visible. After that they are hidden from the map, kept
+  in the inventory.
 - **Presence**: a device that disappears gets its "left" event only after
   `max(3 × round interval, 5 min)`; a new install's first scans are not "new".
 
@@ -665,8 +674,8 @@ for many devices at once.
 ### Wake-on-LAN
 
 - **A "Wake" button** on the panel of an offline device that has a MAC, and
-  on the device list for one that has left the map (off for more than an
-  hour; decided 2026-10-18), never for a random MAC.
+  on the device list for one that has left the map (off for longer than the
+  map keeps it, an hour by default; decided 2026-10-18), never for a random MAC.
 - **On Omini's own networks** Omini sends the magic packet itself (UDP
   broadcast to port 9 on the interface in that network). **On another
   network** (maintainer's choice) it asks the router of that network: change

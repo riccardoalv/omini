@@ -22,6 +22,12 @@ vi.mock('@/lib/api', async (orig) => {
       plugins: vi.fn<typeof mod.api.plugins>().mockResolvedValue([]),
       changePassword: vi.fn<typeof mod.api.changePassword>(),
       apiTokens: vi.fn<typeof mod.api.apiTokens>().mockResolvedValue([]),
+      mapSettings: vi.fn<typeof mod.api.mapSettings>().mockResolvedValue({
+        offline_visible_hours: 1,
+        forget_after_days: 0,
+        forget_random_only: true,
+      }),
+      setMapSettings: vi.fn<typeof mod.api.setMapSettings>(),
     },
   }
 })
@@ -87,5 +93,51 @@ describe('SettingsView', () => {
     await flushPromises()
     expect(w.find('[data-test=password-form]').exists()).toBe(false)
     expect(w.find('[data-test=password-saved]').exists()).toBe(true)
+  })
+  it('sets how long devices that left are kept', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/settings', component: SettingsView }],
+    })
+    await router.push('/settings?section=map')
+    const w = mount(SettingsView, { global: { plugins: [...plugins(), router] } })
+    await flushPromises()
+    const visible = w.get<HTMLSelectElement>('#s-offline-visible')
+    expect(visible.element.value).toBe('1')
+    expect(visible.findAll('option').map((o) => o.text())).toEqual(['1 hour', '24 hours', '7 days'])
+    const forget = w.get<HTMLSelectElement>('#s-forget')
+    expect(forget.element.value).toBe('0')
+    expect(forget.find('option').text()).toBe('Never')
+    // Forgetting is off: nothing to narrow down.
+    expect(w.find('[data-test=forget-random-only]').exists()).toBe(false)
+
+    vi.mocked(api.setMapSettings).mockResolvedValueOnce({
+      offline_visible_hours: 24,
+      forget_after_days: 0,
+      forget_random_only: true,
+    })
+    await visible.setValue('24')
+    await flushPromises()
+    expect(api.setMapSettings).toHaveBeenLastCalledWith({ offline_visible_hours: 24 })
+
+    vi.mocked(api.setMapSettings).mockResolvedValueOnce({
+      offline_visible_hours: 24,
+      forget_after_days: 30,
+      forget_random_only: true,
+    })
+    await forget.setValue('30')
+    await flushPromises()
+    expect(api.setMapSettings).toHaveBeenLastCalledWith({ forget_after_days: 30 })
+    const randomOnly = w.get('[data-test=forget-random-only]')
+    expect(randomOnly.attributes('aria-checked')).toBe('true')
+
+    vi.mocked(api.setMapSettings).mockRejectedValueOnce(
+      new ApiError(400, 'invalid retention setting'),
+    )
+    await randomOnly.trigger('click')
+    await flushPromises()
+    expect(api.setMapSettings).toHaveBeenLastCalledWith({ forget_random_only: false })
+    expect(w.get('[role=alert]').text()).toContain('invalid retention setting')
+    expect(randomOnly.attributes('aria-checked')).toBe('true')
   })
 })

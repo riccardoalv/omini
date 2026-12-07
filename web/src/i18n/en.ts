@@ -1302,7 +1302,7 @@ export default {
     accountHint: 'The administrator of this Omini.',
     sections: {
       general: { title: 'General', hint: 'Theme and language' },
-      map: { title: 'Map', hint: 'How the map groups clients' },
+      map: { title: 'Map', hint: 'How the map groups clients and keeps those that left' },
       changes: { title: 'Changes', hint: 'What Omini may change on your devices' },
       notifications: {
         title: 'Notifications',
@@ -1321,6 +1321,20 @@ export default {
     map: 'Map',
     collapseThreshold: 'Group clients when there are more than',
     collapseHint: 'Applies per access point, switch or segment.',
+    retention: {
+      offlineVisible: 'Offline devices stay on the map for',
+      offlineVisibleHint:
+        'Dimmed, at their last place, so a phone asleep overnight is not lost. After that they stay in the device list.',
+      hours: '{n} hour | {n} hours',
+      days: '{n} day | {n} days',
+      forget: 'Forget devices offline for more than',
+      forgetHint:
+        'They leave the device list for good. Devices you named, noted, gave an owner, hid, changed the type or icon of, placed on the map or in an area, reserved an address for, paused or gave a local name are always kept, and so is network gear.',
+      never: 'Never',
+      randomOnly: 'Only devices with a private (randomized) MAC',
+      randomOnlyHint:
+        'Phones and tablets use a new address per network and pile up; a device with its real address is kept.',
+    },
     account: 'Account',
     signedInAs: 'Signed in as {name}',
     password: {
