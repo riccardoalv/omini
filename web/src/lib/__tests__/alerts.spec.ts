@@ -55,6 +55,28 @@ describe('alerts', () => {
       'en',
     )
     expect(slow.detail).toBe('The link from Switch (Port 3) runs at 100M: below 1 Gbps.')
+    const slower = alertText(
+      alert({
+        rule: 'slow_uplink',
+        params: { node: 'AP', from: 'Switch', port: 'Port 3', speed_mbps: 1000, limit_mbps: 2500 },
+      }),
+      t,
+      'en',
+    )
+    expect(slower.detail).toBe('The link from Switch (Port 3) runs at 1G: below 2.5 Gbps.')
+    const errors = (params: Record<string, unknown>) =>
+      alertText(
+        alert({ rule: 'interface_errors', params: { node: 'sw', iface: 'ether2', ...params } }),
+        t,
+        'en',
+      ).detail
+    expect(errors({ rx_errors: 12, tx_errors: 0, per_min: 24, limit: 10 })).toBe(
+      '24 errors a minute in the last round (12 receive, 0 transmit); the limit is 10.',
+    )
+    // An alert from before the rate.
+    expect(errors({ rx_errors: 4, tx_errors: 0 })).toBe(
+      '4 receive and 0 transmit errors in the last poll: check the cable or transceiver.',
+    )
     const offline = alertText(
       alert({ rule: 'device_offline', params: { node: 'sw', error: 'timeout' } }),
       t,

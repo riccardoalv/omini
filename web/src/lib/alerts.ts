@@ -22,12 +22,19 @@ export function sortAlerts(list: Alert[]): Alert[] {
 function params(a: Alert, locale: string): Record<string, unknown> {
   const p: Record<string, unknown> = { ...a.params }
   if (typeof p.speed_mbps === 'number') p.speed = formatSpeed(p.speed_mbps)
+  // An alert from before the threshold could be set was below 1 Gbps.
+  if (a.rule === 'slow_uplink') p.limit = bandwidth(Number(p.limit_mbps ?? 1000))
   for (const k of ['rx_bps', 'tx_bps'] as const)
     if (typeof p[k] === 'number') p[k] = formatRate(p[k] as number)
   if (typeof p.first_seen === 'string') p.ago = formatAgo(p.first_seen, locale)
   if (typeof p.at === 'string') p.since = formatAgo(p.at, locale)
   for (const k of ['loss_pct', 'rtt_ms', 'updates', 'latest'] as const) p[k] ??= '?'
   return p
+}
+
+/** A link speed in words: 100 Mbps, 2.5 Gbps. */
+export function bandwidth(mbps: number): string {
+  return mbps >= 1000 ? `${mbps / 1000} Gbps` : `${mbps} Mbps`
 }
 
 /** Title and detail of an alert, in the user's language. */
@@ -46,6 +53,8 @@ export function alertText(a: Alert, t: T, locale: string): { title: string; deta
   // The device did not say which version: only how many updates.
   if (a.rule === 'update_pending' && !a.params.latest) detail = `${base}.detailCount`
   if (a.rule === 'wifi_channel_conflict' && p.auto_aps) detail = `${base}.detailAuto`
+  // An alert from before the rate: only the counts.
+  if (a.rule === 'interface_errors' && p.per_min == null) detail = `${base}.detailCount`
   if (a.rule === 'discovery_limited' && typeof p.limits === 'string')
     p.what = p.limits
       .split(',')

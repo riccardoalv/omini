@@ -733,11 +733,13 @@ const ptBR: typeof en = {
       high_memory: { title: 'Memória quase cheia em {node}', detail: 'Memória em {pct}%.' },
       slow_uplink: {
         title: 'Uplink lento para {node}',
-        detail: 'O link a partir de {from} ({port}) roda a {speed}: abaixo de 1 Gbps.',
+        detail: 'O link a partir de {from} ({port}) roda a {speed}: abaixo de {limit}.',
       },
       interface_errors: {
         title: 'Erros em {iface} de {node}',
         detail:
+          '{per_min} erros por minuto na última coleta ({rx_errors} de recepção, {tx_errors} de transmissão); o limite é {limit}.',
+        detailCount:
           '{rx_errors} erros de recepção e {tx_errors} de transmissão na última coleta: verifique o cabo ou o transceptor.',
       },
       weak_wifi: {
@@ -1480,6 +1482,10 @@ const ptBR: typeof en = {
       general: { title: 'Geral', hint: 'Tema e idioma' },
       map: { title: 'Mapa', hint: 'Como o mapa agrupa os clientes' },
       changes: { title: 'Alterações', hint: 'O que o Omini pode mudar nos seus equipamentos' },
+      alerts: {
+        title: 'Limites dos alertas',
+        hint: 'Quando erros, sinal, disco, CPU e uplinks geram alerta',
+      },
       notifications: {
         title: 'Notificações',
         hint: 'Telegram, e-mail, Slack, Discord, ntfy, webhook',
@@ -1500,6 +1506,32 @@ const ptBR: typeof en = {
     map: 'Mapa',
     collapseThreshold: 'Agrupar clientes quando houver mais de',
     collapseHint: 'Vale para cada access point, switch ou segmento.',
+    thresholds: {
+      wiredErrors: 'Erros em uma porta cabeada',
+      wiredErrorsHint:
+        'Um cabo bom não conta nenhum: alguns por minuto costumam ser cabo ou conector ruim. 0 nunca alerta.',
+      wifiErrors: 'Erros em um rádio Wi-Fi',
+      wifiErrorsHint:
+        'Um rádio movimentado sempre conta alguns quadros que não conseguiu ler (vizinhos, interferência). 0 nunca alerta.',
+      weakSignal: 'Sinal Wi-Fi fraco abaixo de',
+      weakSignalHint: 'Um cliente mais longe que isso do seu access point.',
+      disk: 'Disco quase cheio a partir de',
+      diskHint: 'Uso de um disco ou sistema de arquivos.',
+      cpu: 'CPU alta acima de',
+      cpuHint: 'Uso de CPU de um equipamento online.',
+      cpuTemp: 'CPU quente a partir de',
+      cpuTempHint: 'O sensor de temperatura de CPU mais quente.',
+      slowUplink: 'Uplink lento abaixo de',
+      slowUplinkHint:
+        'Um link cabeado entre dois equipamentos de rede (switches, access points, roteadores).',
+      warning: 'Aviso',
+      critical: 'Crítico',
+      default: 'Padrão: {value} {unit}',
+      units: { perMin: 'erros/min', dbm: 'dBm', pct: '%', celsius: '°C' },
+      applies: 'Os alertas passam a usá-los na próxima coleta.',
+      saved: 'Salvo.',
+      reset: 'Voltar ao padrão',
+    },
     account: 'Conta',
     signedInAs: 'Conectado como {name}',
     password: {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Bell,
+  Gauge,
   Info,
   KeyRound,
   Map as MapIcon,
@@ -12,6 +13,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import AlertThresholdsSection from '@/components/AlertThresholdsSection.vue'
 import ApiTokensSection from '@/components/ApiTokensSection.vue'
 import NotificationsSection from '@/components/NotificationsSection.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
@@ -83,6 +85,7 @@ const sections = [
   { id: 'general', icon: Palette },
   { id: 'map', icon: MapIcon },
   { id: 'changes', icon: ShieldAlert },
+  { id: 'alerts', icon: Gauge },
   { id: 'notifications', icon: Bell },
   { id: 'tokens', icon: KeyRound },
   { id: 'account', icon: UserRound },
@@ -255,6 +258,8 @@ onMounted(async () => {
             <p v-if="changesError" class="error" role="alert">{{ changesError }}</p>
           </div>
         </template>
+
+        <AlertThresholdsSection v-else-if="current === 'alerts'" />
 
         <NotificationsSection v-else-if="current === 'notifications'" />
 

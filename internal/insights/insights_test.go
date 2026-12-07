@@ -42,7 +42,7 @@ func TestRules(t *testing.T) {
 			},
 		},
 		Traffic: map[string]topology.Rate{
-			"igc0":    {RxBps: 900_000_000, TxBps: 10, RxErrors: 4},
+			"igc0":    {RxBps: 900_000_000, TxBps: 10, RxErrors: 40, IntervalS: 60},
 			"bridge0": {RxBps: 950_000_000}, // not a physical port
 		},
 	}

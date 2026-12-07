@@ -720,11 +720,13 @@ export default {
       high_memory: { title: 'Memory almost full on {node}', detail: 'Memory at {pct}%.' },
       slow_uplink: {
         title: 'Slow uplink to {node}',
-        detail: 'The link from {from} ({port}) runs at {speed}: below 1 Gbps.',
+        detail: 'The link from {from} ({port}) runs at {speed}: below {limit}.',
       },
       interface_errors: {
         title: 'Errors on {iface} of {node}',
         detail:
+          '{per_min} errors a minute in the last round ({rx_errors} receive, {tx_errors} transmit); the limit is {limit}.',
+        detailCount:
           '{rx_errors} receive and {tx_errors} transmit errors in the last poll: check the cable or transceiver.',
       },
       weak_wifi: {
@@ -1304,6 +1306,10 @@ export default {
       general: { title: 'General', hint: 'Theme and language' },
       map: { title: 'Map', hint: 'How the map groups clients' },
       changes: { title: 'Changes', hint: 'What Omini may change on your devices' },
+      alerts: {
+        title: 'Alert thresholds',
+        hint: 'When errors, signal, disk, CPU and uplinks alert',
+      },
       notifications: {
         title: 'Notifications',
         hint: 'Telegram, e-mail, Slack, Discord, ntfy, webhook',
@@ -1321,6 +1327,32 @@ export default {
     map: 'Map',
     collapseThreshold: 'Group clients when there are more than',
     collapseHint: 'Applies per access point, switch or segment.',
+    thresholds: {
+      wiredErrors: 'Errors on a wired port',
+      wiredErrorsHint:
+        'A healthy cable counts none: a few a minute is usually a bad cable or connector. 0 never alerts.',
+      wifiErrors: 'Errors on a Wi-Fi radio',
+      wifiErrorsHint:
+        'A busy radio always counts some frames it could not read (neighbors, interference). 0 never alerts.',
+      weakSignal: 'Weak Wi-Fi signal below',
+      weakSignalHint: 'A client farther away than this from its access point.',
+      disk: 'Disk almost full from',
+      diskHint: 'Use of a disk or filesystem.',
+      cpu: 'High CPU above',
+      cpuHint: 'CPU use of an online device.',
+      cpuTemp: 'Hot CPU from',
+      cpuTempHint: 'The hottest CPU temperature sensor.',
+      slowUplink: 'Slow uplink below',
+      slowUplinkHint:
+        'A wired link between two network devices (switches, access points, routers).',
+      warning: 'Warning',
+      critical: 'Critical',
+      default: 'Default: {value} {unit}',
+      units: { perMin: 'errors/min', dbm: 'dBm', pct: '%', celsius: '°C' },
+      applies: 'Alerts use them from the next round.',
+      saved: 'Saved.',
+      reset: 'Reset to defaults',
+    },
     account: 'Account',
     signedInAs: 'Signed in as {name}',
     password: {
