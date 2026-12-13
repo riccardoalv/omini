@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.2](https://github.com/riccardoalv/omini/compare/v1.11.1...v1.11.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* one DNS name per device on a clash; high CPU only when it lasts ([#80](https://github.com/riccardoalv/omini/issues/80)) ([0d4bdf0](https://github.com/riccardoalv/omini/commit/0d4bdf0ab0f283f2952baf5c3fdaececb78180fd))
+
 ## [1.11.1](https://github.com/riccardoalv/omini/compare/v1.11.0...v1.11.1) (2026-11-23)
 
 
