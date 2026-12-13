@@ -652,6 +652,11 @@ for many devices at once.
   **Pi-hole** (new plugins, maintainer's requirement), the record goes there;
   if it is the router, to the router. One server per network; Omini never
   writes the same name to two.
+- **Two devices, one name**: a name the user chose beats a device's own,
+  then the lowest MAC keeps it; the other gets the last two bytes of its MAC
+  (`wlan0-5caf`). Without a rule they took it from each other every round,
+  and each move rewrote (and reloaded) the DNS server. A name that now points
+  to another device's fixed address is never deleted on behalf of the old one.
 - **Changes** `dns.set` `{name, ip}` and `dns.delete` `{name}`; integrations
   report `Device.dns_records` `[{name, ip}]`. Records set by hand are
   imported and shown, and changed only when the user edits them in Omini.
