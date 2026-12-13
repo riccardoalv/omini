@@ -28,6 +28,32 @@ func TestObserveChangesRemembersVPNPeers(t *testing.T) {
 	}
 }
 
+// The collector remembers since when a device's CPU is high; a reading below
+// (or the device going offline) starts it over.
+func TestObserveChangesTracksHighCPU(t *testing.T) {
+	c := &Collector{}
+	now := time.Unix(1_790_000_000, 0).UTC()
+	topo := func(cpu float64, online bool) topology.Topology {
+		return topology.Topology{Nodes: []topology.Node{{
+			ID: "dev:fw", Kind: topology.KindDevice, Online: online,
+			Device: &model.Device{CPUPct: model.Ptr(cpu)},
+		}}}
+	}
+	c.observeChanges(topo(97, true), now)
+	if h := c.observeChanges(topo(97, true), now.Add(3*time.Minute)); !h.HighCPU["dev:fw"].Equal(now) {
+		t.Fatalf("high since: %v", h.HighCPU)
+	}
+	if h := c.observeChanges(topo(20, true), now.Add(4*time.Minute)); len(h.HighCPU) != 0 {
+		t.Fatalf("a reading below: %v", h.HighCPU)
+	}
+	if h := c.observeChanges(topo(97, true), now.Add(5*time.Minute)); !h.HighCPU["dev:fw"].Equal(now.Add(5 * time.Minute)) {
+		t.Fatalf("started over: %v", h.HighCPU)
+	}
+	if h := c.observeChanges(topo(97, false), now.Add(6*time.Minute)); len(h.HighCPU) != 0 {
+		t.Fatalf("offline: %v", h.HighCPU)
+	}
+}
+
 // A port's traffic sample carries its optical module's power and temperature.
 func TestTrafficSamplesCarryTheOpticalModule(t *testing.T) {
 	topo := topology.Topology{Nodes: []topology.Node{{

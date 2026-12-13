@@ -33,7 +33,7 @@ attention) and **info** (worth knowing).
 
 | Rule | Severity | Opens when |
 |---|---|---|
-| `high_cpu` | warning above 80 %, critical from 95 % | CPU use of an online device |
+| `high_cpu` | warning above 80 %, critical from 95 % | CPU use of an online device, above 80 % in every reading for 5 minutes (a peak is not told) |
 | `high_memory` | warning from 90 % | Memory use of an online device |
 | `high_swap` | warning above 50 % | Swap use of an online device |
 | `hot_cpu` | warning from 70 °C, critical from 85 °C | The hottest CPU temperature sensor |
