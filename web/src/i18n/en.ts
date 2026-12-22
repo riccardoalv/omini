@@ -1339,7 +1339,7 @@ export default {
       disk: 'Disk almost full from',
       diskHint: 'Use of a disk or filesystem.',
       cpu: 'High CPU above',
-      cpuHint: 'CPU use of an online device.',
+      cpuHint: 'CPU use of an online device, above it in every reading for 5 minutes.',
       cpuTemp: 'Hot CPU from',
       cpuTempHint: 'The hottest CPU temperature sensor.',
       slowUplink: 'Slow uplink below',

@@ -45,7 +45,9 @@ func (c *Collector) watch(ctx context.Context, topo topology.Topology, inventory
 		slog.Warn("could not record traffic history", "err", err)
 	}
 
-	in := insights.Input{Topology: topo, Now: now, History: c.observeChanges(topo, now), Configured: map[string]bool{}, Core: map[int64]bool{}, Omini: c.opts.Self.NodeIn(topo)}
+	// The thresholds first: the CPU is timed against the user's warning level.
+	th := c.AlertThresholds(ctx)
+	in := insights.Input{Topology: topo, Now: now, History: c.observeChanges(topo, now, th), Thresholds: &th, Configured: map[string]bool{}, Core: map[int64]bool{}, Omini: c.opts.Self.NodeIn(topo)}
 	names := map[int64]string{}
 	all, err := c.store.ListIntegrations(ctx)
 	if err == nil {
@@ -60,8 +62,6 @@ func (c *Collector) watch(ctx context.Context, topo topology.Topology, inventory
 	if moved := readdressed(topo, all, statuses, c.fields); len(moved) > 0 {
 		in.Moved = moved
 	}
-	th := c.AlertThresholds(ctx)
-	in.Thresholds = &th
 	in.SlowDNS = c.slow.update(topo)
 	in.Detectors = detectors()
 	if changed, err := c.store.ChangedOutside(ctx, now.Add(-ChangedOutsideFor)); err == nil && len(changed) > 0 {

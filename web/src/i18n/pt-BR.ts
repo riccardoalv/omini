@@ -1518,7 +1518,8 @@ const ptBR: typeof en = {
       disk: 'Disco quase cheio a partir de',
       diskHint: 'Uso de um disco ou sistema de arquivos.',
       cpu: 'CPU alta acima de',
-      cpuHint: 'Uso de CPU de um equipamento online.',
+      cpuHint:
+        'Uso de CPU de um equipamento online, acima dele em todas as leituras por 5 minutos.',
       cpuTemp: 'CPU quente a partir de',
       cpuTempHint: 'O sensor de temperatura de CPU mais quente.',
       slowUplink: 'Uplink lento abaixo de',

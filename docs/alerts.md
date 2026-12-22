@@ -109,7 +109,7 @@ them all back.
 | Errors on a Wi-Fi radio | 120 errors/min | 0 (never) to 100000 | `interface_errors` on an interface the device reports as wireless |
 | Weak Wi-Fi signal below | -75 dBm | -95 to -50 | `weak_wifi` |
 | Disk almost full from | 80 % warning, 90 % critical | 1 to 100 | `disk_full` |
-| High CPU above | 80 % warning, 95 % critical | 1 to 100 | `high_cpu` |
+| High CPU above | 80 % warning, 95 % critical | 1 to 100 | `high_cpu` (in every reading for 5 minutes) |
 | Hot CPU from | 70 °C warning, 85 °C critical | 30 to 120 | `hot_cpu` |
 | Slow uplink below | 1 Gbps | 100 Mbps, 1, 2.5 or 10 Gbps | `slow_uplink` |
 
