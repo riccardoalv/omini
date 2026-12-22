@@ -145,6 +145,80 @@ describe('collapseClients', () => {
     expect(collapseClients(nodes, edges, 8, new Set(['net0'])).nodes).toHaveLength(14)
   })
 
+  it('folds containers that have a logo like apps', () => {
+    const nodes: TopoNode[] = [
+      { ...device('net', 'unknown'), type: 'virtual_network' },
+      ...Array.from({ length: 10 }, (_, i) => ({
+        ...device(`c${i}`, 'server'),
+        type: 'container',
+        product: i % 2 ? 'grafana' : 'postgresql',
+      })),
+    ]
+    const edges = nodes.slice(1).map((n) => edge('net', n.id))
+    const view = collapseClients(nodes, edges, 8, new Set())
+    expect(view.nodes.map((n) => n.id)).toEqual(['net'])
+    expect(view.groups[0]!.clients).toHaveLength(10)
+    // A server with a logo is no container: it stays.
+    const server = { ...device('nas', 'server'), product: 'truenas' }
+    const mixed = collapseClients([...nodes, server], [...edges, edge('net', 'nas')], 8, new Set())
+    expect(mixed.nodes.map((n) => n.id)).toEqual(['net', 'nas'])
+  })
+
+  describe('a container on two networks', () => {
+    // host → net0 (10 containers and "shared"), net1 ("shared" and `extra` more).
+    function twoNetworks(extra: number) {
+      const ct = (id: string): TopoNode => ({ ...device(id, 'server'), type: 'container' })
+      const nodes: TopoNode[] = [
+        device('host', 'server'),
+        { ...device('net0', 'unknown'), type: 'virtual_network' },
+        { ...device('net1', 'unknown'), type: 'virtual_network' },
+        ct('shared'),
+      ]
+      const edges = [edge('host', 'net0'), edge('host', 'net1'), edge('net0', 'shared')]
+      for (let i = 0; i < 10; i++) {
+        nodes.push(ct(`a${i}`))
+        edges.push(edge('net0', `a${i}`))
+      }
+      edges.push(edge('net1', 'shared'))
+      for (let i = 0; i < extra; i++) {
+        nodes.push(ct(`b${i}`))
+        edges.push(edge('net1', `b${i}`))
+      }
+      return { nodes, edges }
+    }
+    const ids = (v: { nodes: TopoNode[] }) => v.nodes.map((n) => n.id)
+
+    it('stays on the map while the other network shows it', () => {
+      const { nodes, edges } = twoNetworks(0)
+      const view = collapseClients(nodes, edges, 8, new Set())
+      expect(ids(view)).toEqual(['host', 'net0', 'net1', 'shared'])
+      expect(view.groups.map((g) => [g.parentId, g.clients.length])).toEqual([['net0', 10]])
+      expect(view.groups[0]!.clients.map((c) => c.id)).not.toContain('shared')
+      // Folded by the user too.
+      const forced = collapseClients(nodes, edges, 50, new Set(), new Set(['net0']))
+      expect(ids(forced)).toEqual(['host', 'net0', 'net1', 'shared'])
+      expect(forced.groups[0]!.clients).toHaveLength(10)
+      expect(forced.edges.map((e) => e.id)).toContain('e:net1|shared')
+    })
+
+    it('is counted in one bubble when both networks fold', () => {
+      const { nodes, edges } = twoNetworks(10)
+      const view = collapseClients(nodes, edges, 8, new Set())
+      expect(ids(view)).toEqual(['host', 'net0', 'net1'])
+      const members = view.groups.flatMap((g) => g.clients.map((c) => c.id))
+      expect(members).toHaveLength(21)
+      expect(new Set(members).size).toBe(21)
+      expect(view.groups.map((g) => g.online)).toEqual([11, 10])
+    })
+
+    it('goes with its host when the host folds', () => {
+      const { nodes, edges } = twoNetworks(2)
+      const view = collapseClients(nodes, edges, 50, new Set(), new Set(['host']))
+      expect(ids(view)).toEqual(['host'])
+      expect(view.groups.map((g) => g.parentId)).toEqual(['host'])
+    })
+  })
+
   it('names a folded group after what it holds', () => {
     const app: TopoNode = { ...client('a'), kind: 'app' }
     const ct: TopoNode = { ...device('c', 'server'), type: 'container' }

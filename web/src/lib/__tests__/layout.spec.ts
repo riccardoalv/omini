@@ -424,3 +424,47 @@ describe('strict areas', () => {
     for (const id of ['sw2', 'b', 'y']) expect(inside(r, pos[id]!)).toBe(false)
   })
 })
+
+describe('a node with two parents', () => {
+  // host → two container networks; "shared" is on both, the others on one.
+  const graph = () => {
+    const ids = ['host', 'net0', 'net1', 'shared']
+    const only0 = Array.from({ length: 6 }, (_, i) => `a${i}`)
+    const only1 = Array.from({ length: 5 }, (_, i) => `b${i}`)
+    const nodes = [...ids, ...only0, ...only1].map((id) => ({ id, width: 180, height: 44 }))
+    const edges = [
+      { id: 'e:host|net0', source: 'host', target: 'net0' },
+      { id: 'e:host|net1', source: 'host', target: 'net1' },
+      { id: 'e:net0|shared', source: 'net0', target: 'shared' },
+      { id: 'e:net1|shared', source: 'net1', target: 'shared' },
+      ...only0.map((id) => ({ id: `e:net0|${id}`, source: 'net0', target: id })),
+      ...only1.map((id) => ({ id: `e:net1|${id}`, source: 'net1', target: id })),
+    ]
+    return { nodes, edges }
+  }
+
+  for (const direction of ['RIGHT', 'DOWN'] as const) {
+    it(`is placed once, overlapping nothing (${direction})`, async () => {
+      const { nodes, edges } = graph()
+      const pos = await layout(nodes, edges, {}, direction)
+      expect(Object.keys(pos).sort()).toEqual(nodes.map((n) => n.id).sort())
+      const all = Object.entries(pos)
+      const overlapping = all.flatMap(([a, pa]) =>
+        all
+          .filter(
+            ([b, pb]) =>
+              a < b &&
+              pa.x < pb.x + 180 &&
+              pa.x + 180 > pb.x &&
+              pa.y < pb.y + 44 &&
+              pa.y + 44 > pb.y,
+          )
+          .map(([b]) => `${a}/${b}`),
+      )
+      expect(overlapping).toEqual([])
+      // Below its first network, like the others on it.
+      const along = direction === 'RIGHT' ? 'x' : 'y'
+      expect(pos.shared![along]).toBeGreaterThan(pos.net0![along])
+    })
+  }
+})
