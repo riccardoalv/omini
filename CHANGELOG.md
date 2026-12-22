@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.1](https://github.com/riccardoalv/omini/compare/v1.12.0...v1.12.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **insights:** no DNS alerts for a host only listening on port 53 ([#92](https://github.com/riccardoalv/omini/issues/92)) ([3b6e037](https://github.com/riccardoalv/omini/commit/3b6e037517cbcde25aee9135897c20f55bc09197))
+* **snmp:** read addresses from ipAddrTable rows with an extra index component ([#95](https://github.com/riccardoalv/omini/issues/95)) ([2509b5d](https://github.com/riccardoalv/omini/commit/2509b5d28a38ffe0dc65cc53688edff6c2bbacca))
+
 ## [1.12.0](https://github.com/riccardoalv/omini/compare/v1.11.2...v1.12.0) (2026-12-22)
 
 
