@@ -585,14 +585,16 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 	direct := lldpPorts(d.Neighbors)
 	for i := range d.Neighbors {
 		nb := &d.Neighbors[i]
-		if direct[nb.LocalPort] && flooded(nb) {
-			continue
-		}
 		target := b.lookup(nb)
 		if target == "" {
 			target = b.addUnmanaged(nb)
 		}
 		if target == "" || target == id {
+			continue
+		}
+		// Further away than this port: the device stays on the map (another
+		// device may link it), only this link is not drawn.
+		if direct[nb.LocalPort] && flooded(nb) {
 			continue
 		}
 		if n := b.nodes[target]; n.Kind != KindDevice {

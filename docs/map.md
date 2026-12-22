@@ -123,12 +123,19 @@ hung under its host, is shown this way ([writing a plugin](plugins.md)).
 
 | Line | Meaning |
 |---|---|
-| Solid | Confirmed: LLDP/CDP/MNDP neighbors, a switch's MAC table, or a link an integration declared (a VM on its host) |
+| Solid | Confirmed: LLDP/CDP/MNDP neighbors (CDP and MNDP not on a port with an LLDP neighbor, see below), a switch's MAC table, or a link an integration declared (a VM on its host) |
 | Dashed | Inferred (ARP, a MAC seen behind an uplink), a site-to-site VPN tunnel between two routers (purple; red when its peer is not connected), or a link spanning tree keeps on standby (one of its ports is blocked) |
 | Dotted | Wi-Fi |
 
 A link made of a LAG (bond, aggregate) shows its number of ports and their
 speed on its pill: "2 × 10G".
+
+Bridges forward CDP and MNDP but never LLDP, so a port with an LLDP
+neighbor sees, over CDP or MNDP, every switch and access point behind the
+next one too. On such a port only the LLDP neighbor is linked: the others
+stay on the map, placed by what other devices see of them. The rule applies
+on the side that has LLDP; a device reporting only CDP or MNDP on a port
+still links what it sees there.
 
 ### Where a device stays
 

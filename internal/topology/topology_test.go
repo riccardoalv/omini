@@ -1257,3 +1257,36 @@ func TestFloodedNeighborsAreNotLinks(t *testing.T) {
 		t.Error("an MNDP neighbor alone on its port lost its link")
 	}
 }
+
+// A device only CDP reports (behind a switch that floods LLDP too) is not lost:
+// on a port with an LLDP neighbor its link is not drawn, but its node is on the
+// map.
+func TestFloodedUnknownNeighborKeepsItsNode(t *testing.T) {
+	nb := func(mac string, proto model.NeighborProtocol) model.Neighbor {
+		return model.Neighbor{LocalPort: "ether1", RemoteMAC: model.Ptr(model.MACAddress(mac)), Protocol: model.Ptr(proto)}
+	}
+	ap := model.Device{
+		Key: "aa:00:00:00:00:01", Name: "ap", MACs: []model.MACAddress{"aa:00:00:00:00:01"},
+		Neighbors: []model.Neighbor{
+			nb("aa:00:00:00:00:02", model.NeighborProtocolLldp),
+			nb("aa:00:00:00:00:09", model.NeighborProtocolCdp), // no integration reads it
+		},
+	}
+	router := model.Device{Key: "aa:00:00:00:00:02", Name: "router", MACs: []model.MACAddress{"aa:00:00:00:00:02"}}
+	topo := topology.Build([]topology.Source{{IntegrationID: 1, Online: true, Devices: []model.Device{ap, router}}})
+	found := map[string]bool{}
+	for _, n := range topo.Nodes {
+		found[n.ID] = true
+	}
+	const ext = "ext:aa:00:00:00:00:09"
+	for _, id := range []string{"dev:aa:00:00:00:00:02", ext} {
+		if !found[id] {
+			t.Errorf("node %s is missing", id)
+		}
+	}
+	for _, e := range topo.Edges {
+		if e.Source == ext || e.Target == ext {
+			t.Errorf("flooded neighbor drawn as a link: %+v", e)
+		}
+	}
+}
