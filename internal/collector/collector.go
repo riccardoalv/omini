@@ -26,9 +26,6 @@ import (
 	"github.com/riccardoalv/omini/internal/topology"
 )
 
-// OfflineVisible is how long a client that left stays on the map (dimmed).
-const OfflineVisible = time.Hour
-
 // Status is the outcome of the last collection of one integration.
 type Status struct {
 	IntegrationID int64     `json:"integration_id"`
@@ -128,6 +125,13 @@ type Collector struct {
 	applied map[int64]time.Time
 	// One rebuild at a time (a round and a change may finish together).
 	rebuildMu sync.Mutex
+	// When devices gone for long were last looked for (nil: at the next rebuild).
+	lastForget atomic.Pointer[time.Time]
+	// Since when this run has been collecting without a break (rebuilds with
+	// an integration answering); zero while none answers. Only time Omini
+	// collected counts toward a device's time offline (see forgetGone).
+	// Guarded by rebuildMu.
+	collectingSince time.Time
 }
 
 func New(st *store.Store, reg *integration.Registry, box *secret.Box, opts Options) *Collector {
@@ -447,10 +451,11 @@ func (c *Collector) rebuild(ctx context.Context) error {
 		})
 	}
 	now := c.opts.Now()
+	c.trackCollecting(sources, now)
 	c.loadPorts(ctx, now)
 	c.loadAttachments(ctx)
 	topo := topology.BuildWith(sources, topology.Options{
-		LastSeen: c.rememberedPorts(now), Attached: c.rememberedAttachments(), Self: c.opts.Self.IPs,
+		LastSeen: c.rememberedPorts(now), Attached: c.rememberedAttachments(), Self: c.opts.Self.IPs, Now: now,
 	})
 	if err := c.store.SaveMACPorts(ctx, c.rememberPorts(topo, now), now.Add(-LastSeenTTL)); err != nil {
 		slog.Warn("could not save where MACs were learned", "err", err)
@@ -499,7 +504,8 @@ func (c *Collector) rebuild(ctx context.Context) error {
 		c.forgetContainers(ctx, gone, inventory)
 	}
 	attachVMs(&topo)
-	applyInventory(&topo, inventory, now)
+	inventory = c.forgetGone(ctx, topo, inventory, now)
+	applyInventory(&topo, inventory, now, c.Retention(ctx).OfflineVisible())
 	labels, err := c.store.PortLabels(ctx)
 	if err != nil {
 		return err
@@ -519,8 +525,8 @@ func (c *Collector) rebuild(ctx context.Context) error {
 }
 
 // applyInventory applies user aliases and pins, and adds clients that left
-// less than OfflineVisible ago as offline nodes.
-func applyInventory(topo *topology.Topology, inventory []store.InventoryEntry, now time.Time) {
+// less than visible ago (Retention.OfflineVisible) as offline nodes.
+func applyInventory(topo *topology.Topology, inventory []store.InventoryEntry, now time.Time, visible time.Duration) {
 	present := make(map[string]bool, len(topo.Nodes))
 	for i := range topo.Nodes {
 		present[topo.Nodes[i].ID] = true
@@ -550,7 +556,7 @@ func applyInventory(topo *topology.Topology, inventory []store.InventoryEntry, n
 		}
 	}
 	for _, e := range inventory {
-		if e.Kind != string(topology.KindClient) || present[e.ID] || now.Sub(e.LastSeen) > OfflineVisible {
+		if e.Kind != string(topology.KindClient) || present[e.ID] || now.Sub(e.LastSeen) > visible {
 			continue
 		}
 		if (e.MAC != "" && here[e.MAC]) || (e.IP != "" && here[e.IP]) {

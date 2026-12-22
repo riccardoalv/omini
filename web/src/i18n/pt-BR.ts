@@ -1491,7 +1491,7 @@ const ptBR: typeof en = {
     accountHint: 'O administrador deste Omini.',
     sections: {
       general: { title: 'Geral', hint: 'Tema e idioma' },
-      map: { title: 'Mapa', hint: 'Como o mapa agrupa os clientes' },
+      map: { title: 'Mapa', hint: 'Como o mapa agrupa os clientes e guarda os que saíram' },
       changes: { title: 'Alterações', hint: 'O que o Omini pode mudar nos seus equipamentos' },
       notifications: {
         title: 'Notificações',
@@ -1513,6 +1513,23 @@ const ptBR: typeof en = {
     map: 'Mapa',
     collapseThreshold: 'Agrupar clientes quando houver mais de',
     collapseHint: 'Vale para cada access point, switch ou segmento.',
+    retention: {
+      offlineVisible: 'Dispositivos offline ficam no mapa por',
+      offlineVisibleHint:
+        'Esmaecidos, no último lugar, para que um celular em repouso durante a noite não suma. Depois disso continuam na lista de dispositivos.',
+      hours: '{n} hora | {n} horas',
+      days: '{n} dia | {n} dias',
+      forget: 'Esquecer dispositivos offline há mais de',
+      forgetHint:
+        'Eles saem da lista de dispositivos de vez; um que voltar é um dispositivo novo. Só conta o tempo em que o Omini estava rodando, e um dispositivo é mantido enquanto a integração que o viu falha. Dispositivos aos quais você deu nome, nota, dono, que ocultou, cujo tipo ou ícone você mudou, que posicionou no mapa ou numa área, com endereço reservado, internet pausada ou nome local são sempre mantidos, assim como equipamentos de rede e as máquinas virtuais e contêineres que o Omini reconhece pelo MAC.',
+      never: 'Nunca',
+      randomOnly: 'Só dispositivos com MAC privado ou administrado localmente',
+      randomOnlyHint:
+        'Celulares e tablets usam um endereço privado por rede e se acumulam (máquinas virtuais e contêineres também têm endereços assim). Um dispositivo com o endereço do fabricante é mantido.',
+      confirmForget:
+        'Esquecer {n} dispositivo agora? Ele sai da lista de dispositivos de vez: {names} | Esquecer {n} dispositivos agora? Eles saem da lista de dispositivos de vez: {names}',
+      andMore: 'e mais {n}',
+    },
     account: 'Conta',
     signedInAs: 'Conectado como {name}',
     password: {
