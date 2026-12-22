@@ -107,7 +107,7 @@ nodes, link labels and areas they do not belong to.
 | App | A self-hosted app found on a device (Jellyfin, Grafana...), one per app, under the machine that runs it, with the container that serves it (see [Apps and containers](#apps-and-containers)) |
 | Container network | A virtual network inside a host (a Docker network), under that host, with the containers on it below. Its panel shows its driver, whether it is internal (its containers reach only each other), its subnets and its scope (see [Apps and containers](#apps-and-containers)) |
 | Unmanaged | A network device no integration reads: announced by LLDP, or the one switch among an unmanaged segment's devices (by its type, the classifier's or yours), which then takes the segment's place |
-| Unmanaged segment | Several devices behind one switch port with nothing integrated there: probably a small switch, a consumer access point or a hypervisor |
+| Unmanaged segment | Several devices behind one switch port with nothing integrated there (or only an end device such as a printer): probably a small switch, a consumer access point or a hypervisor |
 | Bubble | Folded children: "12 clients", or an area's name. Click it to unfold |
 
 **A segment drawn as its switch.** When exactly one online device among an
