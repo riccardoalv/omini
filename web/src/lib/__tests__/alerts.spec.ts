@@ -73,10 +73,10 @@ describe('alerts', () => {
     expect(errors({ radio: true })).toMatch(/interference/)
     expect(errors({ radio: false })).toMatch(/replace the cable/)
     expect(errors({})).toMatch(/replace the cable/)
-    for (const locale of ['en', 'pt-BR']) {
-      const { global } = createAppI18n(locale)
-      expect(global.te('insights.tips.interface_errors_radio'), locale).toBe(true)
-    }
+    const missing = ['en', 'pt-BR'].filter(
+      (locale) => !createAppI18n(locale).global.te('insights.tips.interface_errors_radio'),
+    )
+    expect(missing).toEqual([])
   })
 
   it('describes each rule with its values', () => {
