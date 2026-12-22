@@ -39,3 +39,17 @@ func TestMACFlags(t *testing.T) {
 		t.Error("broadcast/multicast should be group addresses")
 	}
 }
+
+func TestArpEntryUnresolved(t *testing.T) {
+	for s, want := range map[ArpEntryState]bool{
+		ArpEntryStateFailed: true, ArpEntryStateIncomplete: true,
+		ArpEntryStateStale: false, ArpEntryStateReachable: false, ArpEntryStatePermanent: false,
+	} {
+		if got := (ArpEntry{State: &s}).Unresolved(); got != want {
+			t.Errorf("%s: Unresolved = %v, want %v", s, got, want)
+		}
+	}
+	if (ArpEntry{}).Unresolved() {
+		t.Error("an entry without a state is resolved")
+	}
+}

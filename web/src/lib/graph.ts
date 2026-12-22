@@ -30,9 +30,27 @@ const infrastructure = new Set([
   'virtual_machine',
 ])
 
-/** Homelab software and infrastructure always stay on the map. */
+/**
+ * The i18n key naming a folded group: its apps, containers or container
+ * networks when it holds only those, else its clients.
+ */
+export function groupLabelKey(members: TopoNode[]): string {
+  if (members.every((c) => c.kind === 'app')) return 'map.appsLabel'
+  if (members.every((c) => c.type === 'container')) return 'map.containersLabel'
+  if (members.every((c) => c.type === 'virtual_network')) return 'map.networksLabel'
+  const inside = new Set(['app', 'container', 'virtual_network'])
+  if (members.every((c) => c.kind === 'app' || inside.has(c.type ?? '')))
+    return 'map.containersAppsLabel'
+  return 'map.groupLabel'
+}
+
+/**
+ * Homelab software and infrastructure always stay on the map. Apps and
+ * containers fold like clients, even with a logo: under their host or network
+ * they are what the bubble gathers.
+ */
 export const alwaysVisible = (n: TopoNode) =>
-  n.kind !== 'app' && (!!n.product || infrastructure.has(n.type ?? ''))
+  n.kind !== 'app' && n.type !== 'container' && (!!n.product || infrastructure.has(n.type ?? ''))
 
 /**
  * Collapses clients into a group bubble when a parent (AP, switch, segment)
@@ -86,13 +104,19 @@ export function collapseClients(
 
   const hidden = new Set<string>()
   const groups: ClientGroup[] = []
+  // Links a fold takes away (parent → folded child): what else links a node
+  // keeps it on the map.
+  const folded = new Set<string>()
   for (const [parentId, clients] of children) {
     // The user can collapse every client of a node (context menu), whatever the count.
     const force = forced.has(parentId)
     if (!force && (clients.length <= threshold || expanded.has(parentId))) continue
     const collapsible = force ? clients : clients.filter((c) => !alwaysVisible(c))
     if (collapsible.length < (force ? 1 : 2)) continue
-    for (const c of collapsible) hidden.add(c.id)
+    for (const c of collapsible) {
+      hidden.add(c.id)
+      folded.add(`${parentId}|${c.id}`)
+    }
     groups.push({
       id: groupId(parentId),
       parentId,
@@ -104,7 +128,10 @@ export function collapseClients(
   // The Wi-Fi networks of a collapsed node go with their clients.
   for (const g of groups) {
     for (const e of edges) {
-      if (e.source === g.parentId && byId.get(e.target)?.kind === 'ssid') hidden.add(e.target)
+      if (e.source === g.parentId && byId.get(e.target)?.kind === 'ssid') {
+        hidden.add(e.target)
+        folded.add(`${e.source}|${e.target}`)
+      }
     }
   }
   // A hidden node takes everything below it (a collapsed Proxmox hides its
@@ -120,7 +147,33 @@ export function collapseClients(
       }
     }
   }
-  const shown = groups.filter((g) => !hidden.has(g.parentId))
+  // A node with several parents (a container on two networks) stays while one
+  // of them is shown and does not fold it, and so does what hangs below it.
+  const keep = edges
+    .filter((e) => hidden.has(e.target) && !hidden.has(e.source) && byId.has(e.source))
+    .filter((e) => !folded.has(`${e.source}|${e.target}`))
+    .map((e) => e.target)
+  while (keep.length) {
+    const id = keep.pop()!
+    if (!hidden.delete(id)) continue
+    for (const child of below.get(id) ?? []) {
+      if (hidden.has(child) && !folded.has(`${id}|${child}`)) keep.push(child)
+    }
+  }
+  // Each folded node in one bubble only: the first shown one that holds it.
+  const counted = new Set<string>()
+  const shown: ClientGroup[] = []
+  for (const g of groups) {
+    if (hidden.has(g.parentId)) continue
+    const clients: TopoNode[] = []
+    for (const c of g.clients) {
+      if (!hidden.has(c.id) || counted.has(c.id)) continue
+      counted.add(c.id)
+      clients.push(c)
+    }
+    if (!clients.length) continue
+    shown.push({ ...g, clients, online: clients.filter((c) => c.online).length })
+  }
 
   return {
     nodes: nodes.filter((n) => !hidden.has(n.id)),

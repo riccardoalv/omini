@@ -115,6 +115,9 @@ export default {
     scanNetwork: 'Scan my network',
     groupLabel: '{n} clients',
     appsLabel: '{n} apps',
+    containersLabel: '{n} containers',
+    networksLabel: '{n} container networks',
+    containersAppsLabel: '{n} apps and containers',
     groupOnline: '{n} online',
     segment: 'Unmanaged segment',
     segmentHint:
@@ -271,6 +274,14 @@ export default {
     containerStackOf: 'stack {stack}',
     containerPorts: 'Published ports',
     containerReplicas: '{running}/{replicas} replicas',
+    virtualNetwork: 'Network',
+    virtualNetworkDriver: 'Driver',
+    virtualNetworkInternal: 'Internal',
+    virtualNetworkInternalYes: 'yes: its containers reach only each other',
+    virtualNetworkInternalNo: 'no',
+    virtualNetworkSubnets: 'Subnets',
+    virtualNetworkScope: 'Scope',
+    virtualNetworkScopes: { local: 'this host', swarm: 'the whole swarm' },
     port: 'port {port}',
     ssid: 'Wi-Fi network',
     signal: 'Signal',
@@ -340,6 +351,8 @@ export default {
     game_console: 'Game console',
     wearable: 'Wearable',
     segment: 'Unmanaged segment',
+    container: 'Container',
+    virtual_network: 'Container network',
     unknown: 'Unknown device',
   },
   roles: {
@@ -1306,7 +1319,7 @@ export default {
     accountHint: 'The administrator of this Omini.',
     sections: {
       general: { title: 'General', hint: 'Theme and language' },
-      map: { title: 'Map', hint: 'How the map groups clients' },
+      map: { title: 'Map', hint: 'How the map groups clients and keeps those that left' },
       changes: { title: 'Changes', hint: 'What Omini may change on your devices' },
       alerts: {
         title: 'Alert thresholds',
@@ -1360,6 +1373,23 @@ export default {
         order: '{setting}: the warning must be below the critical level.',
         invalid: 'A value was refused: check them and save again.',
       },
+    },
+    retention: {
+      offlineVisible: 'Offline devices stay on the map for',
+      offlineVisibleHint:
+        'Dimmed, at their last place, so a phone asleep overnight is not lost. After that they stay in the device list.',
+      hours: '{n} hour | {n} hours',
+      days: '{n} day | {n} days',
+      forget: 'Forget devices offline for more than',
+      forgetHint:
+        'They leave the device list for good; one that comes back is a new device. Only time Omini was running counts, and a device is kept while the integration that saw it fails. Devices you named, noted, gave an owner, hid, changed the type or icon of, placed on the map or in an area, reserved an address for, paused or gave a local name are always kept, and so are network gear and the virtual machines and containers Omini recognizes by their MAC.',
+      never: 'Never',
+      randomOnly: 'Only devices with a private or locally administered MAC',
+      randomOnlyHint:
+        'Phones and tablets use a private address per network and pile up (virtual machines and containers have such addresses too). A device with its vendor address is kept.',
+      confirmForget:
+        'Forget {n} device now? It leaves the device list for good: {names} | Forget {n} devices now? They leave the device list for good: {names}',
+      andMore: 'and {n} more',
     },
     account: 'Account',
     signedInAs: 'Signed in as {name}',

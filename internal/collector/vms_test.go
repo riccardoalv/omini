@@ -77,7 +77,7 @@ func TestVMsStayWithoutProxmoxHost(t *testing.T) {
 
 func TestApplyInventoryMarksHiddenDevices(t *testing.T) {
 	topo := topology.Topology{Nodes: []topology.Node{{ID: "tv", Kind: topology.KindClient}, {ID: "phone", Kind: topology.KindClient}}}
-	applyInventory(&topo, []store.InventoryEntry{{ID: "tv", Kind: "client", Hidden: true, LastSeen: time.Now()}}, time.Now())
+	applyInventory(&topo, []store.InventoryEntry{{ID: "tv", Kind: "client", Hidden: true, LastSeen: time.Now()}}, time.Now(), DefaultOfflineVisible)
 	if !topo.Nodes[0].Hidden || topo.Nodes[1].Hidden {
 		t.Fatalf("hidden flags: %+v", topo.Nodes)
 	}
@@ -143,7 +143,7 @@ func TestApplyInventoryCarriesTheOwner(t *testing.T) {
 	applyInventory(&topo, []store.InventoryEntry{
 		{ID: "phone", Kind: "client", OwnerID: 7, LastSeen: now},
 		{ID: "tablet", Kind: "client", OwnerID: 7, LastSeen: now.Add(-time.Minute)}, // left a minute ago
-	}, now)
+	}, now, DefaultOfflineVisible)
 	if len(topo.Nodes) != 2 || topo.Nodes[0].OwnerID != 7 || topo.Nodes[1].OwnerID != 7 {
 		t.Fatalf("owners: %+v", topo.Nodes)
 	}

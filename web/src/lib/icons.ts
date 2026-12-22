@@ -326,6 +326,8 @@ export const typeIcons: Record<string, string> = {
   ip_phone: 'phone',
   ups: 'battery-charging',
   segment: 'network',
+  container: 'container',
+  virtual_network: 'waypoints',
   app: 'app-window',
   unknown: 'circle-question-mark',
 }
@@ -372,5 +374,10 @@ export function logoColor(hex: string, dark: boolean): string | undefined {
   return `#${hex}`
 }
 
-/** Device types users can choose from, in display order. */
-export const deviceTypes = Object.keys(typeIcons).filter((t) => t !== 'segment' && t !== 'app')
+/**
+ * Device types users can choose from, in display order: not the ones only an
+ * integration can tell (a segment, an app, a container or a container network
+ * is what Omini or the plugin found, never a correction).
+ */
+const integrationOnly = new Set(['segment', 'app', 'container', 'virtual_network'])
+export const deviceTypes = Object.keys(typeIcons).filter((t) => !integrationOnly.has(t))

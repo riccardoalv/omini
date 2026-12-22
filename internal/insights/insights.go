@@ -108,6 +108,8 @@ type Input struct {
 	Moved map[int64]Moved
 	// Thresholds the user set (nil: DefaultThresholds).
 	Thresholds *Thresholds
+	// Open are the keys of the alerts already open before this evaluation.
+	Open map[string]bool
 }
 
 // Moved is a device its integration cannot reach at the configured address
@@ -197,7 +199,7 @@ func devices(in Input) []*topology.Node {
 	return out
 }
 
-func deviceOffline(in Input, _ index) []Insight {
+func deviceOffline(in Input, idx index) []Insight {
 	errs := map[int64]string{}
 	waiting := map[int64]bool{} // failed, but not for long enough yet
 	for _, it := range in.Integrations {
@@ -216,6 +218,13 @@ func deviceOffline(in Input, _ index) []Insight {
 		if n.Online || waiting[n.IntegrationID] {
 			continue
 		}
+		// Below an offline parent of the same integration the parent speaks for
+		// it, unless its own alert is already open (it went down first, while
+		// the parent stayed online through another source): resolving that one
+		// would tell it is back while it is still down.
+		if underOfflineParent(n, idx) && !in.Open["device_offline|"+n.ID] {
+			continue
+		}
 		p := map[string]any{}
 		if e := errs[n.IntegrationID]; e != "" {
 			p["error"] = e
@@ -226,6 +235,15 @@ func deviceOffline(in Input, _ index) []Insight {
 		out = append(out, node("device_offline", Critical, n, "", p))
 	}
 	return out
+}
+
+// underOfflineParent: the device hangs below an offline device of the same
+// integration (a container network or container below its host). When the
+// integration fails they all go offline together; the top one says so.
+func underOfflineParent(n *topology.Node, idx index) bool {
+	p := idx.byID[n.ParentID]
+	return p != nil && p.Kind == topology.KindDevice && p.Device != nil &&
+		!p.Online && p.IntegrationID == n.IntegrationID
 }
 
 // movedParams tell where a device its integration cannot reach answers now,

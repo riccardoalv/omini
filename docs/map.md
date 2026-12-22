@@ -38,9 +38,35 @@ The bar at the top shows:
 The toolbar on the right has the orientation toggle, **New area**,
 **Export**, **Reset layout** and **Refresh now** (starts a collection round).
 
-Devices that went offline stay on the map, dimmed, for one hour; after that
-they leave the map but stay in the device list. Unchecking **Offline
-devices** in the menu's Devices tab removes them at once.
+Devices that went offline stay on the map, dimmed, for one hour (**Settings →
+Map → Offline devices stay on the map for**: 1 hour, 24 hours or 7 days, so a
+phone in standby overnight is not lost); after that they leave the map but
+stay in the device list. Unchecking **Offline devices** in the menu's Devices
+tab removes them at once.
+
+The device list keeps a device until you delete it, or, with **Settings → Map
+→ Forget devices offline for more than** (off by default: 1, 7, 30, 90 days
+or a year), until it has been offline for that long. By default only devices
+with a private or locally administered MAC are forgotten: the phones and
+tablets that leave a new entry per address (virtual machines and containers
+have such addresses too, but those Omini recognizes by their MAC, QEMU/KVM,
+Docker, VMware and others, are never forgotten). Turn **Only devices with a
+private or locally administered MAC** off to forget any client. Before a
+change is saved, Omini shows how many devices it would forget, naming the
+first ones, and asks.
+
+Omini looks once an hour and counts only the time it was collecting: after
+Omini was stopped, nothing is forgotten until it has been running again for
+the whole period, and a device is kept while the integration that saw it (the
+access point or switch it hung from) is failing. It never forgets network
+gear (managed and unmanaged devices, segments), nor a client you named, gave a
+note or an owner, hid, changed the type or icon of, dragged on the map or put
+in an area, reserved an address for, paused, or gave a local DNS name.
+
+A forgotten device that comes back is a new device: its history and first
+seen start over, and it may raise a **new device** alert. A device off for
+longer than the map keeps it can be woken from the device list only while it
+is still there: **Wake** needs its entry (its last MAC and address).
 
 ## Layout
 
@@ -79,6 +105,7 @@ nodes, link labels and areas they do not belong to.
 | WAN | An internet uplink of a router or firewall, drawn as its parent. Several WANs, several parents. Shows the uplink's name, speed (of the physical port, following PPPoE and VLANs down to it), gateway latency and a status dot: green, yellow when a gateway is degraded, red when down. The ISP modem hangs under it |
 | Wi-Fi network | A small node between an access point and its clients, one per network and band ("IOT · 2.4 GHz"), its icon colored by band. Click it to fold or unfold its clients. It has no panel |
 | App | A self-hosted app found on a device (Jellyfin, Grafana...), one per app, under the machine that runs it, with the container that serves it (see [Apps and containers](#apps-and-containers)) |
+| Container network | A virtual network inside a host (a Docker network), under that host, with the containers on it below. Its panel shows its driver, whether it is internal (its containers reach only each other), its subnets and its scope (see [Apps and containers](#apps-and-containers)) |
 | Unmanaged | A device announced by LLDP that no integration reads |
 | Unmanaged segment | Several devices behind one switch port with nothing integrated there: probably a small switch, a consumer access point or a hypervisor |
 | Bubble | Folded children: "12 clients", or an area's name. Click it to unfold |
@@ -111,7 +138,8 @@ again as a node of its own.
 | is a Swarm service published through the routing mesh | Every app found on its port on a node of the swarm carries it |
 | publishes ports where the scan found no app (it was not scanned yet, or the page has no name Omini knows) | An app node of its own under its host, named and drawn after its image when Omini's app catalog knows it (`jc21/nginx-proxy-manager` is Nginx Proxy Manager), else after its service, with a link to its web page when the scan saw one on that port; offline when no replica runs |
 | has an address of its own (macvlan, ipvlan) | A device of its own; its apps come from scanning its address |
-| publishes no port | A service in its host's panel |
+| publishes no port, networks drawn | A container node under each network it is on (one node; a link per network) |
+| publishes no port, networks not drawn (or stopped) | A service in its host's panel |
 
 A container is one app: when several of its ports are found (Nginx Proxy
 Manager's 80, 81 and 443), the app the scan named is the node and the others
@@ -119,16 +147,43 @@ are listed among its published ports. Matching knows no vendor: any
 integration that reports a device with `container` and its published ports,
 hung under its host, is shown this way ([writing a plugin](plugins.md)).
 
+**Container networks.** When the integration draws them (the Docker plugin's
+"Show container networks", off by default), each network that has running
+containers is a node under its host: `acme_back · bridge · internal`. Every
+running container hangs from the networks it is on, so a container on two
+networks is one node with two links, and one left outside its stack's
+network shows it. A container that publishes ports is still the app found
+on its host, with a link to each of its networks. The default `bridge`,
+`host` and `none` networks only appear when a container uses them; a network
+without running containers is not drawn. Networks and containers fold like
+clients (a container with a logo too, like an app): above the fold
+threshold a host gathers its networks in a bubble ("3 container networks")
+and a network its containers ("12 containers"); click to unfold, or fold
+any of them from its menu. A container on two networks stays while one of
+them shows it, and is counted in one bubble only. The Docker host is the
+node of the machine it runs on (by its address; anything read on
+`127.0.0.1`, a socket proxy or Pi-hole, is the machine Omini runs on), so
+the networks hang under that server like ports of a switch.
+Their addresses inside those networks are private to the host and are not
+shown as the container's address.
+
 ## Links
 
 | Line | Meaning |
 |---|---|
-| Solid | Confirmed: LLDP/CDP/MNDP neighbors, a switch's MAC table, or a link an integration declared (a VM on its host) |
+| Solid | Confirmed: LLDP/CDP/MNDP neighbors (CDP and MNDP not on a port with an LLDP neighbor, see below), a switch's MAC table, or a link an integration declared (a VM on its host) |
 | Dashed | Inferred (ARP, a MAC seen behind an uplink), a site-to-site VPN tunnel between two routers (purple; red when its peer is not connected), or a link spanning tree keeps on standby (one of its ports is blocked) |
 | Dotted | Wi-Fi |
 
 A link made of a LAG (bond, aggregate) shows its number of ports and their
 speed on its pill: "2 × 10G".
+
+Bridges forward CDP and MNDP but never LLDP, so a port with an LLDP
+neighbor sees, over CDP or MNDP, every switch and access point behind the
+next one too. On such a port only the LLDP neighbor is linked: the others
+stay on the map, placed by what other devices see of them. The rule applies
+on the side that has LLDP; a device reporting only CDP or MNDP on a port
+still links what it sees there.
 
 ### Where a device stays
 
@@ -256,8 +311,8 @@ own it cannot, and then only the way to the internet is protected.
   Omini on its own networks, or by the router of the device's network
   (OPNsense with os-wol, pfSense, MikroTik, OpenWrt with etherwake). It is
   kept in the device's **Changes**; the device shows online when it answers.
-  A device off for more than an hour has left the map: wake it from the
-  [device list](#the-device-list).
+  A device off for longer than the map keeps it (an hour by default) has left
+  the map: wake it from the [device list](#the-device-list).
 - **Pause internet** / **Resume internet** (a client on a network whose router
   Omini manages: OPNsense 26.7+, pfSense, MikroTik, OpenWrt): after one short
   confirmation, the router blocks it toward the internet over IPv4 and IPv6 (by its MAC where the router can,
@@ -529,10 +584,12 @@ network:
   vendor, note) and filters: all, online, offline, only randomized MACs,
 - rename, hide or unhide,
 - **Wake** (the power button) on an offline device with a MAC, also one
-  that left the map (off for more than an hour, a PC off overnight): the same
-  Wake-on-LAN as the device's panel, with its last address,
+  that left the map (off for longer than the map keeps it, a PC off overnight): the same
+  Wake-on-LAN as the device's panel, with its last address (a forgotten
+  device has no entry left to wake),
 - select several and **Delete selected** (phones with randomized MACs can
-  leave many entries behind),
+  leave many entries behind; **Settings → Map** can forget them on its own,
+  see [above](#the-map)),
 - above it, the devices whose internet is paused (click one to open it).
 
 Click a name to close the drawer and open that device on the map, centered,
