@@ -341,6 +341,13 @@ tested with fixtures). The rules that are easy to break:
   `device_offline` (and `integration_failed`) opens only when it fails a
   second round in a row: a device busy for a moment (a Mercusys unit cutting
   an answer short) is no critical alert.
+- **One offline alert per host** (decided 2026-12-22): a device below an
+  offline device of the same integration (a host's container networks and
+  containers) raises no `device_offline` of its own; the host's alert speaks
+  for them. When the host stays online through another merged source, its
+  containers alert one by one, and an alert already open is kept when the
+  host goes offline after it (resolving it would tell it is back). The rules
+  get the keys of the open alerts for that.
 - **Popups** (maintainer's rule) for open critical and warning alerts, each
   with what to do; closing one hides it until it comes back.
 - **Fast Ethernet** warns about wired end devices at 100 Mbps, but not about
