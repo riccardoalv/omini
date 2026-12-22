@@ -100,7 +100,7 @@ type Node struct {
 	Band          string                 `json:"band,omitempty"`        // Wi-Fi clients: 2.4ghz, 5ghz, 6ghz
 	LinkMbps      float64                `json:"link_mbps,omitempty"`   // Wi-Fi clients: link rate, when the AP reports it
 	Flow          *Rate                  `json:"flow,omitempty"`        // Wi-Fi clients: current traffic (rx = download), as the AP measures it
-	MACCount      int                    `json:"mac_count,omitempty"`   // segments: MACs seen behind the port
+	MACCount      int                    `json:"mac_count,omitempty"`   // segments (and the switch drawn in one's place): MACs seen behind the port
 	Device        *model.Device          `json:"device,omitempty"`      // managed devices: full collected data
 	WAN           *WANLink               `json:"wan,omitempty"`         // WAN nodes: the uplink
 	PortLabels    map[string]string      `json:"port_labels,omitempty"` // the user's port descriptions
