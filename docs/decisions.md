@@ -172,44 +172,52 @@ tested with fixtures). The rules that are easy to break:
   Swarm service publishes its ports on every node (the routing mesh): the
   plugin reads the services from a manager, so the app on any node finds
   the service that serves it.
-- **Container networks are drawn** (proposed, awaiting the maintainer): an
-  integration may report a virtual network inside a host (`virtual_network`:
-  driver, internal, subnets, scope) as a device under that host, and its
-  containers linked to every network they are on, so a container on two
-  networks is one node with two links. This replaces "a list in the host's
-  panel" for running containers when the plugin draws networks (the Docker
-  plugin's "Show container networks", on by default); stopped containers stay
-  in the host's panel. A container that publishes ports is still the app found
-  on its host, and its network links move to that app. A network is typed
-  `virtual_network` whatever its name says (`immich_default` is no Immich); a
-  container without an address of its own is typed `container`. Both fold like
-  clients: a host with more children than the fold threshold gathers its
-  networks in a bubble ("3 container networks"), a network its containers ("12
-  containers"), each unfolded with a click.
-- **A device reached on a loopback address is the machine Omini runs on**
-  (proposed, awaiting the maintainer): an integration reading a local API (a
-  Docker socket proxy on `127.0.0.1`) reports it at `127.0.0.1`. The topology
-  gives it the one of Omini's own addresses the network sees (a lease, a scan,
-  ARP), so it merges with that machine's node by the usual MAC adoption: the
-  Docker host is the server it runs on, its networks below it. Only a device
-  named like Omini's machine (its host name, short and case-insensitive: a
-  Docker host's name is its host name) is that machine: a tunnel or a shim on
-  `127.0.0.1` to another machine stays a node of its own, and a loopback
-  address merges no two devices. When no address of Omini's machine is seen
-  (Omini in a container with a network of its own, or one given another host
-  name), it keeps `127.0.0.1` and stands apart. A Docker host given by name is
-  reported at the address its name resolves to; a remote one is matched by
-  address like any device, and one on a network Omini does not scan is a node
-  of its own, its networks still below it. Their addresses on those networks
-  are private to the host (the same `172.17.0.x` on every host) and are never
-  reported as a device's addresses: subnets only, on the network. A link names
-  the other end by its `remote_key` (a device of the same integration): every
-  Docker host has a network named `bridge`, so names cannot tell them apart.
-  Such a device (no address of its own) lends its name to no other lookup
-  ("pihole" may be a real machine) and is never the root of a part of the map
-  its host is in. Open: one Docker host read by two integrations (its Engine
-  API and Portainer) merges by address, but its networks and containers, which
-  have no address, show twice.
+- **Container networks are drawn** (decided 2026-12-22): an integration may
+  report a virtual network inside a host (`virtual_network`: driver,
+  internal, subnets, scope) as a device under that host, and its containers
+  linked to every network they are on, so a container on two networks is one
+  node with two links. This replaces "a list in the host's panel" for
+  running containers when the plugin draws networks (the Docker plugin's
+  "Show container networks", off by default: small first); stopped
+  containers stay in the host's panel. A container that publishes ports is
+  still the app found on its host, and its network links move to that app. A
+  network is typed `virtual_network` whatever its name says (`immich_default`
+  is no Immich); a container without an address of its own is typed
+  `container`. Both are told by the integration only, never chosen by the
+  user as a type correction (like a segment or an app). Both fold like
+  clients, and a container folds like an app even with a logo: a host with
+  more children than the fold threshold gathers its networks in a bubble ("3
+  container networks"), a network its containers ("12 containers"), each
+  unfolded with a click. A container on two networks stays on the map while
+  one of them shows it, and is in one bubble only when both fold. A link
+  names the other end by its `remote_key` (a device of the same
+  integration): every Docker host has a network named `bridge`, so names
+  cannot tell them apart. A key that names no device (a network filtered
+  out) links nothing: never by name, never to a new unmanaged node. Such a
+  device (no address of its own) lends its name to no other lookup
+  ("pihole" may be a real machine) and is never the root of a part of the
+  map its host is in. Their addresses inside those networks are private to
+  the host (the same `172.17.0.x` on every host) and are never reported as a
+  device's addresses: subnets only, on the network. Open: one Docker host
+  read by two integrations (its Engine API and Portainer) merges by address,
+  but its networks and containers, which have no address, show twice.
+- **Every device reached on a loopback address is the machine Omini runs
+  on** (decided 2026-12-22): an integration reading a local API (a Docker
+  socket proxy, Pi-hole on `127.0.0.1`) reports it at `127.0.0.1`, and one
+  machine is one node: all such devices, whatever their names, are one node,
+  which takes the one of Omini's own addresses the network sees (a lease, a
+  scan, ARP; the address of the default route first, not a backup Wi-Fi) and
+  so merges with that machine's node by the usual MAC adoption: the Docker
+  host is the server it runs on, its networks below it. When no address of
+  Omini's machine is seen (Omini in a container with a network of its own)
+  they are still one node, at `127.0.0.1`. Only the address an integration
+  reached a device at counts: `127.0.0.1` in a device's address list or a
+  neighbor's address is that device itself and merges nothing. A tunnel on
+  `127.0.0.1` to another machine is taken for Omini's machine: give the
+  integration the other machine's address instead. A Docker host given by
+  name is reported at the address its name resolves to; a remote one is
+  matched by address like any device, and one on a network Omini does not
+  scan is a node of its own, its networks still below it.
 - **Every report of a machine shows** (decided 2026-10-19): a machine two
   integrations report (a NAS VM: Proxmox sees the VM, TrueNAS its system) is
   one node whose panel and alerts see both: the device's own report first (not

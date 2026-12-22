@@ -122,7 +122,7 @@ integration that reports a device with `container` and its published ports,
 hung under its host, is shown this way ([writing a plugin](plugins.md)).
 
 **Container networks.** When the integration draws them (the Docker plugin's
-"Show container networks", on by default), each network that has running
+"Show container networks", off by default), each network that has running
 containers is a node under its host: `acme_back · bridge · internal`. Every
 running container hangs from the networks it is on, so a container on two
 networks is one node with two links, and one left outside its stack's
@@ -130,13 +130,14 @@ network shows it. A container that publishes ports is still the app found
 on its host, with a link to each of its networks. The default `bridge`,
 `host` and `none` networks only appear when a container uses them; a network
 without running containers is not drawn. Networks and containers fold like
-clients: above the fold threshold a host gathers its networks in a bubble
-("3 container networks") and a network its containers ("12 containers");
-click to unfold, or fold any of them from its menu. The Docker host is the
-node of the machine it runs on (by its address; a socket proxy on
-`127.0.0.1` is the machine Omini runs on when the host carries that
-machine's host name), so the networks hang under that server like ports of
-a switch.
+clients (a container with a logo too, like an app): above the fold
+threshold a host gathers its networks in a bubble ("3 container networks")
+and a network its containers ("12 containers"); click to unfold, or fold
+any of them from its menu. A container on two networks stays while one of
+them shows it, and is counted in one bubble only. The Docker host is the
+node of the machine it runs on (by its address; anything read on
+`127.0.0.1`, a socket proxy or Pi-hole, is the machine Omini runs on), so
+the networks hang under that server like ports of a switch.
 Their addresses inside those networks are private to the host and are not
 shown as the container's address.
 
