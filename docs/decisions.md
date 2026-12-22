@@ -216,6 +216,12 @@ tested with fixtures). The rules that are easy to break:
   VRRP/CARP virtual MACs are never clients.
 - **An unmanaged switch beside a device** is drawn when a switch port has
   clients the device behind it does not list as its own.
+- **LLDP beats CDP and MNDP on a port** (decided 2026-12-22): bridges
+  forward CDP and MNDP, so a port sees every switch and access point behind
+  the next one (a MikroTik mesh); LLDP is never forwarded. On a port that has
+  an LLDP neighbor, the CDP and MNDP neighbors are not links, but their nodes
+  stay on the map (a device only CDP sees, behind a switch that floods it, is
+  not lost). It applies on the side that has LLDP only.
 - **A link to a tunnel's end lands on its interface** (decided 2026-12-22):
   a declared link (`protocol: other`) without a `remote_port` whose
   `remote_ip` is the address of one interface of the device it names is on
