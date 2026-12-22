@@ -895,7 +895,7 @@ export default {
       update_pending: "Install the update from the device's own interface when it suits you.",
       disk_full: 'Delete old files, logs or snapshots, or grow the disk.',
       hot_cpu: 'Check the fans and the airflow around it.',
-      high_cpu: 'See which process uses it on the device itself; it may be a short peak.',
+      high_cpu: 'It has stayed high for minutes: see which process uses it on the device itself.',
       high_memory: 'See what uses the memory; a cache that frees itself is not a problem.',
       slow_uplink: 'Check the cable (all 8 wires) and both ports: they should reach 1 Gbps.',
       interface_errors: 'Usually a bad cable or connector: replace the cable first.',

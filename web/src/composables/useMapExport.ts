@@ -61,7 +61,10 @@ export function useMapExport(options: {
       return
     }
     const viewportEl = mapEl.value?.querySelector<HTMLElement>('.vue-flow__viewport')
-    if (!viewportEl) return
+    if (!viewportEl) {
+      exportError.value = t('map.exportFailed')
+      return
+    }
     exporting.value = true
     const screen = getViewport()
     const turned = choice.direction !== prefs.layoutDirection
@@ -79,7 +82,8 @@ export function useMapExport(options: {
         download(await mapImage(choice.format, viewportEl, background), exportName(choice.format))
       }
       exportOpen.value = false
-    } catch {
+    } catch (err) {
+      console.error('map export failed', err)
       exportError.value = t('map.exportFailed')
     } finally {
       applyTheme(prefs.theme)

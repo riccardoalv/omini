@@ -16,20 +16,27 @@ import (
 const (
 	msgDiscover = 1
 	msgOffer    = 2
-	// Wait for offers this long after the DISCOVER (servers answer in ms; some
-	// wait to check the address first).
+	// Wait for offers this long after the first DISCOVER (servers answer in
+	// ms; some wait to check the address first).
 	Wait = 3 * time.Second
+	// Retry sends the DISCOVER again while no offer has arrived, as DHCP
+	// clients do: a broadcast offer to a Wi-Fi client is lost now and then
+	// (broadcast frames are neither acknowledged nor retried over the air).
+	Retry = 750 * time.Millisecond
 )
 
 var magicCookie = []byte{99, 130, 83, 99}
 
-// Discover is a DHCPDISCOVER from mac with transaction id xid, asking for a
-// broadcast answer (so it reaches a client without an address too).
-func Discover(xid uint32, mac net.HardwareAddr) []byte {
+// Discover is a DHCPDISCOVER from mac with transaction id xid. With broadcast
+// it asks for a broadcast answer; without, for one sent to mac alone, which
+// Wi-Fi delivers reliably (the packet socket reads it whatever the address).
+func Discover(xid uint32, mac net.HardwareAddr, broadcast bool) []byte {
 	b := make([]byte, 240, 300)
 	b[0], b[1], b[2] = 1, 1, 6 // BOOTREQUEST, Ethernet, 6-byte MAC
 	binary.BigEndian.PutUint32(b[4:], xid)
-	binary.BigEndian.PutUint16(b[10:], 0x8000) // broadcast flag
+	if broadcast {
+		binary.BigEndian.PutUint16(b[10:], 0x8000) // broadcast flag
+	}
 	copy(b[28:], mac)
 	copy(b[236:], magicCookie)
 	b = append(b,
