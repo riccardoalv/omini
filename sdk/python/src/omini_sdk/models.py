@@ -46,6 +46,12 @@ class ArpEntry(BaseModel):
     Lowercase, colon separated: aa:bb:cc:dd:ee:ff.
     """
     interface: str | None = None
+    state: (
+        Literal["reachable", "delay", "probe", "stale", "permanent", "failed", "incomplete"] | None
+    ) = None
+    """
+    The neighbor entry's state, as the device reports it (Linux NUD states; RouterOS uses the same names). Stale: not confirmed lately, so not proof the host is still there. Readers skip failed and incomplete entries (the host did not answer: they map no address to a MAC). Only these values may be sent: leave the field out when the state is unknown or has no equivalent here (Linux noarp or none, for example).
+    """
 
 
 class DhcpLease(BaseModel):

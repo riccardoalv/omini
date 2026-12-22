@@ -454,7 +454,7 @@ func (c *Collector) rebuild(ctx context.Context) error {
 	c.trackCollecting(sources, now)
 	c.loadPorts(ctx, now)
 	c.loadAttachments(ctx)
-	topo := topology.BuildWith(sources, topology.Options{LastSeen: c.rememberedPorts(now), Attached: c.rememberedAttachments()})
+	topo := topology.BuildWith(sources, topology.Options{LastSeen: c.rememberedPorts(now), Attached: c.rememberedAttachments(), Now: now})
 	if err := c.store.SaveMACPorts(ctx, c.rememberPorts(topo, now), now.Add(-LastSeenTTL)); err != nil {
 		slog.Warn("could not save where MACs were learned", "err", err)
 	}

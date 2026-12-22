@@ -157,10 +157,12 @@ func (b *builder) collectNDP(id string, d *model.Device) {
 		if m == "" || m.IsGroup() {
 			continue
 		}
-		b.seen6(m, a.IP)
-		if _, ok := b.ndp[m]; !ok {
-			b.ndp[m] = arpSeen{node: id, iface: model.Deref(a.Interface)}
+		gone, weak := neighborState(a)
+		if gone {
+			continue
 		}
+		b.seen6(m, a.IP)
+		addNeighbor(b.ndp, m, arpSeen{node: id, iface: model.Deref(a.Interface), weak: weak})
 	}
 	for _, l := range d.DhcpLeases {
 		b.seen6(l.MAC, l.IP)
