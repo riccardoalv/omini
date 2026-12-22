@@ -158,7 +158,7 @@ func dnsSlow(in Input, _ index) []Insight {
 // dnsLocal: the server answers for the internet but not for a local name.
 func dnsLocal(in Input, _ index) []Insight {
 	return dnsRule(in, func(c model.DnsCheck) (string, string, map[string]any) {
-		if c.External != nil && c.External.Ok && c.Local != nil && !c.Local.Ok && !model.Deref(c.Upstream) {
+		if c.External != nil && c.External.Ok && c.Local != nil && !c.Local.Ok {
 			return "dns_local", Warning, map[string]any{"name": c.Local.Name, "error": model.Deref(c.Local.Error)}
 		}
 		return "", "", nil
@@ -166,12 +166,18 @@ func dnsLocal(in Input, _ index) []Insight {
 }
 
 // dnsRule runs a check of each DNS server, once per server; the alert is
-// about the server's node when it is on the map.
+// about the server's node when it is on the map. A host only found listening
+// on port 53 (upstream: no client is given it) has no alert of its own: a
+// laptop sharing its connection listens there too, and a real forwarder that
+// fails makes the servers in front of it fail their own check.
 func dnsRule(in Input, check func(model.DnsCheck) (string, string, map[string]any)) []Insight {
 	byIP := nodesByIP(in.Topology)
 	var out []Insight
 	seen := map[string]bool{}
 	for _, c := range in.Topology.DnsChecks {
+		if model.Deref(c.Upstream) {
+			continue
+		}
 		rule, severity, p := check(c)
 		if rule == "" || seen[c.Server] {
 			continue

@@ -943,6 +943,12 @@ for many devices at once.
   hands out and those integrations know) resolves an external and a local
   name, timed. Alerts: not answering, slow, a local name that does not
   resolve.
+- **A host only listening on port 53 has no DNS alert of its own** (decided
+  2026-12-22, #67). The scan checks it as an upstream forwarder, but no
+  client is given it: a Mac with Internet Sharing or a VM network on listens
+  there and resolves nothing, and gave a critical `dns_down`. A real
+  forwarder that fails shows up anyway, since the servers clients use (the
+  gateway, DHCP's) fail their own check behind it.
 
 ## Plugins
 
