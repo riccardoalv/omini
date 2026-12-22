@@ -410,7 +410,7 @@ returns itself. The main fields:
 | `interfaces` | Ports: `name`, `description`, `mac`, `up`, `speed_mbps`, `duplex`, `media`, `connector` (`rj45`, `sfp`, `qsfp`), `type`, `rx_bytes`/`tx_bytes` counters, `rx_errors`/`tx_errors`, `ips`, `wan`, `members` (bridges, LAGs), `lag` (the LAG a port belongs to), `stp` (spanning tree `state` and `role`), `parent`, `vlan`, `vlans` (untagged and tagged), `transceiver` |
 | `neighbors` | LLDP/CDP/MNDP neighbors: `local_port`, `remote_name`, `remote_port`, `remote_mac`, `remote_ip`, `protocol` |
 | `fdb` | MAC table: `mac`, `port`, `vlan` |
-| `arp`, `dhcp_leases` | IP ↔ MAC (and hostnames) |
+| `arp`, `dhcp_leases` | IP ↔ MAC (and hostnames). An ARP (or `ndp`) entry may carry its `state` (`reachable`, `delay`, `probe`, `stale`, `permanent`, `failed`, `incomplete`); a `stale` entry keeps a client on the map only with a second source (a MAC table, an access point's list, the scan, or a lease whose `expires_at` has not passed; a lease without `expires_at` counts as static). `failed`/`incomplete` entries are ignored. Leave `state` out for any other value (Linux `noarp`, `none`) |
 | `wireless_clients` | `mac`, `interface`, `ssid`, `band`, `signal_dbm`, link rates, `rx_bps`/`tx_bps` |
 | `gateways` | WAN gateways: `status` (`up`, `degraded`, `down`, `unknown`), `rtt_ms`, `loss_pct` |
 | `vlans`, `services`, `vpn_peers`, `dhcp_pools`, `firewall_states` | Extras shown in the device panel |
