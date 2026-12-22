@@ -57,7 +57,10 @@ func TestInterfaceErrorsTellABurst(t *testing.T) {
 	if e.Severity != Warning || e.Params["per_min"] != 24.0 || e.Params["limit"] != WiredErrorsPerMin || e.Params["rx_errors"] != uint64(48) {
 		t.Fatalf("ether1: %+v", e)
 	}
-	if w := got["2.4 Ghz"]; w.Params["per_min"] != 300.0 || w.Params["limit"] != WifiErrorsPerMin {
+	if e.Params["radio"] != false {
+		t.Fatalf("ether1 is no radio: %+v", e)
+	}
+	if w := got["2.4 Ghz"]; w.Params["per_min"] != 300.0 || w.Params["limit"] != WifiErrorsPerMin || w.Params["radio"] != true {
 		t.Fatalf("2.4 Ghz: %+v", w)
 	}
 }

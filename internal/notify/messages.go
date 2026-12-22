@@ -193,8 +193,9 @@ func formatRate(bps float64) string {
 	return fmt.Sprintf("%.0f bps", bps)
 }
 
-// params turns an alert's parameters into text.
-func params(a store.Alert) map[string]string {
+// params turns an alert's parameters into text, in a language (the decimal
+// comma of an error rate in Portuguese).
+func params(a store.Alert, locale string) map[string]string {
 	out := map[string]string{}
 	for k, v := range a.Params {
 		if x, ok := number(v); ok {
@@ -212,6 +213,11 @@ func params(a store.Alert) map[string]string {
 			limit = 1000 // an alert from before the threshold could be set
 		}
 		out["limit"] = formatBandwidth(limit)
+	}
+	if a.Rule == "interface_errors" && locale == "pt-BR" {
+		for _, k := range []string{"per_min", "limit"} {
+			out[k] = strings.Replace(out[k], ".", ",", 1)
+		}
 	}
 	for _, k := range []string{"rx_bps", "tx_bps"} {
 		if v, ok := number(a.Params[k]); ok {
@@ -246,7 +252,7 @@ func Describe(a store.Alert, locale string) (title, detail string) {
 	if !ok {
 		return a.Rule, ""
 	}
-	p := params(a)
+	p := params(a, locale)
 	return fill(pair[0], p), fill(pair[1], p)
 }
 
@@ -362,7 +368,7 @@ func ComposeWith(changes []store.AlertChange, locale string, ctx Context) Messag
 			continue
 		}
 		if c.Alert.Rule == "new_device" {
-			p := params(c.Alert)
+			p := params(c.Alert, locale)
 			line := p["node"]
 			if d := k.card(c.Alert.NodeID); d != nil {
 				line = strings.Join(nonEmpty(d.Name, strings.TrimSpace(d.Vendor+" "+d.Model), d.IP, d.ConnectedTo), " · ")
@@ -384,7 +390,7 @@ func ComposeWith(changes []store.AlertChange, locale string, ctx Context) Messag
 		}
 		g := byKey[key]
 		if g == nil {
-			g = &Group{Severity: c.Alert.Severity, Title: label, Tip: tipOf(advice, localeOf(movedTips, locale), c.Alert)}
+			g = &Group{Severity: c.Alert.Severity, Title: label, Tip: tipOf(advice, localeOf(movedTips, locale), c.Alert, locale)}
 			if label != title {
 				g.Device = k.card(c.Alert.NodeID)
 			}
@@ -508,10 +514,16 @@ func number(v any) (float64, bool) {
 }
 
 // tipOf says what to do about an alert: a device that answers at another
-// address now is told to update its integration, not to check the cable.
-func tipOf(advice, moved map[string]string, a store.Alert) string {
+// address now is told to update its integration, not to check the cable; a
+// Wi-Fi radio with errors to look at interference, not a cable; a slow uplink
+// what speed it should reach.
+func tipOf(advice, moved map[string]string, a store.Alert, locale string) string {
 	if a.Params["moved_to"] != nil && moved[a.Rule] != "" {
-		return fill(moved[a.Rule], params(a))
+		return fill(moved[a.Rule], params(a, locale))
 	}
-	return advice[a.Rule]
+	key := a.Rule
+	if a.Rule == "interface_errors" && a.Params["radio"] == true {
+		key = "interface_errors_radio"
+	}
+	return fill(advice[key], params(a, locale))
 }

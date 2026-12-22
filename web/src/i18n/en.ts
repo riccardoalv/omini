@@ -899,8 +899,10 @@ export default {
       hot_cpu: 'Check the fans and the airflow around it.',
       high_cpu: 'It has stayed high for minutes: see which process uses it on the device itself.',
       high_memory: 'See what uses the memory; a cache that frees itself is not a problem.',
-      slow_uplink: 'Check the cable (all 8 wires) and both ports: they should reach 1 Gbps.',
+      slow_uplink: 'Check the cable (all 8 wires) and both ports: they should reach {limit}.',
       interface_errors: 'Usually a bad cable or connector: replace the cable first.',
+      interface_errors_radio:
+        'Usually interference or a weak signal: look for other networks on its channel and for clients far from it.',
       weak_wifi: 'Move it closer to the access point, or add one near it.',
       saturated_link: 'The link is full: find who uses it in Flows, or upgrade the link.',
       unmanaged_switch: 'Several devices behind one port: a small switch or hub is there.',

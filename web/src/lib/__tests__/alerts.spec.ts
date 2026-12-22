@@ -41,6 +41,44 @@ describe('alerts', () => {
     expect(update({ updates: 7 })).toBe('7 updates available.')
   })
 
+  it('writes the error rate as the language does', () => {
+    const pt = createAppI18n('pt-BR').global.t as unknown as typeof t
+    const a = alert({
+      rule: 'interface_errors',
+      params: {
+        node: 'sw',
+        iface: 'ether2',
+        rx_errors: 49,
+        tx_errors: 0,
+        per_min: 24.5,
+        limit: 7.5,
+      },
+    })
+    expect(alertText(a, pt, 'pt-BR').detail).toBe(
+      '24,5 erros por minuto na última coleta (49 de recepção, 0 de transmissão); o limite é 7,5.',
+    )
+    expect(alertText(a, t, 'en').detail).toBe(
+      '24.5 errors a minute in the last round (49 receive, 0 transmit); the limit is 7.5.',
+    )
+  })
+
+  it('fits the tip to the alert', () => {
+    const slow = (params: Record<string, unknown>) =>
+      alertTip(alert({ rule: 'slow_uplink', params: { speed_mbps: 1000, ...params } }), t)
+    expect(slow({ limit_mbps: 10000 })).toMatch(/they should reach 10 Gbps\.$/)
+    expect(slow({ limit_mbps: 100 })).toMatch(/they should reach 100 Mbps\.$/)
+    expect(slow({})).toMatch(/they should reach 1 Gbps\.$/) // from before the threshold
+    const errors = (params: Record<string, unknown>) =>
+      alertTip(alert({ rule: 'interface_errors', params }), t)
+    expect(errors({ radio: true })).toMatch(/interference/)
+    expect(errors({ radio: false })).toMatch(/replace the cable/)
+    expect(errors({})).toMatch(/replace the cable/)
+    for (const locale of ['en', 'pt-BR']) {
+      const { global } = createAppI18n(locale)
+      expect(global.te('insights.tips.interface_errors_radio'), locale).toBe(true)
+    }
+  })
+
   it('describes each rule with its values', () => {
     expect(alertText(alert({ params: { node: 'OPNsense', pct: 97 } }), t, 'en')).toEqual({
       title: 'High CPU on OPNsense',

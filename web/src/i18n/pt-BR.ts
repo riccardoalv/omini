@@ -914,8 +914,10 @@ const ptBR: typeof en = {
       high_cpu:
         'Está alta há alguns minutos: veja no próprio equipamento qual processo está usando.',
       high_memory: 'Veja o que está usando a memória; cache que se libera sozinho não é problema.',
-      slow_uplink: 'Confira o cabo (os 8 fios) e as duas portas: devem chegar a 1 Gbps.',
+      slow_uplink: 'Confira o cabo (os 8 fios) e as duas portas: devem chegar a {limit}.',
       interface_errors: 'Quase sempre é cabo ou conector ruim: troque o cabo primeiro.',
+      interface_errors_radio:
+        'Quase sempre é interferência ou sinal fraco: procure outras redes no mesmo canal e dispositivos longe dele.',
       weak_wifi: 'Aproxime do access point, ou coloque um perto dele.',
       saturated_link: 'O link está cheio: veja quem está usando em Fluxos, ou aumente o link.',
       unmanaged_switch: 'Vários dispositivos atrás de uma porta: há um switch pequeno ou hub ali.',

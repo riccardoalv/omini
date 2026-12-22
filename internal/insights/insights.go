@@ -520,7 +520,7 @@ func interfaceErrors(in Input, _ index) []Insight {
 			}
 			out = append(out, node("interface_errors", Warning, n, name, map[string]any{
 				"iface": name, "rx_errors": r.RxErrors, "tx_errors": r.TxErrors,
-				"per_min": round1(rate), "limit": limit,
+				"per_min": round1(rate), "limit": limit, "radio": radio[name],
 			}))
 		}
 	}

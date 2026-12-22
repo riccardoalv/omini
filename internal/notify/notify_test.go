@@ -495,3 +495,40 @@ func TestSlowUplinkTellsTheThreshold(t *testing.T) {
 		t.Fatalf("detail: %q", detail)
 	}
 }
+
+func TestErrorRateUsesTheDecimalComma(t *testing.T) {
+	p := map[string]any{"node": "sw", "iface": "ether2", "rx_errors": 49.0, "tx_errors": 0.0, "per_min": 24.5, "limit": 7.5}
+	if _, detail := Describe(alert("interface_errors", "warning", p), "pt-BR"); detail != "24,5 erros por minuto na última coleta (49 de recepção, 0 de transmissão); o limite é 7,5." {
+		t.Fatalf("pt-BR: %q", detail)
+	}
+	if _, detail := Describe(alert("interface_errors", "warning", p), "en"); detail != "24.5 errors a minute in the last round (49 receive, 0 transmit); the limit is 7.5." {
+		t.Fatalf("en: %q", detail)
+	}
+}
+
+func TestTipsFollowTheAlert(t *testing.T) {
+	tip := func(rule, locale string, p map[string]any) string {
+		return tipOf(localeOf(tips, locale), localeOf(movedTips, locale), alert(rule, "warning", p), locale)
+	}
+	// A slow uplink should reach the speed the user set, not always 1 Gbps.
+	if got := tip("slow_uplink", "en", map[string]any{"speed_mbps": 1000.0, "limit_mbps": 2500.0}); !strings.HasSuffix(got, "they should reach 2.5 Gbps.") {
+		t.Fatalf("slow uplink: %q", got)
+	}
+	if got := tip("slow_uplink", "pt-BR", map[string]any{"speed_mbps": 100.0}); !strings.HasSuffix(got, "devem chegar a 1 Gbps.") {
+		t.Fatalf("slow uplink before the threshold: %q", got)
+	}
+	// A radio's errors are interference, not a cable.
+	if got := tip("interface_errors", "en", map[string]any{"radio": true}); !strings.Contains(got, "interference") {
+		t.Fatalf("radio: %q", got)
+	}
+	for _, p := range []map[string]any{{"radio": false}, {}} {
+		if got := tip("interface_errors", "pt-BR", p); !strings.Contains(got, "troque o cabo") {
+			t.Fatalf("cable %v: %q", p, got)
+		}
+	}
+	for _, locale := range []string{"en", "pt-BR"} {
+		if tips[locale]["interface_errors_radio"] == "" {
+			t.Errorf("%s: no radio tip", locale)
+		}
+	}
+}
