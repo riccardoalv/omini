@@ -63,12 +63,12 @@ describe('alerts', () => {
   })
 
   it('fits the tip to the alert', () => {
-    const slow = (params: Record<string, unknown>) =>
+    const slow = (params: Alert['params']) =>
       alertTip(alert({ rule: 'slow_uplink', params: { speed_mbps: 1000, ...params } }), t)
     expect(slow({ limit_mbps: 10000 })).toMatch(/they should reach 10 Gbps\.$/)
     expect(slow({ limit_mbps: 100 })).toMatch(/they should reach 100 Mbps\.$/)
     expect(slow({})).toMatch(/they should reach 1 Gbps\.$/) // from before the threshold
-    const errors = (params: Record<string, unknown>) =>
+    const errors = (params: Alert['params']) =>
       alertTip(alert({ rule: 'interface_errors', params }), t)
     expect(errors({ radio: true })).toMatch(/interference/)
     expect(errors({ radio: false })).toMatch(/replace the cable/)
