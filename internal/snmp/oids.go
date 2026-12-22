@@ -13,7 +13,7 @@ const (
 
 	// IP-MIB
 	oidIPForwarding         = "1.3.6.1.2.1.4.1.0"
-	oidIPAddrIfIndex        = "1.3.6.1.2.1.4.20.1.2"   // index: IPv4 address
+	oidIPAddrIfIndex        = "1.3.6.1.2.1.4.20.1.2"   // index: IPv4 address (see ipAddrIndex)
 	oidIPAddrNetMask        = "1.3.6.1.2.1.4.20.1.3"   // ipAdEntNetMask; index: IPv4 address
 	oidIPAddressIfIndex     = "1.3.6.1.2.1.4.34.1.3"   // ipAddressIfIndex; index: addrType.len.addr
 	oidIPAddressPrefix      = "1.3.6.1.2.1.4.34.1.5"   // ipAddressPrefix: a row of ipAddressPrefixTable
