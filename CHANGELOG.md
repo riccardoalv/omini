@@ -17,7 +17,6 @@
 * **diagnostics:** anonymize by value so no name, SSID, prefix or MAC survives ([#87](https://github.com/riccardoalv/omini/issues/87)) ([7cd28a6](https://github.com/riccardoalv/omini/commit/7cd28a6a5bbb6c94769c4c35cc1af7235fdf701a))
 * **insights:** one offline alert per host, not per container ([#77](https://github.com/riccardoalv/omini/issues/77)) ([84d3869](https://github.com/riccardoalv/omini/commit/84d386917cbf0fcf526841a21b65cff8ccb1bc99))
 * **map:** hand exported files to the browser as Blobs ([#68](https://github.com/riccardoalv/omini/issues/68)) ([0bbfe29](https://github.com/riccardoalv/omini/commit/0bbfe29af59538f25cfb70363fa6b85bc310ff31))
-* match AST node type selectors case-insensitively (&lt;a ([c5c61e1](https://github.com/riccardoalv/omini/commit/c5c61e13dbfcd118efde2932c072395ffbfde0f2))
 * **netscan:** report what was found at the time limit and check routed subnets in rotation ([#86](https://github.com/riccardoalv/omini/issues/86)) ([c64596e](https://github.com/riccardoalv/omini/commit/c64596e9229d7394f8942bfc4f2f29f83625bcf5))
 * **netscan:** retry the DHCP check so Wi-Fi interfaces get the offer ([#62](https://github.com/riccardoalv/omini/issues/62)) ([c301d1b](https://github.com/riccardoalv/omini/commit/c301d1b27b220fad504ddb99cf3e3e4fdc7422a7))
 * **netscan:** stop parsing an mDNS packet at a record it cannot read ([#61](https://github.com/riccardoalv/omini/issues/61)) ([a4f7bd6](https://github.com/riccardoalv/omini/commit/a4f7bd61c2c94c9d2d1649d376ff1d88443914cb)), refs [#82](https://github.com/riccardoalv/omini/issues/82)
