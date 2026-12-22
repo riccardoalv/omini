@@ -108,6 +108,12 @@ func (c *Collector) watch(ctx context.Context, topo topology.Topology, inventory
 			in.NewDevices = append(in.NewDevices, insights.NewDevice{NodeID: e.ID, FirstSeen: e.FirstSeen})
 		}
 	}
+	if open, err := c.store.ListAlerts(ctx, time.Time{}); err == nil {
+		in.Open = make(map[string]bool, len(open))
+		for _, a := range open {
+			in.Open[a.Key] = true
+		}
+	}
 	found := insights.Evaluate(in)
 	current := make([]store.Alert, 0, len(found))
 	for _, f := range found {

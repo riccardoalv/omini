@@ -167,6 +167,19 @@ choices and the reasons behind them.
 The topology is a pure function of the devices integrations report (no I/O,
 tested with fixtures). The rules that are easy to break:
 
+- **A stale neighbor entry is not presence** (agreed with the maintainer,
+  2026-12-22). Routers keep ARP and NDP entries long after a host left (Linux
+  collects them only above a minimum table size), which kept phones with
+  private MACs online. An entry whose state is `stale` counts only with a
+  second source: a MAC table, an access point's list, the network scan, or a
+  DHCP lease that is still valid (its `expires_at` after the round's time; a
+  lease without `expires_at`, a static one, is always valid). An expired lease
+  is a host that left too. A confirmed entry from one router replaces a stale
+  one from another. `failed` and `incomplete` entries (the host did not
+  answer) never count and map no address to a MAC anywhere (merging, flows);
+  plugins may report them as the device does. An entry without a state counts
+  as before; a state outside the schema's list (Linux `noarp`, `none`) is
+  left out.
 - **One machine, one node** (maintainer's rule): a device seen by several
   integrations, or by MAC in one and by IP in another, is merged; a device
   reported without a MAC takes the one its address has (DHCP, scans, then
@@ -189,6 +202,52 @@ tested with fixtures). The rules that are easy to break:
   Swarm service publishes its ports on every node (the routing mesh): the
   plugin reads the services from a manager, so the app on any node finds
   the service that serves it.
+- **Container networks are drawn** (decided 2026-12-22): an integration may
+  report a virtual network inside a host (`virtual_network`: driver,
+  internal, subnets, scope) as a device under that host, and its containers
+  linked to every network they are on, so a container on two networks is one
+  node with two links. This replaces "a list in the host's panel" for
+  running containers when the plugin draws networks (the Docker plugin's
+  "Show container networks", off by default: small first); stopped
+  containers stay in the host's panel. A container that publishes ports is
+  still the app found on its host, and its network links move to that app. A
+  network is typed `virtual_network` whatever its name says (`immich_default`
+  is no Immich); a container without an address of its own is typed
+  `container`. Both are told by the integration only, never chosen by the
+  user as a type correction (like a segment or an app). Both fold like
+  clients, and a container folds like an app even with a logo: a host with
+  more children than the fold threshold gathers its networks in a bubble ("3
+  container networks"), a network its containers ("12 containers"), each
+  unfolded with a click. A container on two networks stays on the map while
+  one of them shows it, and is in one bubble only when both fold. A link
+  names the other end by its `remote_key` (a device of the same
+  integration): every Docker host has a network named `bridge`, so names
+  cannot tell them apart. A key that names no device (a network filtered
+  out) links nothing: never by name, never to a new unmanaged node. Such a
+  device (no address of its own) lends its name to no other lookup
+  ("pihole" may be a real machine) and is never the root of a part of the
+  map its host is in. Their addresses inside those networks are private to
+  the host (the same `172.17.0.x` on every host) and are never reported as a
+  device's addresses: subnets only, on the network. Open: one Docker host
+  read by two integrations (its Engine API and Portainer) merges by address,
+  but its networks and containers, which have no address, show twice.
+- **Every device reached on a loopback address is the machine Omini runs
+  on** (decided 2026-12-22): an integration reading a local API (a Docker
+  socket proxy, Pi-hole on `127.0.0.1`) reports it at `127.0.0.1`, and one
+  machine is one node: all such devices, whatever their names, are one node,
+  which takes the one of Omini's own addresses the network sees (a lease, a
+  scan, ARP; the address of the default route first, not a backup Wi-Fi) and
+  so merges with that machine's node by the usual MAC adoption: the Docker
+  host is the server it runs on, its networks below it. When no address of
+  Omini's machine is seen (Omini in a container with a network of its own)
+  they are still one node, at `127.0.0.1`. Only the address an integration
+  reached a device at counts: `127.0.0.1` in a device's address list or a
+  neighbor's address is that device itself and merges nothing. A tunnel on
+  `127.0.0.1` to another machine is taken for Omini's machine: give the
+  integration the other machine's address instead. A Docker host given by
+  name is reported at the address its name resolves to; a remote one is
+  matched by address like any device, and one on a network Omini does not
+  scan is a node of its own, its networks still below it.
 - **Every report of a machine shows** (decided 2026-10-19): a machine two
   integrations report (a NAS VM: Proxmox sees the VM, TrueNAS its system) is
   one node whose panel and alerts see both: the device's own report first (not
@@ -233,6 +292,20 @@ tested with fixtures). The rules that are easy to break:
   VRRP/CARP virtual MACs are never clients.
 - **An unmanaged switch beside a device** is drawn when a switch port has
   clients the device behind it does not list as its own.
+- **LLDP beats CDP and MNDP on a port** (decided 2026-12-22): bridges
+  forward CDP and MNDP, so a port sees every switch and access point behind
+  the next one (a MikroTik mesh); LLDP is never forwarded. On a port that has
+  an LLDP neighbor, the CDP and MNDP neighbors are not links, but their nodes
+  stay on the map (a device only CDP sees, behind a switch that floods it, is
+  not lost). It applies on the side that has LLDP only.
+- **A link to a tunnel's end lands on its interface** (decided 2026-12-22):
+  a declared link (`protocol: other`) without a `remote_port` whose
+  `remote_ip` is the address of one interface of the device it names is on
+  that interface. A host on another site names the router's end of the
+  tunnel it is reached through (`10.99.0.2` on `wg-vps1`) and hangs under
+  that interface. The device's main address (its host, or its first address
+  when the host is a DNS name) says nothing about the port, and an LLDP, CDP or
+  MNDP neighbor without a port gets none from its address.
 - **Port-channels** are uplinks when a member is; a **site-to-site VPN** gets
   a dashed link between the two routers, each site keeping its own internet.
 
@@ -248,8 +321,25 @@ tested with fixtures). The rules that are easy to break:
 - **"Run a round now"** on the Integrations screen (no "Run now" per
   integration, maintainer's rule) runs a whole round skipping caches; the
   map's "Refresh now" runs an ordinary one.
-- **Detected devices are kept forever** (manual cleanup), hidden from the map
-  after an hour offline, dimmed until then.
+- **Detected devices are kept until deleted, or forgotten when the user asks**
+  (decided 2026-12-22, replacing "kept forever, manual cleanup"): clients
+  offline for more than N days (Settings → Map: 1 to 365, off by default)
+  leave the inventory, by default only those with a private (locally
+  administered) MAC. Checked once an hour, deleted as **Delete selected**
+  does; a forgotten device that returns is new (history and first seen start
+  over, it may raise `new_device`). Only time Omini was collecting counts:
+  nothing is forgotten before the running Omini has collected for N days
+  (a restart starts over), nor a client whose last place is a device whose
+  integration is failing. Never forgotten: anything not a client, virtual
+  machines and containers (hypervisor and container engine MAC prefixes),
+  and a client with anything the user set (alias, note, owner, hidden, type
+  or icon, a dragged position, an area, a DHCP reservation, a paused
+  internet, a local DNS name). Changing the setting first shows how many
+  devices, and which, it would forget, and asks.
+- **Offline clients stay on the map, dimmed,** for an hour by default; 24
+  hours or 7 days in Settings → Map (decided 2026-12-22), so sleeping phones
+  stay visible. After that they are hidden from the map, kept in the
+  inventory.
 - **Presence**: a device that disappears gets its "left" event only after
   `max(3 × round interval, 5 min)`; a new install's first scans are not "new".
 
@@ -358,6 +448,13 @@ tested with fixtures). The rules that are easy to break:
   `device_offline` (and `integration_failed`) opens only when it fails a
   second round in a row: a device busy for a moment (a Mercusys unit cutting
   an answer short) is no critical alert.
+- **One offline alert per host** (decided 2026-12-22): a device below an
+  offline device of the same integration (a host's container networks and
+  containers) raises no `device_offline` of its own; the host's alert speaks
+  for them. When the host stays online through another merged source, its
+  containers alert one by one, and an alert already open is kept when the
+  host goes offline after it (resolving it would tell it is back). The rules
+  get the keys of the open alerts for that.
 - **Popups** (maintainer's rule) for open critical and warning alerts, each
   with what to do; closing one hides it until it comes back.
 - **Fast Ethernet** warns about wired end devices at 100 Mbps, but not about
@@ -687,8 +784,8 @@ for many devices at once.
 ### Wake-on-LAN
 
 - **A "Wake" button** on the panel of an offline device that has a MAC, and
-  on the device list for one that has left the map (off for more than an
-  hour; decided 2026-10-18), never for a random MAC.
+  on the device list for one that has left the map (off for longer than the
+  map keeps it, an hour by default; decided 2026-10-18), never for a random MAC.
 - **On Omini's own networks** Omini sends the magic packet itself (UDP
   broadcast to port 9 on the interface in that network). **On another
   network** (maintainer's choice) it asks the router of that network: change

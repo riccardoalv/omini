@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -220,5 +221,19 @@ func TestFirstRunKeepsASingleNetworkScan(t *testing.T) {
 	list, _ := st.ListIntegrations(ctx)
 	if len(list) != 1 || list[0].ID != first.ID {
 		t.Fatalf("integrations = %+v (the oldest scan is kept)", list)
+	}
+}
+
+// The address the machine reaches the default gateway from comes first: a
+// device reached at a loopback address takes the first of Omini's addresses
+// the network sees, and that should be the main link, not a backup radio.
+func TestPrimaryFirst(t *testing.T) {
+	got := primaryFirst([]string{"192.168.1.83", "192.168.1.100", "192.0.2.4"}, "192.168.1.100")
+	want := []string{"192.168.1.100", "192.168.1.83", "192.0.2.4"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("primaryFirst = %v, want %v", got, want)
+	}
+	if got := primaryFirst([]string{"a", "b"}, ""); !slices.Equal(got, []string{"a", "b"}) {
+		t.Fatalf("no primary: order changed to %v", got)
 	}
 }

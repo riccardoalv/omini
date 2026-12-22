@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { catalog } from '../catalog'
-import { iconChoice, logoColor, logos } from '../icons'
+import { deviceTypes, iconChoice, logoColor, logos, typeIcons } from '../icons'
 import { displayName } from '../names'
 import { parseReasons } from '../reasons'
 
@@ -188,5 +188,15 @@ describe('app catalog icons', () => {
     // Not in the catalog either: no badge.
     expect(iconChoice({ type: 'air_conditioner', brand: 'midea' }).badge).toBe(false)
     catalog.names = new Set()
+  })
+})
+
+describe('deviceTypes', () => {
+  it('offers only types a user can correct to, not the ones integrations tell', () => {
+    expect(typeIcons.container).toBeDefined()
+    expect(typeIcons.virtual_network).toBeDefined()
+    for (const t of ['segment', 'app', 'container', 'virtual_network'])
+      expect(deviceTypes).not.toContain(t)
+    expect(deviceTypes).toContain('virtual_machine')
   })
 })

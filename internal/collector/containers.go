@@ -22,7 +22,8 @@ import (
 // show no app becomes an app of its own under its host, named and drawn
 // after its image. A container with an address of its own (macvlan, ipvlan)
 // stays a device: its apps come from scanning it. Matching is by host and
-// port only: no runtime is known here.
+// port only: no runtime is known here. The container's other links (the
+// virtual networks it is on) go to its app.
 func attachContainers(topo *topology.Topology) []string {
 	byID := make(map[string]*topology.Node, len(topo.Nodes))
 	for i := range topo.Nodes {
@@ -64,7 +65,7 @@ func attachContainers(topo *topology.Topology) []string {
 			continue
 		}
 		ct := c.Device.Container
-		matched := false
+		var first *topology.Node // the app that takes the container's other links
 		for _, p := range ct.Ports {
 			if !webProtocol(p) {
 				continue
@@ -80,11 +81,14 @@ func attachContainers(topo *topology.Topology) []string {
 				if a.Container == nil {
 					a.Container = ct
 				}
-				matched = true
+				if first == nil {
+					first = a
+				}
 			}
 		}
 		gone[c.ID] = true
-		if matched {
+		if first != nil {
+			edges = append(edges, otherLinks(topo, c.ID, host.ID, first.ID)...)
 			continue
 		}
 		app := containerApp(c, host)
@@ -96,6 +100,7 @@ func attachContainers(topo *topology.Topology) []string {
 			ID: "e:" + host.ID + "|" + app.ID, Source: host.ID, Target: app.ID,
 			SourcePort: app.Port, Kind: topology.EdgeInferred,
 		})
+		edges = append(edges, otherLinks(topo, c.ID, host.ID, app.ID)...)
 	}
 	if len(gone) == 0 {
 		return nil
@@ -103,13 +108,53 @@ func attachContainers(topo *topology.Topology) []string {
 	topo.Nodes = slices.DeleteFunc(topo.Nodes, func(n topology.Node) bool { return gone[n.ID] })
 	topo.Edges = slices.DeleteFunc(topo.Edges, func(e topology.Edge) bool { return gone[e.Source] || gone[e.Target] })
 	topo.Nodes = append(topo.Nodes, added...)
-	topo.Edges = append(topo.Edges, edges...)
+	topo.Edges = appendNew(topo.Edges, edges)
 	ids := make([]string, 0, len(gone))
 	for id := range gone {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
 	return ids
+}
+
+// appendNew adds the edges not there yet: two containers can stand for one
+// app (its port published on two of the host's addresses) on one network.
+func appendNew(have, add []topology.Edge) []topology.Edge {
+	seen := make(map[string]bool, len(have)+len(add))
+	for _, e := range have {
+		seen[e.ID] = true
+	}
+	for _, e := range add {
+		if !seen[e.ID] {
+			seen[e.ID] = true
+			have = append(have, e)
+		}
+	}
+	return have
+}
+
+// otherLinks are the links of container c besides the one to its host, moved
+// to the app that stands for it: the virtual networks it is on.
+func otherLinks(topo *topology.Topology, c, host, app string) []topology.Edge {
+	var out []topology.Edge
+	for _, e := range topo.Edges {
+		var other, port, own string
+		switch c {
+		case e.Target:
+			other, port, own = e.Source, e.SourcePort, e.TargetPort
+		case e.Source:
+			other, port, own = e.Target, e.TargetPort, e.SourcePort
+		default:
+			continue
+		}
+		if other == host || other == app {
+			continue
+		}
+		out = append(out, topology.Edge{
+			ID: "e:" + other + "|" + app, Source: other, Target: app, SourcePort: port, TargetPort: own, Kind: e.Kind,
+		})
+	}
+	return out
 }
 
 // publishedContainer: a container that publishes ports on its host without an
@@ -182,7 +227,7 @@ func containerHost(topo *topology.Topology, byID map[string]*topology.Node, c *t
 			continue
 		}
 		n := byID[other]
-		if n == nil || n.Kind == topology.KindApp {
+		if n == nil || n.Kind == topology.KindApp || virtualNetwork(n) {
 			continue
 		}
 		if want[n.IP] {
@@ -193,6 +238,12 @@ func containerHost(topo *topology.Topology, byID map[string]*topology.Node, c *t
 		}
 	}
 	return first
+}
+
+// virtualNetwork: the node is a virtual network inside a host (a container
+// network), never the host a container publishes its ports on.
+func virtualNetwork(n *topology.Node) bool {
+	return n.Device != nil && n.Device.VirtualNetwork != nil
 }
 
 // containerApp is the app node of a container no app was found for: on its

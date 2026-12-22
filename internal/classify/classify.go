@@ -39,6 +39,9 @@ const (
 	IPPhone        = "ip_phone"
 	UPS            = "ups"
 	Segment        = "segment"
+	// Set from what an integration says the device is, never guessed.
+	Container      = "container"       // a container with no address of its own on the network
+	VirtualNetwork = "virtual_network" // a virtual network inside a host (a container network)
 	Unknown        = "unknown"
 )
 

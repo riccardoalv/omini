@@ -187,6 +187,8 @@ export interface Device {
   port_forwards?: PortForward[]
   /** The device is a container or a Swarm service: what it runs and publishes. */
   container?: Container
+  /** The device is a virtual network inside a host (a container network). */
+  virtual_network?: VirtualNetwork
   /** The network scan's DHCPDISCOVER on each interface. */
   dhcp_checks?: DhcpCheck[]
   /** The network scan's queries to each DNS server. */
@@ -205,6 +207,8 @@ export interface Neighbor {
   remote_name?: string
   remote_port?: string
   remote_platform?: string
+  /** The key of another device of the same integration (a link it declares). */
+  remote_key?: string
   capabilities?: NeighborCapability[]
 }
 
@@ -262,6 +266,18 @@ export interface Container {
   ports?: { port: number; protocol?: 'tcp' | 'udp' | 'sctp'; target_port?: number }[]
   /** Other addresses its ports answer on (a Swarm routing mesh: every node). */
   addresses?: string[]
+}
+
+/** A virtual network inside a host, as its runtime reports it (a container network). */
+export interface VirtualNetwork {
+  /** bridge, overlay, macvlan, ipvlan, host, null... */
+  driver?: string
+  /** Its members reach only each other: no way out. */
+  internal?: boolean
+  /** Its address ranges (CIDR), private to the host. */
+  subnets?: string[]
+  /** local (this host) or swarm (every node of a swarm). */
+  scope?: string
 }
 
 /** One DHCPDISCOVER of the network scan, on one interface. */
@@ -882,6 +898,35 @@ export interface FixResult {
 export interface ChangeSettings {
   allow_destructive: boolean
   dns_domain: string
+}
+
+/**
+ * How long devices that left are kept: on the map (dimmed), then in the
+ * device list (forget_after_days 0: forever).
+ */
+export interface MapSettings {
+  /** 1, 24 or 168. */
+  offline_visible_hours: number
+  /** 0 (never) or 1 to 365. */
+  forget_after_days: number
+  /** Only clients with a private (locally administered) MAC are forgotten. */
+  forget_random_only: boolean
+}
+
+/** A device a forget setting would remove from the device list. */
+export interface ForgetCandidate {
+  id: string
+  label: string
+  mac?: string
+  ip?: string
+  hostname?: string
+  vendor?: string
+  last_seen: string
+}
+
+/** What saving map settings would leave set, and the devices it would forget. */
+export interface MapSettingsPreview extends MapSettings {
+  would_forget: ForgetCandidate[]
 }
 
 /** A device's local DNS name, as its panel shows it. */
