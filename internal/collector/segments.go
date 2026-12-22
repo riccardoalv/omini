@@ -1,6 +1,9 @@
 package collector
 
 import (
+	"slices"
+	"time"
+
 	"github.com/riccardoalv/omini/internal/store"
 	"github.com/riccardoalv/omini/internal/topology"
 )
@@ -126,6 +129,24 @@ func absorbedInventory(seen []store.InventoryEntry, topo topology.Topology, gone
 			e.Kind, e.ParentID, e.Port = string(n.Kind), n.ParentID, n.Port
 		}
 		out = append(out, e)
+	}
+	return out
+}
+
+// seenNow is the last round's inventory with the entries present now seen
+// now, as recording them will leave them: what reads it before they are
+// recorded (forgetting clients gone for long, offline clients) must not take
+// a device that is back for one still gone.
+func seenNow(inventory, seen []store.InventoryEntry, now time.Time) []store.InventoryEntry {
+	here := make(map[string]bool, len(seen))
+	for _, e := range seen {
+		here[e.ID] = true
+	}
+	out := slices.Clone(inventory)
+	for i := range out {
+		if here[out[i].ID] {
+			out[i].LastSeen = now
+		}
 	}
 	return out
 }

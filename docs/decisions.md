@@ -282,8 +282,8 @@ tested with fixtures). The rules that are easy to break:
   switch, or several, keeps the segment; an offline device the inventory
   puts back never takes it. The inventory records the map as drawn (the
   switch on the port, the segment not seen), the "Likely unmanaged switch"
-  info alert moves to the switch, and "Unknown neighbor" stays for what LLDP
-  or CDP announced. A name or "hidden" given to the segment does not carry
+  info alert moves to the switch, and "Unknown neighbor" stays for what LLDP,
+  CDP or MNDP announced. A name or "hidden" given to the segment does not carry
   over. Known limit: the identified switch may not be the one on the port (a
   dumb switch without a MAC of its own can sit in front of it).
 - **LLDP beats CDP and MNDP on a port** (decided 2026-12-22): bridges

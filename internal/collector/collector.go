@@ -497,12 +497,14 @@ func (c *Collector) rebuild(ctx context.Context) error {
 			})
 		}
 	}
-	// The inventory as the last round left it: the user's aliases, types and
-	// pins. It is recorded below, once segments are drawn as their switch.
+	// The inventory as the last round left it (the user's aliases, types and
+	// pins), with what is present now seen now. It is recorded below, once
+	// segments are drawn as their switch.
 	inventory, err := c.store.ListInventory(ctx)
 	if err != nil {
 		return err
 	}
+	inventory = seenNow(inventory, seen, now)
 	classifyNodes(&topo)
 	expandApps(&topo)
 	if gone := attachContainers(&topo); len(gone) > 0 {

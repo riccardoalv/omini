@@ -96,18 +96,21 @@ func TestOfflineSwitchKeepsTheSegment(t *testing.T) {
 }
 
 // The absorbed switch is no LLDP neighbor: no "announced by LLDP" alert, but
-// the unmanaged switch info moves to it. An LLDP neighbor keeps its alert.
+// the unmanaged switch info moves to it. What LLDP or CDP announced keeps
+// its alert, with or without a link.
 func TestAbsorbedSwitchAlerts(t *testing.T) {
 	topo := segmentNet(map[string]string{"tplink": "switch", "printer": "printer", "ha": "server"})
 	topo.Nodes = append(topo.Nodes, topology.Node{ID: "ext:core", Kind: topology.KindUnmanaged, Label: "core", Online: true})
 	topo.Edges = append(topo.Edges, topology.Edge{ID: "e:ext:core|sw", Source: "ext:core", Target: "sw", TargetPort: "port1", Kind: topology.EdgeLLDP})
+	// Only CDP saw it, behind a switch that floods CDP: a node without a link.
+	topo.Nodes = append(topo.Nodes, topology.Node{ID: "ext:far", Kind: topology.KindUnmanaged, Label: "far", Online: true})
 	absorbSegments(&topo)
 
 	got := map[string][]insights.Insight{}
 	for _, i := range insights.Evaluate(insights.Input{Topology: topo, Now: time.Now()}) {
 		got[i.Rule] = append(got[i.Rule], i)
 	}
-	if u := got["unknown_neighbor"]; len(u) != 1 || u[0].NodeID != "ext:core" {
+	if u := got["unknown_neighbor"]; len(u) != 2 || u[0].NodeID != "ext:core" || u[1].NodeID != "ext:far" {
 		t.Fatalf("unknown neighbors: %+v", u)
 	}
 	if u := got["unmanaged_switch"]; len(u) != 1 || u[0].NodeID != "tplink" || u[0].Params["macs"] != 3 || u[0].Params["port"] != "port8" {
