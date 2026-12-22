@@ -574,7 +574,11 @@ proxy in front of it (for example `tecnativa/docker-socket-proxy` with
 `TASKS=1` and `NODES=1` on a Swarm manager) and give Omini its address, or use
 a Portainer access token. Only the lists are read (`/containers/json`,
 `/networks`), never a container's or a network's inspect: a proxy that allows
-just those is enough. The plugin's README has the details.
+just those is enough, and safer: with `CONTAINERS=1`,
+`tecnativa/docker-socket-proxy` also allows a container's inspect, which
+returns its environment, secrets included. An allow-list proxy that passes
+only `GET` on `/_ping`, `/version`, `/info`, `/containers/json` and
+`/networks` keeps those out. The plugin's README has the details.
 
 ## TrueNAS
 

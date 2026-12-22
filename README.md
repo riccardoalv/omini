@@ -82,6 +82,8 @@ services:
 
 `OMINI_NMAP=install` installs [nmap](https://nmap.org) from Debian's packages when the container starts, for operating systems and service versions; leave it out to run without nmap (Omini does not ship it: its license is not MIT).
 
+Port 8080 taken on the host? Set `OMINI_ADDR` (for example `:8090`): with host networking there is no port mapping.
+
 Open `http://<your-server>:8080`, create the admin account, and watch the map fill in. Then add your firewall, switches or hypervisor in **Integrations → Add integration**.
 
 Host networking matters: in a Docker bridge network Omini only sees Docker's own network. [Installation](docs/installation.md) covers building from source, systemd, upgrades and backups.
