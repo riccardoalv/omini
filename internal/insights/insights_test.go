@@ -261,3 +261,32 @@ func TestOfflineOncePerHost(t *testing.T) {
 		t.Fatalf("offline alerts for %v, want [dev:switch dev:vps]", ids)
 	}
 }
+
+// TestOfflineChildAlreadyOpen: a host merged with another source stayed online
+// while its containers already alerted; when the host goes offline too, their
+// open alerts must stay (no "Resolved" while still down), and the host opens
+// its own.
+func TestOfflineChildAlreadyOpen(t *testing.T) {
+	dev := func(id, parent string) topology.Node {
+		return topology.Node{ID: id, Kind: topology.KindDevice, Label: id, ParentID: parent, IntegrationID: 2, Device: &model.Device{}}
+	}
+	topo := topology.Topology{Nodes: []topology.Node{
+		dev("dev:vps", ""),
+		dev("dev:vps:net:app", "dev:vps"),
+		dev("dev:vps:app", "dev:vps:net:app"),
+		dev("dev:vps:db", "dev:vps:net:app"), // went down with the host
+	}}
+	got := byRule(Evaluate(Input{
+		Topology:     topo,
+		Integrations: []Integration{{ID: 2, Error: "unreachable", Failures: 3}},
+		Open:         map[string]bool{"device_offline|dev:vps:net:app": true, "device_offline|dev:vps:app": true},
+	}))
+	var ids []string
+	for _, a := range got["device_offline"] {
+		ids = append(ids, a.NodeID)
+	}
+	slices.Sort(ids)
+	if want := []string{"dev:vps", "dev:vps:app", "dev:vps:net:app"}; !slices.Equal(ids, want) {
+		t.Fatalf("offline alerts for %v, want %v", ids, want)
+	}
+}

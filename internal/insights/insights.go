@@ -105,6 +105,8 @@ type Input struct {
 	// Moved: failing integrations whose device answers at another address
 	// now (DHCP gave it another one), by integration id.
 	Moved map[int64]Moved
+	// Open are the keys of the alerts already open before this evaluation.
+	Open map[string]bool
 }
 
 // Moved is a device its integration cannot reach at the configured address
@@ -210,7 +212,14 @@ func deviceOffline(in Input, idx index) []Insight {
 	}
 	var out []Insight
 	for _, n := range devices(in) {
-		if n.Online || waiting[n.IntegrationID] || underOfflineSibling(n, idx) {
+		if n.Online || waiting[n.IntegrationID] {
+			continue
+		}
+		// Below an offline parent of the same integration the parent speaks for
+		// it, unless its own alert is already open (it went down first, while
+		// the parent stayed online through another source): resolving that one
+		// would tell it is back while it is still down.
+		if underOfflineParent(n, idx) && !in.Open["device_offline|"+n.ID] {
 			continue
 		}
 		p := map[string]any{}
@@ -225,10 +234,10 @@ func deviceOffline(in Input, idx index) []Insight {
 	return out
 }
 
-// underOfflineSibling: the device hangs below an offline device of the same
+// underOfflineParent: the device hangs below an offline device of the same
 // integration (a container network or container below its host). When the
 // integration fails they all go offline together; the top one says so.
-func underOfflineSibling(n *topology.Node, idx index) bool {
+func underOfflineParent(n *topology.Node, idx index) bool {
 	p := idx.byID[n.ParentID]
 	return p != nil && p.Kind == topology.KindDevice && p.Device != nil &&
 		!p.Online && p.IntegrationID == n.IntegrationID
