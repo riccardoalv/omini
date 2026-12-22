@@ -19,7 +19,7 @@ func offer(xid uint32, options ...byte) []byte {
 
 func TestDiscoverAsksForABroadcastOffer(t *testing.T) {
 	mac, _ := net.ParseMAC("00:e0:4c:68:08:a3")
-	b := Discover(0xcafe, mac)
+	b := Discover(0xcafe, mac, true)
 	if b[0] != 1 || binary.BigEndian.Uint32(b[4:]) != 0xcafe || b[10]&0x80 == 0 {
 		t.Fatalf("header: % x", b[:12])
 	}

@@ -18,8 +18,9 @@ import (
 	"github.com/riccardoalv/omini/internal/model"
 )
 
-// Probe broadcasts a DHCPDISCOVER on iface (from mac, the interface's own) and
-// returns the offers that arrive within Wait, one per server. The answers are
+// Probe broadcasts a DHCPDISCOVER on iface (from mac, the interface's own),
+// again every Retry until an offer arrives, and returns the offers that
+// arrive within Wait, one per server. The answers are
 // read with a packet socket (raw sockets: root or CAP_NET_RAW), which also
 // gives the server's MAC and works while this machine's own DHCP client holds
 // port 68.
@@ -46,41 +47,39 @@ func Probe(ctx context.Context, iface string, mac net.HardwareAddr) ([]model.Dhc
 		return nil, err
 	}
 
-	var x [4]byte
-	_, _ = rand.Read(x[:])
-	xid := binary.BigEndian.Uint32(x[:])
-	if err := send(ctx, iface, Discover(xid, mac)); err != nil {
-		return nil, err
-	}
-	sent := time.Now()
-
-	var out []model.DhcpOffer
-	seen := map[string]bool{}
+	var s session
+	start := time.Now()
 	buf := make([]byte, 1600)
-	for time.Since(sent) < Wait && ctx.Err() == nil {
+	for time.Since(start) < Wait && ctx.Err() == nil {
+		if s.due(time.Now()) {
+			if err := sendDiscover(ctx, iface, mac, &s); err != nil {
+				return s.offers, err
+			}
+		}
 		n, _, err := unix.Recvfrom(fd, buf, 0)
 		switch {
 		case errors.Is(err, unix.EAGAIN), errors.Is(err, unix.EINTR):
 			continue
 		case err != nil:
-			return out, err
+			return s.offers, err
 		}
-		payload, src, ok := udpPayload(buf[:n])
-		if !ok {
-			continue
+		if payload, src, ok := udpPayload(buf[:n]); ok {
+			s.take(payload, src, time.Now())
 		}
-		o, ok := ParseOffer(payload, xid)
-		if !ok || seen[o.ServerIP] {
-			continue
-		}
-		seen[o.ServerIP] = true
-		if m := model.MACFromBytes(src); m != "" {
-			o.ServerMAC = &m
-		}
-		o.RttMs = model.Ptr(float64(time.Since(sent).Microseconds()) / 1000)
-		out = append(out, o)
 	}
-	return out, ctx.Err()
+	return s.offers, ctx.Err()
+}
+
+// sendDiscover sends the session's next DISCOVER, with a fresh transaction id.
+func sendDiscover(ctx context.Context, iface string, mac net.HardwareAddr, s *session) error {
+	var x [4]byte
+	_, _ = rand.Read(x[:]) // never fails (crypto/rand panics instead)
+	xid := binary.BigEndian.Uint32(x[:])
+	if err := send(ctx, iface, Discover(xid, mac, s.broadcast())); err != nil {
+		return err
+	}
+	s.sent(xid, time.Now())
+	return nil
 }
 
 // send broadcasts the DISCOVER from an ephemeral port out of iface (servers
