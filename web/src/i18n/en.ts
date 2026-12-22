@@ -1329,11 +1329,14 @@ export default {
       days: '{n} day | {n} days',
       forget: 'Forget devices offline for more than',
       forgetHint:
-        'They leave the device list for good. Devices you named, noted, gave an owner, hid, changed the type or icon of, placed on the map or in an area, reserved an address for, paused or gave a local name are always kept, and so is network gear.',
+        'They leave the device list for good; one that comes back is a new device. Only time Omini was running counts, and a device is kept while the integration that saw it fails. Devices you named, noted, gave an owner, hid, changed the type or icon of, placed on the map or in an area, reserved an address for, paused or gave a local name are always kept, and so are network gear and the virtual machines and containers Omini recognizes by their MAC.',
       never: 'Never',
-      randomOnly: 'Only devices with a private (randomized) MAC',
+      randomOnly: 'Only devices with a private or locally administered MAC',
       randomOnlyHint:
-        'Phones and tablets use a new address per network and pile up; a device with its real address is kept.',
+        'Phones and tablets use a private address per network and pile up (virtual machines and containers have such addresses too). A device with its vendor address is kept.',
+      confirmForget:
+        'Forget {n} device now? It leaves the device list for good: {names} | Forget {n} devices now? They leave the device list for good: {names}',
+      andMore: 'and {n} more',
     },
     account: 'Account',
     signedInAs: 'Signed in as {name}',

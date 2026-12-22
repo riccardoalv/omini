@@ -1503,16 +1503,19 @@ const ptBR: typeof en = {
     retention: {
       offlineVisible: 'Dispositivos offline ficam no mapa por',
       offlineVisibleHint:
-        'Esmaecidos, no último lugar, para que um celular dormindo à noite não suma. Depois disso continuam na lista de dispositivos.',
+        'Esmaecidos, no último lugar, para que um celular em repouso durante a noite não suma. Depois disso continuam na lista de dispositivos.',
       hours: '{n} hora | {n} horas',
       days: '{n} dia | {n} dias',
       forget: 'Esquecer dispositivos offline há mais de',
       forgetHint:
-        'Eles saem da lista de dispositivos de vez. Dispositivos aos quais você deu nome, nota, dono, que ocultou, cujo tipo ou ícone mudou, que posicionou no mapa ou numa área, com endereço reservado, internet pausada ou nome local são sempre mantidos, assim como os equipamentos de rede.',
+        'Eles saem da lista de dispositivos de vez; um que voltar é um dispositivo novo. Só conta o tempo em que o Omini estava rodando, e um dispositivo é mantido enquanto a integração que o viu falha. Dispositivos aos quais você deu nome, nota, dono, que ocultou, cujo tipo ou ícone você mudou, que posicionou no mapa ou numa área, com endereço reservado, internet pausada ou nome local são sempre mantidos, assim como equipamentos de rede e as máquinas virtuais e contêineres que o Omini reconhece pelo MAC.',
       never: 'Nunca',
-      randomOnly: 'Só dispositivos com MAC privado (aleatório)',
+      randomOnly: 'Só dispositivos com MAC privado ou administrado localmente',
       randomOnlyHint:
-        'Celulares e tablets usam um endereço novo por rede e se acumulam; um dispositivo com seu endereço real é mantido.',
+        'Celulares e tablets usam um endereço privado por rede e se acumulam (máquinas virtuais e contêineres também têm endereços assim). Um dispositivo com o endereço do fabricante é mantido.',
+      confirmForget:
+        'Esquecer {n} dispositivo agora? Ele sai da lista de dispositivos de vez: {names} | Esquecer {n} dispositivos agora? Eles saem da lista de dispositivos de vez: {names}',
+      andMore: 'e mais {n}',
     },
     account: 'Conta',
     signedInAs: 'Conectado como {name}',

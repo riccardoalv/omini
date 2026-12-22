@@ -19,7 +19,7 @@ import { locales } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
 import { prefs } from '@/lib/prefs'
 import { session, setLocale, signOut } from '@/lib/session'
-import type { MapSettings } from '@/lib/types'
+import type { ForgetCandidate, MapSettings } from '@/lib/types'
 
 /**
  * Settings: a menu of sections on the left, the section on the right
@@ -140,11 +140,33 @@ function durationLabel(hoursOrDays: number, unit: 'hours' | 'days'): string {
   if (unit === 'days' && hoursOrDays === 0) return t('settings.retention.never')
   return t(`settings.retention.${unit}`, { n: hoursOrDays }, hoursOrDays)
 }
-async function setRetention(input: Partial<MapSettings>) {
+/** How many forgotten devices the confirmation names; the rest are counted. */
+const FORGET_NAMED = 5
+function forgetNames(gone: ForgetCandidate[]): string {
+  const names = gone.slice(0, FORGET_NAMED).map((d) => d.label || d.hostname || d.mac || d.id)
+  if (gone.length > FORGET_NAMED)
+    names.push(t('settings.retention.andMore', { n: gone.length - FORGET_NAMED }))
+  return names.join(', ')
+}
+/**
+ * Saves the map settings. A change of what is forgotten asks first, naming
+ * the devices it would remove (as Delete selected does); cancelled, nothing
+ * is saved and the select shows the setting kept.
+ */
+async function setRetention(input: Partial<MapSettings>, select?: HTMLSelectElement) {
   retentionError.value = ''
   try {
+    if (input.forget_after_days !== undefined || input.forget_random_only !== undefined) {
+      const gone = (await api.previewMapSettings(input)).would_forget
+      const ask = { n: gone.length, names: forgetNames(gone) }
+      if (gone.length && !window.confirm(t('settings.retention.confirmForget', ask, gone.length))) {
+        if (select && retention.value) select.value = String(retention.value.forget_after_days)
+        return
+      }
+    }
     retention.value = await api.setMapSettings(input)
   } catch (e) {
+    if (select && retention.value) select.value = String(retention.value.forget_after_days)
     retentionError.value = e instanceof ApiError ? e.message : t('common.error')
   }
 }
@@ -285,9 +307,12 @@ onMounted(async () => {
                   class="select"
                   :value="retention.forget_after_days"
                   @change="
-                    setRetention({
-                      forget_after_days: Number(($event.target as HTMLSelectElement).value),
-                    })
+                    setRetention(
+                      {
+                        forget_after_days: Number(($event.target as HTMLSelectElement).value),
+                      },
+                      $event.target as HTMLSelectElement,
+                    )
                   "
                 >
                   <option v-for="d in forgetChoices" :key="d" :value="d">

@@ -29,6 +29,7 @@ import type {
   ChannelResult,
   ChangeSettings,
   MapSettings,
+  MapSettingsPreview,
   ConfigChange,
   DnsName,
   HostActions,
@@ -230,6 +231,9 @@ export const api = {
   mapSettings: () => request<MapSettings>('GET', '/api/map-settings'),
   setMapSettings: (input: Partial<MapSettings>) =>
     request<MapSettings>('PUT', '/api/map-settings', input),
+  /** What setMapSettings(input) would leave set and forget, saving nothing. */
+  previewMapSettings: (input: Partial<MapSettings>) =>
+    request<MapSettingsPreview>('PUT', '/api/map-settings?dry_run=1', input),
   /** What the device's panel can do: wake it, pause its internet. */
   hostActions: (nodeId: string) =>
     request<HostActions>('GET', `/api/nodes/${encodeURIComponent(nodeId)}/actions`),
