@@ -5,6 +5,7 @@ package netscan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -40,6 +41,9 @@ type Integration struct {
 	SNMPPort    int           // default 161 (tests use a fake agent)
 	SNMPTimeout time.Duration // per SNMP request; default 2s
 	Locals      func() []localNet
+	// SNMPHostLimit bounds the SNMP read of one device, so one slow agent
+	// cannot use up the scan; default 20s.
+	SNMPHostLimit time.Duration
 	// Fingerprints keeps the DHCP fingerprints across restarts (nil: memory only).
 	Fingerprints FingerprintStore
 	// ListenDHCP reads DHCP requests (default: a packet socket; tests replace it).
@@ -56,6 +60,13 @@ type Integration struct {
 	now    func() time.Time
 	// ssdp browses SSDP (default browseSSDP; tests replace it).
 	ssdp func(ctx context.Context, wait time.Duration, allowed func(netip.Addr) bool) map[netip.Addr]announce
+	// alive checks over TCP an address that did not answer ARP or ping
+	// (default tcpAlive on livenessPorts; tests replace it).
+	alive func(ctx context.Context, ip netip.Addr) bool
+	// readSNMP reads one device (default snmp.Collect; tests replace it).
+	readSNMP func(ctx context.Context, t snmp.Target) (model.Device, error)
+	// routed is where the TCP check of routed subnets is (see routedState).
+	routed routedState
 }
 
 type deepInfo struct {
@@ -304,6 +315,17 @@ func (s *Integration) defaults() {
 	if s.SNMPTimeout == 0 {
 		s.SNMPTimeout = 2 * time.Second
 	}
+	if s.SNMPHostLimit == 0 {
+		s.SNMPHostLimit = 20 * time.Second
+	}
+	if s.alive == nil {
+		s.alive = func(ctx context.Context, ip netip.Addr) bool {
+			return tcpAlive(ctx, ip, livenessPorts, 400*time.Millisecond)
+		}
+	}
+	if s.readSNMP == nil {
+		s.readSNMP = snmp.Collect
+	}
 	if s.deep == nil {
 		s.deep = map[string]deepInfo{}
 	}
@@ -390,6 +412,21 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 	if opts.dhcp {
 		s.watchDHCP(ctx)
 	}
+	// The scan stops a margin before the collector's limit and reports what
+	// it found: a slow phase never costs the hosts already found (#59).
+	parent := ctx
+	cancel := context.CancelFunc(func() {})
+	if end, ok := scanDeadline(ctx, time.Now()); ok {
+		ctx, cancel = context.WithDeadline(ctx, end)
+	}
+	defer cancel()
+	stoppedDuring := ""
+	phase := func(name string) {
+		if stoppedDuring == "" && ctx.Err() != nil && parent.Err() == nil {
+			stoppedDuring = name
+		}
+	}
+
 	locals := s.Locals()
 	inScope := func(ip netip.Addr) bool {
 		for _, p := range prefixes {
@@ -503,19 +540,46 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 		}
 		return false
 	}
-	var tcpTargets []netip.Addr
+	var localTCP, routedTCP []netip.Addr
 	mu.Lock()
 	for _, ip := range targets {
-		if hosts[ip] == nil && (!arpOK || !direct(ip)) {
-			tcpTargets = append(tcpTargets, ip)
+		switch {
+		case hosts[ip] != nil:
+		case !direct(ip):
+			routedTCP = append(routedTCP, ip)
+		case !arpOK:
+			localTCP = append(localTCP, ip)
 		}
 	}
 	mu.Unlock()
-	sweep(ctx, tcpTargets, 64, func(ip netip.Addr) {
-		if tcpAlive(ctx, ip, livenessPorts, 400*time.Millisecond) {
-			seen(ip, "tcp")
+	probe := func(ctx context.Context) func(netip.Addr) bool {
+		return func(ip netip.Addr) bool {
+			if s.alive(ctx, ip) {
+				seen(ip, "tcp")
+				return true
+			}
+			return ctx.Err() == nil // false: the check was cut short
 		}
-	})
+	}
+	// The directly connected networks first, whole; then the routed ones
+	// in rotation, within a share of the time left: each silent address
+	// costs about 2 s there, and several firewalled subnets would not fit.
+	sweepOrdered(ctx, localTCP, 64, probe(ctx))
+	phase("the sweep of the local subnets")
+	s.mu.Lock()
+	order, nKnown := s.routed.routedOrder(routedTCP)
+	s.mu.Unlock()
+	routedCtx, cancelRouted := ctx, context.CancelFunc(func() {})
+	if end, ok := ctx.Deadline(); ok {
+		routedCtx, cancelRouted = context.WithDeadline(ctx, time.Now().Add(time.Until(end)/routedShare))
+	}
+	checked := sweepOrdered(routedCtx, order, 64, probe(routedCtx))
+	cancelRouted()
+	phase("the routed subnets' TCP check")
+	pending := pendingSubnets(prefixes, order, checked)
+	if pending != "" {
+		slog.Debug("network scan: routed subnets checked in rotation, continuing next round", "pending", pending)
+	}
 
 	wg.Wait()
 	for src, res := range map[string]map[netip.Addr]announce{"mdns": mdnsRes, "ssdp": ssdpRes} {
@@ -529,11 +593,24 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 		}
 	}
 
-	// Ports and names: once per new host, then every DeepEvery.
+	phase("mDNS and SSDP")
+	s.rememberRouted(hosts, order, nKnown, checked, func(ip netip.Addr) bool { return inScope(ip) && !direct(ip) })
+
+	// Ports and names: once per new host, then every DeepEvery; the local
+	// networks' hosts first.
 	var list []*hostAcc
 	for _, h := range hosts {
 		list = append(list, h)
 	}
+	slices.SortFunc(list, func(a, b *hostAcc) int {
+		if da, db := direct(a.ip), direct(b.ip); da != db {
+			if da {
+				return -1
+			}
+			return 1
+		}
+		return a.ip.Compare(b.ip)
+	})
 	gateway, _, _ := defaultGateway(s.RoutePath)
 	if gw := hosts[gateway]; gw != nil && gw.ann.IGD != (igd{}) {
 		gw.forwards = readPortMappings(ctx, gw.ann.IGD)
@@ -550,20 +627,31 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 			h.src = appendUnique(h.src, "netbios")
 		}
 	})
+	phase("ports and names")
 
 	// Managed devices: a full SNMP read every run (traffic needs fresh counters).
 	var managed []model.Device
 	if opts.snmp {
 		managed = s.collectSNMP(ctx, list, opts.v3)
 	}
+	phase("SNMP")
 
 	var dnsRes []model.DnsCheck
 	if opts.dnsCheck {
 		dnsRes = s.checkDNS(ctx, opts.dnsName, dhcpRes, gateway, list)
 	}
+	phase("the DNS check")
 
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
+	if errors.Is(parent.Err(), context.Canceled) {
+		return nil, parent.Err() // shutting down
+	}
+	if stoppedDuring != "" {
+		// What was found is reported; what did not finish goes on next round.
+		attrs := []any{"stopped_during", stoppedDuring, "hosts", len(hosts)}
+		if pending != "" {
+			attrs = append(attrs, "routed_subnets_not_checked", pending)
+		}
+		slog.Warn("network scan reached its time limit; reporting the hosts found so far", attrs...)
 	}
 	devices := s.devices(prefixes, locals, hosts)
 	attachChecks(devices, prefixes, locals, dhcpRes, dnsRes)
@@ -611,9 +699,17 @@ func (s *Integration) collectSNMP(ctx context.Context, hosts []*hostAcc, v3 *snm
 		if credential == "" || (credential == snmp.V3Credential && v3 == nil) {
 			return
 		}
-		d, err := snmp.Collect(ctx, s.snmpTarget(h.ip, credential, v3))
+		// One slow agent (it answers the probe, then times out on every
+		// table) must not use up the scan: each read has its own limit.
+		hctx, cancel := context.WithTimeout(ctx, s.SNMPHostLimit)
+		d, err := s.readSNMP(hctx, s.snmpTarget(h.ip, credential, v3))
+		cancel()
 		if err != nil {
-			slog.Debug("snmp read failed", "host", h.ip, "err", err)
+			if ctx.Err() == nil && (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, snmp.ErrNotAnswering)) {
+				slog.Warn("snmp read of a slow agent stopped", "host", h.ip, "limit", s.SNMPHostLimit, "err", err)
+			} else {
+				slog.Debug("snmp read failed", "host", h.ip, "err", err)
+			}
 			return
 		}
 		mu.Lock()

@@ -96,6 +96,22 @@ your firewall. Omini also scans those private IPv4 networks (from /22 to /30,
 up to 16 of them, WAN interfaces excluded). They are reached through the
 router, so the scan uses ping and open ports and sees no MAC addresses there.
 
+Routed networks are slower to scan: an address that does not answer ping is
+checked over TCP, and behind a firewall that drops traffic between VLANs each
+empty address costs about 2 seconds. So the scan always sweeps the networks
+it is connected to first, then checks the routed addresses within part of
+the round's time: the hosts already found there first, then the other
+addresses **in rotation**, starting each round where the last one stopped.
+With several firewalled VLANs a full pass takes a few rounds; hosts found
+there stay on the map, as they were, until their address is checked again.
+Devices that answer ping are found every round.
+
+The scan always ends before its time limit (45 s by default): if something
+is still running then (a routed sweep, ports and names, an SNMP read), it
+stops and the scan reports the hosts found so far, logging a warning that
+names what did not finish. One SNMP device can take at most 20 seconds, and
+its read stops after three requests in a row get no answer.
+
 To get names for devices on the router's networks, let the router register
 its DHCP leases in its DNS (OPNsense: **Services → Unbound DNS → General →
 Register DHCP leases**), or add the router's own integration, which reports
