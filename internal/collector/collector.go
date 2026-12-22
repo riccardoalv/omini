@@ -497,13 +497,14 @@ func (c *Collector) rebuild(ctx context.Context) error {
 			})
 		}
 	}
-	if err := c.store.MarkSeen(ctx, seen, now); err != nil {
-		return fmt.Errorf("update inventory: %w", err)
-	}
+	// The inventory as the last round left it (the user's aliases, types and
+	// pins), with what is present now seen now. It is recorded below, once
+	// segments are drawn as their switch.
 	inventory, err := c.store.ListInventory(ctx)
 	if err != nil {
 		return err
 	}
+	inventory = seenNow(inventory, seen, now)
 	classifyNodes(&topo)
 	expandApps(&topo)
 	if gone := attachContainers(&topo); len(gone) > 0 {
@@ -513,6 +514,13 @@ func (c *Collector) rebuild(ctx context.Context) error {
 	attachVMs(&topo)
 	inventory = c.forgetGone(ctx, topo, inventory, now)
 	applyInventory(&topo, inventory, now, c.Retention(ctx).OfflineVisible())
+	seen = absorbedInventory(seen, topo, absorbSegments(&topo))
+	if err := c.store.MarkSeen(ctx, seen, now); err != nil {
+		return fmt.Errorf("update inventory: %w", err)
+	}
+	if inventory, err = c.store.ListInventory(ctx); err != nil {
+		return err
+	}
 	labels, err := c.store.PortLabels(ctx)
 	if err != nil {
 		return err

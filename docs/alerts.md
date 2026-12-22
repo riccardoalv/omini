@@ -87,8 +87,8 @@ attention) and **info** (worth knowing).
 | `new_devices_burst` | warning | 5 or more devices never seen before appeared within 10 minutes |
 | `new_device` | info | A device is seen for the first time. Shown for 24 hours. Devices found in the first 15 minutes after Omini started tracking are the existing network, not new; a VM or container its hypervisor or Docker host reports is the user's own, never new; a device known before under another key (a new network card) and the network scan's stand-in for a subnet are not new either |
 | `integration_available` | warning | Omini identified a device (by product, brand or OS) that an integration in the store can read in full, and no integration of that type is set up |
-| `unmanaged_switch` | info | Three or more devices sit behind one switch port where nothing is integrated: probably a small switch, an access point or a hypervisor |
-| `unknown_neighbor` | info | A device announces itself by LLDP but no integration reads it |
+| `unmanaged_switch` | info | Three or more devices sit behind one switch port where nothing is integrated: probably a small switch, an access point or a hypervisor. When one of them is a switch it is drawn in the segment's place and the alert is on it |
+| `unknown_neighbor` | info | A device announces itself by LLDP, CDP or MNDP but no integration reads it |
 
 ¹ The default: you can change it in [Alert thresholds](#alert-thresholds).
 

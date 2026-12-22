@@ -291,7 +291,24 @@ tested with fixtures). The rules that are easy to break:
   not network gear; the computer behind a desk phone hangs from the phone.
   VRRP/CARP virtual MACs are never clients.
 - **An unmanaged switch beside a device** is drawn when a switch port has
-  clients the device behind it does not list as its own.
+  clients the device behind it does not list as its own, or (decided
+  2026-12-22) when that device is positively an end device: no role from its
+  integration, no client list, and classified as a type that forwards no
+  one's traffic (a printer read over SNMP, a camera, a TV, a UPS...). Role
+  unknown alone is not enough: SNMP reports Hyper-V and ESXi hosts,
+  appliances and bridged ONTs that way, and they keep what is seen only on
+  their port (their VMs), like a server.
+- **A segment with one switch is that switch** (decided 2026-12-22). When
+  exactly one online device among an unmanaged segment's devices has the
+  type switch (the classifier's or the user's), it takes the segment's place
+  on the port, as an unmanaged device, and the others hang below it. No
+  switch, or several, keeps the segment; an offline device the inventory
+  puts back never takes it. The inventory records the map as drawn (the
+  switch on the port, the segment not seen), the "Likely unmanaged switch"
+  info alert moves to the switch, and "Unknown neighbor" stays for what LLDP,
+  CDP or MNDP announced. A name or "hidden" given to the segment does not carry
+  over. Known limit: the identified switch may not be the one on the port (a
+  dumb switch without a MAC of its own can sit in front of it).
 - **LLDP beats CDP and MNDP on a port** (decided 2026-12-22): bridges
   forward CDP and MNDP, so a port sees every switch and access point behind
   the next one (a MikroTik mesh); LLDP is never forwarded. On a port that has
