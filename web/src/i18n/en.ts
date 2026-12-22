@@ -1354,6 +1354,12 @@ export default {
       applies: 'Alerts use them from the next round.',
       saved: 'Saved.',
       reset: 'Reset to defaults',
+      errors: {
+        range: '{setting}: from {min} to {max}.',
+        integer: '{setting}: a whole number.',
+        order: '{setting}: the warning must be below the critical level.',
+        invalid: 'A value was refused: check them and save again.',
+      },
     },
     account: 'Account',
     signedInAs: 'Signed in as {name}',

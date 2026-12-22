@@ -73,31 +73,70 @@ func DefaultThresholds() Thresholds {
 	}
 }
 
+// ThresholdError is a threshold the rules cannot use. Field is its JSON
+// name; Code says what is wrong, for the UI to word it: "range" (out of its
+// range), "order" (a warning level at or above its critical one, Field being
+// the warning) or "choice" (a slow uplink speed not in SlowUplinkChoices).
+type ThresholdError struct {
+	Field string
+	Code  string
+	msg   string
+}
+
+func (e *ThresholdError) Error() string { return ErrInvalidThresholds.Error() + ": " + e.msg }
+
+// Unwrap makes every ThresholdError an ErrInvalidThresholds.
+func (e *ThresholdError) Unwrap() error { return ErrInvalidThresholds }
+
 // Validate reports the first threshold out of its range, or a warning level
-// at or above its critical one.
+// at or above its critical one, as a *ThresholdError.
 func (t Thresholds) Validate() error {
-	bad := func(format string, args ...any) error {
-		return fmt.Errorf("%w: "+format, append([]any{ErrInvalidThresholds}, args...)...)
+	ranges := []struct {
+		field  string
+		v      float64
+		lo, hi float64
+		what   string
+	}{
+		{"wired_errors_per_min", t.WiredErrorsPerMin, 0, MaxErrorsPerMin, "errors per minute go from 0 (never) to %g"},
+		{"wifi_errors_per_min", t.WifiErrorsPerMin, 0, MaxErrorsPerMin, "errors per minute go from 0 (never) to %g"},
+		{"weak_signal_dbm", float64(t.WeakSignalDBM), MinSignalDBM, MaxSignalDBM, "a weak Wi-Fi signal is between %g and %g dBm"},
+		{"disk_warn_pct", t.DiskWarnPct, 1, 100, "percentages go from %g to %g"},
+		{"disk_crit_pct", t.DiskCritPct, 1, 100, "percentages go from %g to %g"},
+		{"cpu_warn_pct", t.CPUWarnPct, 1, 100, "percentages go from %g to %g"},
+		{"cpu_crit_pct", t.CPUCritPct, 1, 100, "percentages go from %g to %g"},
+		{"cpu_temp_warn_c", t.CPUTempWarnC, MinTempC, MaxTempC, "CPU temperatures go from %g to %g °C"},
+		{"cpu_temp_crit_c", t.CPUTempCritC, MinTempC, MaxTempC, "CPU temperatures go from %g to %g °C"},
 	}
-	switch {
-	case !within(t.WiredErrorsPerMin, 0, MaxErrorsPerMin) || !within(t.WifiErrorsPerMin, 0, MaxErrorsPerMin):
-		return bad("errors per minute go from 0 (never) to %g", MaxErrorsPerMin)
-	case t.WeakSignalDBM < MinSignalDBM || t.WeakSignalDBM > MaxSignalDBM:
-		return bad("a weak Wi-Fi signal is between %d and %d dBm", MinSignalDBM, MaxSignalDBM)
-	case !within(t.DiskWarnPct, 1, 100) || !within(t.DiskCritPct, 1, 100) ||
-		!within(t.CPUWarnPct, 1, 100) || !within(t.CPUCritPct, 1, 100):
-		return bad("percentages go from 1 to 100")
-	case !within(t.CPUTempWarnC, MinTempC, MaxTempC) || !within(t.CPUTempCritC, MinTempC, MaxTempC):
-		return bad("CPU temperatures go from %g to %g °C", MinTempC, MaxTempC)
-	case t.DiskWarnPct >= t.DiskCritPct || t.CPUWarnPct >= t.CPUCritPct || t.CPUTempWarnC >= t.CPUTempCritC:
-		return bad("a warning level must be below its critical level")
-	case !slices.Contains(SlowUplinkChoices, t.SlowUplinkMbps):
-		return bad("a slow uplink is below one of %v Mbps", SlowUplinkChoices)
+	for _, r := range ranges {
+		if !within(r.v, r.lo, r.hi) {
+			msg := fmt.Sprintf(r.what, r.lo, r.hi)
+			if r.lo == 0 {
+				msg = fmt.Sprintf(r.what, r.hi)
+			}
+			return &ThresholdError{Field: r.field, Code: "range", msg: r.field + ": " + msg}
+		}
+	}
+	for _, p := range []struct {
+		field      string
+		warn, crit float64
+	}{
+		{"disk_warn_pct", t.DiskWarnPct, t.DiskCritPct},
+		{"cpu_warn_pct", t.CPUWarnPct, t.CPUCritPct},
+		{"cpu_temp_warn_c", t.CPUTempWarnC, t.CPUTempCritC},
+	} {
+		if p.warn >= p.crit {
+			return &ThresholdError{Field: p.field, Code: "order", msg: p.field + ": a warning level must be below its critical level"}
+		}
+	}
+	if !slices.Contains(SlowUplinkChoices, t.SlowUplinkMbps) {
+		return &ThresholdError{
+			Field: "slow_uplink_mbps", Code: "choice",
+			msg: fmt.Sprintf("slow_uplink_mbps: a slow uplink is below one of %v Mbps", SlowUplinkChoices),
+		}
 	}
 	return nil
 }
 
-// within is lo <= v <= hi; NaN is never within.
 func within(v, lo, hi float64) bool { return v >= lo && v <= hi }
 
 // thresholds are the input's, or the defaults.

@@ -28,7 +28,7 @@ interface Row {
 const ROWS: Row[] = [
   { id: 'wiredErrors', keys: ['wired_errors_per_min'], unit: 'perMin', min: 0, max: 100000 },
   { id: 'wifiErrors', keys: ['wifi_errors_per_min'], unit: 'perMin', min: 0, max: 100000 },
-  { id: 'weakSignal', keys: ['weak_signal_dbm'], unit: 'dbm', min: -95, max: -50 },
+  { id: 'weakSignal', keys: ['weak_signal_dbm'], unit: 'dbm', min: -95, max: -50, step: 1 },
   { id: 'disk', keys: ['disk_warn_pct', 'disk_crit_pct'], unit: 'pct', min: 1, max: 100 },
   { id: 'cpu', keys: ['cpu_warn_pct', 'cpu_crit_pct'], unit: 'pct', min: 1, max: 100 },
   {
@@ -65,20 +65,64 @@ function defaultsHint(row: Row): string {
   })
 }
 
+/** A row's name, as the user reads it. */
+function label(row: Row): string {
+  return t(`settings.thresholds.${row.id}`)
+}
+
+/** What is wrong with the values, in the user's language ('' when nothing). */
+function problem(v: AlertThresholds): string {
+  for (const row of ROWS) {
+    for (const k of row.keys) {
+      const n = v[k]
+      if (typeof n !== 'number' || !Number.isFinite(n) || n < row.min || n > row.max)
+        return t('settings.thresholds.errors.range', {
+          setting: label(row),
+          min: row.min,
+          max: row.max,
+        })
+      if (row.step === 1 && !Number.isInteger(n))
+        return t('settings.thresholds.errors.integer', { setting: label(row) })
+    }
+    if (row.keys.length === 2 && v[row.keys[0]] >= v[row.keys[1]])
+      return t('settings.thresholds.errors.order', { setting: label(row) })
+  }
+  return ''
+}
+
+/** The server's refusal, worded from its field and code (never its English message). */
+function refusal(e: unknown): string {
+  if (!(e instanceof ApiError) || e.status !== 400) return t('common.error')
+  const d = (e.data ?? {}) as { field?: string; code?: string }
+  const row = ROWS.find((r) => (r.keys as string[]).includes(d.field ?? ''))
+  if (row && d.code === 'range')
+    return t('settings.thresholds.errors.range', {
+      setting: label(row),
+      min: row.min,
+      max: row.max,
+    })
+  if (row && d.code === 'type' && row.step === 1)
+    return t('settings.thresholds.errors.integer', { setting: label(row) })
+  if (row && d.code === 'order')
+    return t('settings.thresholds.errors.order', { setting: label(row) })
+  return t('settings.thresholds.errors.invalid')
+}
+
 async function load() {
   try {
     const r = await api.alertThresholds()
     values.value = r.values
     defaults.value = r.defaults
     draft.value = { ...r.values }
-  } catch (e) {
-    error.value = e instanceof ApiError ? e.message : t('common.error')
+  } catch {
+    error.value = t('common.error')
   }
 }
 
 async function save(input: AlertThresholds) {
-  error.value = ''
+  error.value = problem(input)
   saved.value = false
+  if (error.value) return
   busy.value = true
   try {
     const r = await api.setAlertThresholds(input)
@@ -87,7 +131,7 @@ async function save(input: AlertThresholds) {
     draft.value = { ...r.values }
     saved.value = true
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : t('common.error')
+    error.value = refusal(e)
   } finally {
     busy.value = false
   }

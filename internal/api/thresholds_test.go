@@ -22,17 +22,23 @@ func TestAlertThresholdsRoundTrip(t *testing.T) {
 		got.Defaults["wifi_errors_per_min"] != 120 {
 		t.Fatalf("set: %d %+v", code, got)
 	}
-	for _, bad := range []map[string]any{
-		{"disk_warn_pct": 95}, // above the critical 90
-		{"cpu_temp_warn_c": 90, "cpu_temp_crit_c": 80},
-		{"weak_signal_dbm": -20},
-		{"wired_errors_per_min": -1},
-		{"slow_uplink_mbps": 300},
-		{"weak_signal_dbm": "low"},
-		{"memory_pct": 50}, // not a threshold
+	for _, c := range []struct {
+		body        map[string]any
+		field, code string
+	}{
+		{map[string]any{"disk_warn_pct": 95}, "disk_warn_pct", "order"}, // above the critical 90
+		{map[string]any{"cpu_temp_warn_c": 90, "cpu_temp_crit_c": 80}, "cpu_temp_warn_c", "order"},
+		{map[string]any{"weak_signal_dbm": -20}, "weak_signal_dbm", "range"},
+		{map[string]any{"wired_errors_per_min": -1}, "wired_errors_per_min", "range"},
+		{map[string]any{"slow_uplink_mbps": 300}, "slow_uplink_mbps", "choice"},
+		{map[string]any{"weak_signal_dbm": "low"}, "weak_signal_dbm", "type"},
+		{map[string]any{"weak_signal_dbm": -72.5}, "weak_signal_dbm", "type"}, // whole dBm only
+		{map[string]any{"memory_pct": 50}, "", ""},                            // not a threshold
 	} {
-		if code := h.do("PUT", "/api/alert-thresholds", bad, nil); code != http.StatusBadRequest {
-			t.Fatalf("%v: %d", bad, code)
+		var refused struct{ Error, Field, Code string }
+		if code := h.do("PUT", "/api/alert-thresholds", c.body, &refused); code != http.StatusBadRequest ||
+			refused.Field != c.field || refused.Code != c.code || refused.Error == "" {
+			t.Fatalf("%v: %d %+v", c.body, code, refused)
 		}
 	}
 	if h.do("GET", "/api/alert-thresholds", nil, &got); got.Values["wifi_errors_per_min"] != 600 || got.Values["disk_warn_pct"] != 85 {

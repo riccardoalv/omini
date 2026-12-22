@@ -84,6 +84,10 @@ type Collector struct {
 	box   *secret.Box
 	opts  Options
 
+	// thresholdsMu makes a change of the alert thresholds (read, merge, save)
+	// one at a time.
+	thresholdsMu sync.Mutex
+
 	mu    sync.RWMutex
 	snaps map[int64]store.Snapshot
 	// failures counts each integration's failed rounds in a row.

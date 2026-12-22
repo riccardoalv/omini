@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createAppI18n } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
 import type { AlertThresholds } from '@/lib/types'
 
@@ -70,16 +71,43 @@ describe('AlertThresholdsSection', () => {
     expect(api.setAlertThresholds).toHaveBeenLastCalledWith(saved)
     expect(w.find('[data-test=thresholds-saved]').exists()).toBe(true)
 
+    // The server's refusal is worded from its field and code, not its English.
     vi.mocked(api.setAlertThresholds).mockRejectedValueOnce(
-      new ApiError(
-        400,
-        'invalid alert thresholds: a warning level must be below its critical level',
-      ),
+      new ApiError(400, 'invalid alert thresholds: disk_crit_pct: percentages go from 1 to 100', {
+        error: 'invalid alert thresholds: disk_crit_pct: percentages go from 1 to 100',
+        field: 'disk_crit_pct',
+        code: 'range',
+      }),
     )
-    await w.get('[data-test=th-disk_warn_pct]').setValue('95')
+    await w.get('[data-test=th-disk_crit_pct]').setValue('91')
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(w.get('[role=alert]').text()).toContain('warning level must be below')
+    expect(w.get('[role=alert]').text()).toBe('Disk almost full from: from 1 to 100.')
+  })
+
+  it('tells a value it cannot save before sending it, in the language', async () => {
+    const w = mount(AlertThresholdsSection, {
+      global: { plugins: [createAppI18n('pt-BR')] },
+    })
+    await flushPromises()
+    await w.get('[data-test=th-disk_warn_pct]').setValue('95') // above the critical 90
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toBe(
+      'Disco quase cheio a partir de: o aviso precisa ficar abaixo do nível crítico.',
+    )
+    await w.get('[data-test=th-disk_warn_pct]').setValue('80')
+    const signal = w.get('[data-test=th-weak_signal_dbm]')
+    expect(signal.attributes('step')).toBe('1')
+    await signal.setValue('-72.5')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toBe('Sinal Wi-Fi fraco abaixo de: um número inteiro.')
+    await signal.setValue('-20')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toBe('Sinal Wi-Fi fraco abaixo de: de -95 a -50.')
+    expect(api.setAlertThresholds).not.toHaveBeenCalled()
   })
 
   it('resets to the defaults', async () => {

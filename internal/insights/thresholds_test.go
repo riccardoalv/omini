@@ -141,23 +141,29 @@ func TestThresholdsValidate(t *testing.T) {
 	if err := DefaultThresholds().Validate(); err != nil {
 		t.Fatalf("defaults: %v", err)
 	}
-	for name, change := range map[string]func(*Thresholds){
-		"negative errors":   func(t *Thresholds) { t.WiredErrorsPerMin = -1 },
-		"huge errors":       func(t *Thresholds) { t.WifiErrorsPerMin = MaxErrorsPerMin + 1 },
-		"signal too strong": func(t *Thresholds) { t.WeakSignalDBM = -40 },
-		"signal too weak":   func(t *Thresholds) { t.WeakSignalDBM = -100 },
-		"disk over 100":     func(t *Thresholds) { t.DiskCritPct = 101 },
-		"disk warn > crit":  func(t *Thresholds) { t.DiskWarnPct, t.DiskCritPct = 95, 90 },
-		"cpu warn = crit":   func(t *Thresholds) { t.CPUWarnPct = t.CPUCritPct },
-		"temp warn > crit":  func(t *Thresholds) { t.CPUTempWarnC = 90 },
-		"temp too cold":     func(t *Thresholds) { t.CPUTempWarnC = 10 },
-		"uplink odd speed":  func(t *Thresholds) { t.SlowUplinkMbps = 999 },
-		"zero value":        func(t *Thresholds) { *t = Thresholds{} },
+	// Each refusal names its field and what is wrong, for the UI to word it.
+	for name, c := range map[string]struct {
+		change      func(*Thresholds)
+		field, code string
+	}{
+		"negative errors":   {func(t *Thresholds) { t.WiredErrorsPerMin = -1 }, "wired_errors_per_min", "range"},
+		"huge errors":       {func(t *Thresholds) { t.WifiErrorsPerMin = MaxErrorsPerMin + 1 }, "wifi_errors_per_min", "range"},
+		"signal too strong": {func(t *Thresholds) { t.WeakSignalDBM = -40 }, "weak_signal_dbm", "range"},
+		"signal too weak":   {func(t *Thresholds) { t.WeakSignalDBM = -100 }, "weak_signal_dbm", "range"},
+		"disk over 100":     {func(t *Thresholds) { t.DiskCritPct = 101 }, "disk_crit_pct", "range"},
+		"disk warn > crit":  {func(t *Thresholds) { t.DiskWarnPct, t.DiskCritPct = 95, 90 }, "disk_warn_pct", "order"},
+		"cpu warn = crit":   {func(t *Thresholds) { t.CPUWarnPct = t.CPUCritPct }, "cpu_warn_pct", "order"},
+		"temp warn > crit":  {func(t *Thresholds) { t.CPUTempWarnC = 90 }, "cpu_temp_warn_c", "order"},
+		"temp too cold":     {func(t *Thresholds) { t.CPUTempWarnC = 10 }, "cpu_temp_warn_c", "range"},
+		"uplink odd speed":  {func(t *Thresholds) { t.SlowUplinkMbps = 999 }, "slow_uplink_mbps", "choice"},
+		"zero value":        {func(t *Thresholds) { *t = Thresholds{} }, "weak_signal_dbm", "range"},
 	} {
 		th := DefaultThresholds()
-		change(&th)
-		if err := th.Validate(); !errors.Is(err, ErrInvalidThresholds) {
-			t.Errorf("%s: %v", name, err)
+		c.change(&th)
+		err := th.Validate()
+		var te *ThresholdError
+		if !errors.Is(err, ErrInvalidThresholds) || !errors.As(err, &te) || te.Field != c.field || te.Code != c.code {
+			t.Errorf("%s: %v (%+v)", name, err, te)
 		}
 	}
 	off := DefaultThresholds()

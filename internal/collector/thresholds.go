@@ -39,6 +39,27 @@ func (c *Collector) AlertThresholds(ctx context.Context) insights.Thresholds {
 // SetAlertThresholds saves the thresholds, all or none (an invalid one is
 // insights.ErrInvalidThresholds), and asks for a round: they apply from it.
 func (c *Collector) SetAlertThresholds(ctx context.Context, t insights.Thresholds) (insights.Thresholds, error) {
+	c.thresholdsMu.Lock()
+	defer c.thresholdsMu.Unlock()
+	return c.saveThresholds(ctx, t)
+}
+
+// UpdateAlertThresholds changes the thresholds in use with apply (the fields
+// a request gives, over the current values) and saves them like
+// SetAlertThresholds. Changes run one at a time: two at once would both
+// start from the same values, and the later would undo the earlier. An error
+// from apply changes nothing and is returned as is.
+func (c *Collector) UpdateAlertThresholds(ctx context.Context, apply func(*insights.Thresholds) error) (insights.Thresholds, error) {
+	c.thresholdsMu.Lock()
+	defer c.thresholdsMu.Unlock()
+	t := c.AlertThresholds(ctx)
+	if err := apply(&t); err != nil {
+		return insights.Thresholds{}, err
+	}
+	return c.saveThresholds(ctx, t)
+}
+
+func (c *Collector) saveThresholds(ctx context.Context, t insights.Thresholds) (insights.Thresholds, error) {
 	if err := t.Validate(); err != nil {
 		return insights.Thresholds{}, err
 	}

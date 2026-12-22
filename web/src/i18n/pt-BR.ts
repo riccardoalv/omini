@@ -1534,6 +1534,12 @@ const ptBR: typeof en = {
       applies: 'Os alertas passam a usá-los na próxima coleta.',
       saved: 'Salvo.',
       reset: 'Voltar ao padrão',
+      errors: {
+        range: '{setting}: de {min} a {max}.',
+        integer: '{setting}: um número inteiro.',
+        order: '{setting}: o aviso precisa ficar abaixo do nível crítico.',
+        invalid: 'Um valor foi recusado: confira e salve de novo.',
+      },
     },
     account: 'Conta',
     signedInAs: 'Conectado como {name}',
