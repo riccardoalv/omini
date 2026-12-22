@@ -1,11 +1,20 @@
-import { toSvg } from 'html-to-image'
+import { toBlob, toSvg } from 'html-to-image'
 import { describe, expect, it, vi } from 'vitest'
 
-import { drawnBoxes, exportFrame, exportName, inlineSvgStyles, mapImage, mapJSON } from '../export'
+import {
+  dataURLBlob,
+  download,
+  drawnBoxes,
+  exportFrame,
+  exportName,
+  inlineSvgStyles,
+  mapImage,
+  mapJSON,
+} from '../export'
 import type { TopologyResponse } from '../types'
 
 vi.mock('html-to-image', () => ({
-  toPng: vi.fn<() => Promise<string>>(),
+  toBlob: vi.fn<() => Promise<Blob | null>>(),
   toSvg: vi.fn<() => Promise<string>>(),
 }))
 
@@ -92,5 +101,54 @@ describe('taking the image', () => {
     expect(pane.style.transform).toBe('translate(192px, 357px) scale(0.7)')
     const options = vi.mocked(toSvg).mock.calls[0]![1]!
     expect(options.style).not.toHaveProperty('transform')
+  })
+})
+
+describe('files are handed over as Blobs', () => {
+  it('turns an SVG data URL into a Blob (a big map is longer than a link may be)', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>a, b & c</text></svg>'
+    const blob = dataURLBlob('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg))
+    expect(blob.type).toBe('image/svg+xml')
+    expect(await blob.text()).toBe(svg)
+  })
+
+  it('decodes a base64 data URL', async () => {
+    const blob = dataURLBlob('data:image/png;base64,' + btoa('png!'))
+    expect(blob.type).toBe('image/png')
+    expect(await blob.text()).toBe('png!')
+  })
+
+  it('gives the map as a Blob in both image formats', async () => {
+    document.body.innerHTML = '<div class="vue-flow__viewport"></div>'
+    const viewport = document.querySelector<HTMLElement>('.vue-flow__viewport')!
+    vi.mocked(toSvg).mockResolvedValue('data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E')
+    vi.mocked(toBlob).mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
+    const svg = await mapImage('svg', viewport, '#000')
+    expect(await svg.text()).toBe('<svg/>')
+    expect((await mapImage('png', viewport, '#000')).type).toBe('image/png')
+    vi.mocked(toBlob).mockResolvedValue(null)
+    await expect(mapImage('png', viewport, '#000')).rejects.toThrow('could not be drawn')
+  })
+
+  it('downloads through a Blob URL, kept long enough for the browser to read', () => {
+    vi.useFakeTimers()
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      download(new Blob(['<svg/>'], { type: 'image/svg+xml' }), 'map.svg')
+      download('{}', 'map.json')
+      expect(create).toHaveBeenCalledTimes(2)
+      expect(create.mock.calls.every(([b]) => b instanceof Blob)).toBe(true)
+      expect(click).toHaveBeenCalledTimes(2)
+      expect(revoke).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(60_000)
+      expect(revoke).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+      create.mockRestore()
+      revoke.mockRestore()
+      click.mockRestore()
+    }
   })
 })
