@@ -68,6 +68,7 @@ func TestRules(t *testing.T) {
 			{ID: "e1", Source: "dev:fw", Target: "dev:ap", SourcePort: "igc1", SpeedMbps: 100, Kind: topology.EdgeLLDP},
 			{ID: "e2", Source: "dev:fw", Target: "dev:sw", SourcePort: "igc0", SpeedMbps: 1000, Kind: topology.EdgeLLDP},
 			{ID: "e3", Source: "dev:ap", Target: "mac:01", SpeedMbps: 54, Kind: topology.EdgeWifi},
+			{ID: "e4", Source: "dev:sw", Target: "lldp:x", SourcePort: "Port 8", Kind: topology.EdgeLLDP},
 		},
 	}
 	got := byRule(Evaluate(Input{

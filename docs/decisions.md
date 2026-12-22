@@ -216,11 +216,17 @@ tested with fixtures). The rules that are easy to break:
   VRRP/CARP virtual MACs are never clients.
 - **An unmanaged switch beside a device** is drawn when a switch port has
   clients the device behind it does not list as its own.
-- **A segment with one switch is that switch** (proposed, awaiting the
-  maintainer). When exactly one of an unmanaged segment's devices has the
+- **A segment with one switch is that switch** (decided 2026-12-22). When
+  exactly one online device among an unmanaged segment's devices has the
   type switch (the classifier's or the user's), it takes the segment's place
   on the port, as an unmanaged device, and the others hang below it. No
-  switch, or several, keeps the segment.
+  switch, or several, keeps the segment; an offline device the inventory
+  puts back never takes it. The inventory records the map as drawn (the
+  switch on the port, the segment not seen), the "Likely unmanaged switch"
+  info alert moves to the switch, and "Unknown neighbor" stays for what LLDP
+  or CDP announced. A name or "hidden" given to the segment does not carry
+  over. Known limit: the identified switch may not be the one on the port (a
+  dumb switch without a MAC of its own can sit in front of it).
 - **Port-channels** are uplinks when a member is; a **site-to-site VPN** gets
   a dashed link between the two routers, each site keeping its own internet.
 

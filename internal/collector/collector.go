@@ -483,9 +483,8 @@ func (c *Collector) rebuild(ctx context.Context) error {
 			})
 		}
 	}
-	if err := c.store.MarkSeen(ctx, seen, now); err != nil {
-		return fmt.Errorf("update inventory: %w", err)
-	}
+	// The inventory as the last round left it: the user's aliases, types and
+	// pins. It is recorded below, once segments are drawn as their switch.
 	inventory, err := c.store.ListInventory(ctx)
 	if err != nil {
 		return err
@@ -498,7 +497,13 @@ func (c *Collector) rebuild(ctx context.Context) error {
 	}
 	attachVMs(&topo)
 	applyInventory(&topo, inventory, now)
-	absorbSegments(&topo)
+	seen = absorbedInventory(seen, topo, absorbSegments(&topo))
+	if err := c.store.MarkSeen(ctx, seen, now); err != nil {
+		return fmt.Errorf("update inventory: %w", err)
+	}
+	if inventory, err = c.store.ListInventory(ctx); err != nil {
+		return err
+	}
 	labels, err := c.store.PortLabels(ctx)
 	if err != nil {
 		return err

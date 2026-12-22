@@ -83,6 +83,17 @@ nodes, link labels and areas they do not belong to.
 | Unmanaged segment | Several devices behind one switch port with nothing integrated there: probably a small switch, a consumer access point or a hypervisor |
 | Bubble | Folded children: "12 clients", or an area's name. Click it to unfold |
 
+**A segment drawn as its switch.** When exactly one online device among an
+unmanaged segment's devices is a switch (by the classifier, or because you
+set its type to switch), that switch takes the segment's place on the port,
+as an unmanaged device, and the others hang below it; the device list and
+the "Likely unmanaged switch" alert follow it. A name or "hidden" you gave
+the segment does not carry over to the switch: name or hide the switch
+itself. The switch Omini identifies is the one it can see: a dumb switch
+without a MAC address of its own (most of them) in front of it stays
+invisible, so what is drawn below the identified switch may really hang from
+that one.
+
 Marks on a node:
 
 - A **↓/↑ badge** with its current traffic (received / sent), on top of the

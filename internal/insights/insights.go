@@ -550,11 +550,15 @@ func saturatedLink(in Input, _ index) []Insight {
 	return out
 }
 
+// unmanagedSwitch: several devices behind one port with nothing integrated
+// there (a segment), or the switch identified among them, drawn in the
+// segment's place (an unmanaged device no discovery protocol announced).
 func unmanagedSwitch(in Input, idx index) []Insight {
 	var out []Insight
+	announced := announcedByLLDP(in.Topology)
 	for i := range in.Topology.Nodes {
 		n := &in.Topology.Nodes[i]
-		if n.Kind != topology.KindSegment {
+		if n.Kind != topology.KindSegment && (n.Kind != topology.KindUnmanaged || announced[n.ID]) {
 			continue
 		}
 		out = append(out, node("unmanaged_switch", Info, n, "", map[string]any{
@@ -564,12 +568,25 @@ func unmanagedSwitch(in Input, idx index) []Insight {
 	return out
 }
 
+// announcedByLLDP are the nodes on a link a discovery protocol (LLDP, CDP)
+// reported.
+func announcedByLLDP(topo topology.Topology) map[string]bool {
+	out := map[string]bool{}
+	for _, e := range topo.Edges {
+		if e.Kind == topology.EdgeLLDP {
+			out[e.Source], out[e.Target] = true, true
+		}
+	}
+	return out
+}
+
 func unknownNeighbor(in Input, idx index) []Insight {
 	var out []Insight
+	announced := announcedByLLDP(in.Topology)
 	for i := range in.Topology.Nodes {
 		n := &in.Topology.Nodes[i]
-		if n.Kind != topology.KindUnmanaged {
-			continue
+		if n.Kind != topology.KindUnmanaged || !announced[n.ID] {
+			continue // only what a discovery protocol announced
 		}
 		// Who announced it: the device at the other end of its LLDP link.
 		parent, port := n.ParentID, n.Port

@@ -1,14 +1,19 @@
 package collector
 
-import "github.com/riccardoalv/omini/internal/topology"
+import (
+	"github.com/riccardoalv/omini/internal/store"
+	"github.com/riccardoalv/omini/internal/topology"
+)
 
 // absorbSegments draws an unmanaged segment as its switch when the switch is
-// known: when exactly one of the devices behind the port is classified (or set
-// by the user) as a switch, that device takes the segment's place on its
-// parent's port and the others hang below it. With no switch, or with several
-// (which one is the segment?), the segment stays. Runs after the inventory is
-// applied, so the user's type wins over the classifier's.
-func absorbSegments(topo *topology.Topology) {
+// known: when exactly one of the online devices behind the port is classified
+// (or set by the user) as a switch, that device takes the segment's place on
+// its parent's port and the others hang below it. With no switch, or with
+// several (which one is the segment?), the segment stays. Runs after the
+// inventory is applied, so the user's type wins over the classifier's; an
+// offline device the inventory put back never takes a segment's place. It
+// returns the segments it removed, each with the switch that replaced it.
+func absorbSegments(topo *topology.Topology) map[string]string {
 	children := map[string][]int{}
 	for i := range topo.Nodes {
 		if p := topo.Nodes[i].ParentID; p != "" {
@@ -27,7 +32,7 @@ func absorbSegments(topo *topology.Topology) {
 		}
 	}
 	if len(gone) == 0 {
-		return
+		return nil
 	}
 	rewireSegmentEdges(topo, gone)
 	nodes := topo.Nodes[:0]
@@ -37,14 +42,15 @@ func absorbSegments(topo *topology.Topology) {
 		}
 	}
 	topo.Nodes = nodes
+	return gone
 }
 
-// segmentSwitch returns the index of the one switch among a segment's
+// segmentSwitch returns the index of the one online switch among a segment's
 // devices, or -1 when there is none or more than one.
 func segmentSwitch(topo *topology.Topology, members []int) int {
 	found := -1
 	for _, i := range members {
-		if topo.Nodes[i].Type != "switch" {
+		if n := &topo.Nodes[i]; n.Type != "switch" || !n.Online {
 			continue
 		}
 		if found >= 0 {
@@ -56,9 +62,10 @@ func segmentSwitch(topo *topology.Topology, members []int) int {
 }
 
 // takeSegmentPlace moves the switch onto the segment's port and hangs the
-// segment's other devices below it.
+// segment's other devices below it. The switch keeps the count of MACs seen
+// behind the port.
 func takeSegmentPlace(topo *topology.Topology, seg, sw *topology.Node, members []int) {
-	sw.ParentID, sw.Port = seg.ParentID, seg.Port
+	sw.ParentID, sw.Port, sw.MACCount = seg.ParentID, seg.Port, seg.MACCount
 	if sw.Kind == topology.KindClient {
 		sw.Kind = topology.KindUnmanaged
 	}
@@ -92,4 +99,33 @@ func rewireSegmentEdges(topo *topology.Topology, gone map[string]string) {
 		edges = append(edges, e)
 	}
 	topo.Edges = edges
+}
+
+// absorbedInventory records absorbed segments as the map draws them: the
+// segment is not seen, its switch is an unmanaged device on the segment's
+// port, and the segment's devices hang below the switch.
+func absorbedInventory(seen []store.InventoryEntry, topo topology.Topology, gone map[string]string) []store.InventoryEntry {
+	if len(gone) == 0 {
+		return seen
+	}
+	switches := map[string]bool{}
+	for _, sw := range gone {
+		switches[sw] = true
+	}
+	byID := make(map[string]*topology.Node, len(topo.Nodes))
+	for i := range topo.Nodes {
+		byID[topo.Nodes[i].ID] = &topo.Nodes[i]
+	}
+	out := seen[:0]
+	for _, e := range seen {
+		if _, seg := gone[e.ID]; seg {
+			continue
+		}
+		_, member := gone[e.ParentID]
+		if n := byID[e.ID]; n != nil && (switches[e.ID] || member) {
+			e.Kind, e.ParentID, e.Port = string(n.Kind), n.ParentID, n.Port
+		}
+		out = append(out, e)
+	}
+	return out
 }
