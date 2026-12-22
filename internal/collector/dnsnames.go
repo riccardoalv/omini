@@ -202,10 +202,81 @@ func (c *Collector) DNSNameOf(ctx context.Context, nodeID string) (DNSName, erro
 	case out.Label == "":
 		out.Missing = "no_name"
 	case !out.Off:
+		label := out.Label
+		taken, err := c.labelTaken(ctx, topo, mac, label, out.Custom, server.ID)
+		if err != nil {
+			return DNSName{}, err
+		}
+		if taken {
+			label += "-" + macTail(mac)
+		}
 		out.Server = server.ID
-		out.Name = out.Label + "." + c.dnsDomain(ctx, topo, server, ip)
+		out.Name = label + "." + c.dnsDomain(ctx, topo, server, ip)
 	}
 	return out, nil
+}
+
+// macTail is the MAC's last two bytes: what tells apart two devices that
+// want the same name ("wlan0-5caf").
+func macTail(mac model.MACAddress) string {
+	s := strings.ReplaceAll(string(mac), ":", "")
+	return s[max(0, len(s)-4):]
+}
+
+// labelTaken reports whether another device with a fixed address wants the
+// same name on the same DNS server and keeps it: a name the user chose beats
+// a device's own, then the lowest MAC wins. Without this, two devices that
+// call themselves the same (smart plugs that all say "wlan0") take the name
+// from each other every round, and each move rewrites the server.
+func (c *Collector) labelTaken(ctx context.Context, topo topology.Topology, mac model.MACAddress, label string, custom bool, server string) (bool, error) {
+	users, err := c.store.SettingsWithPrefix(ctx, dnsNameSetting)
+	if err != nil {
+		return false, err
+	}
+	for _, o := range topo.Nodes {
+		om := model.NormMAC(o.MAC)
+		if om == "" || om == mac {
+			continue
+		}
+		other, otherCustom := ownLabel(o), false
+		switch u := users[dnsNameSetting+string(om)]; u {
+		case dnsOff:
+			continue
+		case "":
+		default:
+			other, otherCustom = u, true
+		}
+		if other != label || custom && !otherCustom {
+			continue // another name, or the user's choice beats the device's own
+		}
+		ip, fixed := fixedIP(topo, om)
+		if !fixed {
+			continue
+		}
+		if s, found := dnsTarget(topo, ip); !found || s.ID != server {
+			continue
+		}
+		if otherCustom && !custom || om < mac {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// ownedByOther reports whether ip is another device's fixed address: a name
+// pointing there is that device's now, not one to clean up.
+func ownedByOther(topo topology.Topology, ip string, mac model.MACAddress) bool {
+	for _, r := range topo.Nodes {
+		if r.Device == nil {
+			continue
+		}
+		for _, x := range r.Device.DhcpReservations {
+			if x.IP == ip && model.NormMAC(string(x.MAC)) != mac {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // SetDNSName sets the device's name ("" back to its own, "-" off) and
@@ -247,7 +318,8 @@ func (c *Collector) SyncDNSName(ctx context.Context, nodeID string) error {
 	}
 	var errs []error
 	if server, fqdn, ok := strings.Cut(applied, "|"); ok && (server != want.Server || fqdn != want.Name) {
-		if s, ok := c.node(server); ok && s.Device != nil && aRecordOf(s, fqdn) != nil {
+		if s, ok := c.node(server); ok && s.Device != nil && aRecordOf(s, fqdn) != nil &&
+			!ownedByOther(c.State().Topology, aRecordOf(s, fqdn).IP, model.MACAddress(mac)) {
 			if _, err := c.Apply(ctx, ChangeRequest{NodeID: server, Kind: model.ChangeKindDnsDelete, Target: nodeID, Value: DnsDelete{Name: fqdn}}); err != nil {
 				errs = append(errs, err)
 			}

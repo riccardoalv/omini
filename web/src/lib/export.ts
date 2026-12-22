@@ -1,4 +1,4 @@
-import { toPng, toSvg } from 'html-to-image'
+import { toBlob, toSvg } from 'html-to-image'
 
 import type { TopologyResponse } from './types'
 
@@ -91,12 +91,12 @@ export function inlineSvgStyles(root: Element): () => void {
   }
 }
 
-/** The map as an image (data URL): `viewport` is Vue Flow's viewport element. */
+/** The map as an image file: `viewport` is Vue Flow's viewport element. */
 export async function mapImage(
   format: 'png' | 'svg',
   viewport: HTMLElement,
   background: string,
-): Promise<string> {
+): Promise<Blob> {
   const { width, height, transform } = exportFrame(drawnBoxes(viewport))
   const options = {
     backgroundColor: background,
@@ -113,11 +113,31 @@ export async function mapImage(
   pane.style.transform = transform
   const restore = inlineSvgStyles(viewport)
   try {
-    return await (format === 'png' ? toPng(viewport, options) : toSvg(viewport, options))
+    if (format === 'svg') return dataURLBlob(await toSvg(viewport, options))
+    const png = await toBlob(viewport, options)
+    if (!png) throw new Error('the map could not be drawn')
+    return png
   } finally {
     restore()
     pane.style.transform = paneTransform
   }
+}
+
+/**
+ * A data URL's content as a Blob. The file is handed to the browser as a Blob
+ * URL: a big map's SVG is a data URL of many megabytes, longer than browsers
+ * accept as a link (Chrome drops it without a word).
+ */
+export function dataURLBlob(url: string): Blob {
+  const comma = url.indexOf(',')
+  const head = url.slice(5, comma) // after "data:"
+  const body = url.slice(comma + 1)
+  const type = head.split(';')[0] || 'application/octet-stream'
+  if (head.endsWith(';base64')) {
+    const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0))
+    return new Blob([bytes], { type })
+  }
+  return new Blob([decodeURIComponent(body)], { type })
 }
 
 /** The topology as JSON: nodes, links, areas and layout, as the API gives them. */
@@ -131,16 +151,18 @@ export function exportName(format: ExportFormat, now = new Date()): string {
   return `omini-map-${now.toISOString().slice(0, 10)}.${format}`
 }
 
-/** Saves a data URL or text as a file. */
-export function download(content: string, filename: string, type = 'application/json') {
-  const url = content.startsWith('data:')
-    ? content
-    : URL.createObjectURL(new Blob([content], { type }))
+/** How long a download's Blob URL is kept: the browser reads it after the click. */
+const REVOKE_AFTER_MS = 60_000
+
+/** Saves a file (a Blob, or text of the given type). */
+export function download(content: Blob | string, filename: string, type = 'application/json') {
+  const blob = typeof content === 'string' ? new Blob([content], { type }) : content
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = filename
   document.body.appendChild(a)
   a.click()
   a.remove()
-  if (!content.startsWith('data:')) URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS)
 }

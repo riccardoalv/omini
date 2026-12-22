@@ -923,7 +923,7 @@ const ptBR: typeof en = {
       disk_full: 'Apague arquivos, logs ou snapshots antigos, ou aumente o disco.',
       hot_cpu: 'Confira os ventiladores e a circulação de ar em volta.',
       high_cpu:
-        'Veja no próprio equipamento qual processo está usando; pode ser um pico passageiro.',
+        'Está alta há alguns minutos: veja no próprio equipamento qual processo está usando.',
       high_memory: 'Veja o que está usando a memória; cache que se libera sozinho não é problema.',
       slow_uplink: 'Confira o cabo (os 8 fios) e as duas portas: devem chegar a 1 Gbps.',
       interface_errors: 'Quase sempre é cabo ou conector ruim: troque o cabo primeiro.',

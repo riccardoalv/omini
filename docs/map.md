@@ -300,7 +300,9 @@ device gets `<name>.<domain>` on the DNS server its network uses (AdGuard
 Home or Pi-hole when the network's DHCP hands them out, else the router). The
 name comes from the device's name ("Living Room TV" → `living-room-tv`) and
 follows it when you rename the device; the pencil sets another, **Remove
-name** takes it away. The domain is the one the router or DNS server uses,
+name** takes it away. When two devices want the same name (smart plugs that
+all call themselves `wlan0`), a name you set wins over a device's own, then
+the lowest MAC; the other gets its MAC's last digits (`wlan0-5caf`). The domain is the one the router or DNS server uses,
 else `home.arpa`; **Settings → Changes → Domain of local names** sets one.
 Other names the DNS servers have for the address, or for one of the
 device's IPv6 addresses (AAAA records), are listed below. Omini only sets
