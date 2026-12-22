@@ -229,6 +229,20 @@ tested with fixtures). The rules that are easy to break:
   VRRP/CARP virtual MACs are never clients.
 - **An unmanaged switch beside a device** is drawn when a switch port has
   clients the device behind it does not list as its own.
+- **LLDP beats CDP and MNDP on a port** (decided 2026-12-22): bridges
+  forward CDP and MNDP, so a port sees every switch and access point behind
+  the next one (a MikroTik mesh); LLDP is never forwarded. On a port that has
+  an LLDP neighbor, the CDP and MNDP neighbors are not links, but their nodes
+  stay on the map (a device only CDP sees, behind a switch that floods it, is
+  not lost). It applies on the side that has LLDP only.
+- **A link to a tunnel's end lands on its interface** (decided 2026-12-22):
+  a declared link (`protocol: other`) without a `remote_port` whose
+  `remote_ip` is the address of one interface of the device it names is on
+  that interface. A host on another site names the router's end of the
+  tunnel it is reached through (`10.99.0.2` on `wg-vps1`) and hangs under
+  that interface. The device's main address (its host, or its first address
+  when the host is a DNS name) says nothing about the port, and an LLDP, CDP or
+  MNDP neighbor without a port gets none from its address.
 - **Port-channels** are uplinks when a member is; a **site-to-site VPN** gets
   a dashed link between the two routers, each site keeping its own internet.
 
@@ -354,6 +368,13 @@ tested with fixtures). The rules that are easy to break:
   `device_offline` (and `integration_failed`) opens only when it fails a
   second round in a row: a device busy for a moment (a Mercusys unit cutting
   an answer short) is no critical alert.
+- **One offline alert per host** (decided 2026-12-22): a device below an
+  offline device of the same integration (a host's container networks and
+  containers) raises no `device_offline` of its own; the host's alert speaks
+  for them. When the host stays online through another merged source, its
+  containers alert one by one, and an alert already open is kept when the
+  host goes offline after it (resolving it would tell it is back). The rules
+  get the keys of the open alerts for that.
 - **Popups** (maintainer's rule) for open critical and warning alerts, each
   with what to do; closing one hides it until it comes back.
 - **Fast Ethernet** warns about wired end devices at 100 Mbps, but not about
