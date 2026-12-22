@@ -3,6 +3,7 @@ package collector_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/riccardoalv/omini/internal/collector"
@@ -212,6 +213,79 @@ func TestDNSNames(t *testing.T) {
 	}
 	if d, ok := last().Value.(collector.DnsDelete); !ok || d.Name != "living-room-tv.home.arpa" {
 		t.Fatalf("freed: %+v", last())
+	}
+}
+
+// Two devices that call themselves the same (smart plugs that all say
+// "wlan0") get one name each: the lowest MAC keeps it, the other gets its MAC's
+// tail. Neither takes the name from the other, round after round.
+func TestDNSNamesThatClash(t *testing.T) {
+	coll, s, st := switchNetwork(t)
+	ctx := context.Background()
+	const pcMAC = model.MACAddress("00:11:22:00:00:01")
+	s.mu.Lock()
+	fw := s.devices[0]
+	fw.Arp = append(slices.Clone(fw.Arp), model.ArpEntry{IP: "192.168.1.42", MAC: pcMAC})
+	fw.DhcpReservations = []model.DhcpReservation{
+		{MAC: phoneMAC, IP: "192.168.1.41", Name: model.Ptr("wlan0")},
+		{MAC: pcMAC, IP: "192.168.1.42", Name: model.Ptr("wlan0")},
+	}
+	// What the old rounds left: the name on the PC, and the phone thinking it
+	// set it last.
+	fw.DnsRecords = []model.DnsRecord{{Name: "wlan0.lan", IP: "192.168.1.42"}}
+	s.devices[0] = fw
+	s.mu.Unlock()
+	if err := st.SetSetting(ctx, "dns_applied:"+string(phoneMAC), "dev:"+string(fwMAC)+"|wlan0.lan"); err != nil {
+		t.Fatal(err)
+	}
+	if err := coll.CollectNow(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ids := map[model.MACAddress]string{}
+	for _, n := range coll.State().Topology.Nodes {
+		ids[model.MACAddress(n.MAC)] = n.ID
+	}
+	phone, pc := ids[phoneMAC], ids[pcMAC]
+	if got, err := coll.DNSNameOf(ctx, pc); err != nil || got.Name != "wlan0.lan" {
+		t.Fatalf("the lowest MAC keeps it: %+v %v", got, err)
+	}
+	if got, err := coll.DNSNameOf(ctx, phone); err != nil || got.Name != "wlan0-0001.lan" {
+		t.Fatalf("the other one: %+v %v", got, err)
+	}
+	sync := func() {
+		t.Helper()
+		for _, id := range []string{phone, pc} {
+			if err := coll.SyncDNSName(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := coll.CollectNow(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync()
+	for _, c := range s.applied {
+		if d, ok := c.Value.(collector.DnsDelete); ok && d.Name == "wlan0.lan" {
+			t.Fatalf("the PC's name was removed for the phone: %+v", s.applied)
+		}
+	}
+	n := len(s.applied)
+	sync()
+	sync()
+	if len(s.applied) != n {
+		t.Fatalf("settled: nothing more to do, got %+v", s.applied[n:])
+	}
+	want := map[string]string{"wlan0.lan": "192.168.1.42", "wlan0-0001.lan": "192.168.1.41"}
+	s.mu.Lock()
+	got := s.devices[0].DnsRecords
+	s.mu.Unlock()
+	if len(got) != len(want) {
+		t.Fatalf("records: %+v", got)
+	}
+	for _, r := range got {
+		if want[r.Name] != r.IP {
+			t.Fatalf("records: %+v", got)
+		}
 	}
 }
 
