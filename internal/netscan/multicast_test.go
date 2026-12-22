@@ -120,7 +120,7 @@ func mdnsBroken(typ dnsmessage.Type, rdata []byte, additional bool) []byte {
 // A device that sends a record its type cannot hold must not hang the scan:
 // the parser used to read the same record again forever.
 func TestParseMDNSBrokenRecord(t *testing.T) {
-	selfPointer := []byte{0xc0, 0x18} // a name pointing to itself (offset 24)
+	selfPointer := []byte{0xc0, 0x22} // a name pointing to itself: rdata starts at offset 34
 	cases := map[string][]byte{
 		"A":   {192, 168, 1},
 		"PTR": selfPointer,
