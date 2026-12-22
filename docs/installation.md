@@ -83,6 +83,29 @@ With host networking nothing needs to be published. Omini uses:
 
 If the host has a firewall, allow the inbound UDP ports you use.
 
+Port 8080 already taken on the host? With host networking there is no port
+mapping to change it: set `OMINI_ADDR`, for example `-e OMINI_ADDR=:8090`.
+
+### Your own certificate authority
+
+With *Verify the TLS certificate* on, the integrations trust the public
+certificate authorities the image ships. A device signed by your own CA (or
+a router signing its own certificate) needs that CA in the container: mount
+the CA certificates and point `SSL_CERT_DIR` at them, for the Go side and for
+the plugins alike.
+
+```bash
+docker run -d --name omini --network host --restart unless-stopped \
+  -v omini-data:/data \
+  -v ./my-cas:/my-cas:ro \
+  -e SSL_CERT_DIR=/etc/ssl/certs:/my-cas \
+  riccardoalv/omini:latest
+```
+
+The folder needs the certificates in PEM, named by their hash (`openssl
+rehash ./my-cas` does it). Keep the image's `/etc/ssl/certs` in the list, or the public
+CAs are no longer trusted.
+
 ## Docker Compose
 
 Save this as `docker-compose.yml`:
