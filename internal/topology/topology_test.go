@@ -569,7 +569,7 @@ func TestUnmanagedSwitchBesideAnEndDevice(t *testing.T) {
 		segID  = "seg:" + swID + ":ether8"
 		bridge = "bridge0"
 	)
-	build := func(role *model.DeviceRole) map[string]topology.Node {
+	build := func(role *model.DeviceRole, name string, vendor *string) map[string]topology.Node {
 		fw := model.Device{
 			Key: fwMAC, Name: "fw", Role: model.Ptr(model.DeviceRoleFirewall), MACs: []model.MACAddress{fwMAC},
 			Arp: []model.ArpEntry{
@@ -589,7 +589,7 @@ func TestUnmanagedSwitchBesideAnEndDevice(t *testing.T) {
 				{MAC: hostB, Port: "ether8"},
 			},
 		}
-		printer := model.Device{Key: prMAC, Name: "printer", Role: role, MACs: []model.MACAddress{prMAC}}
+		printer := model.Device{Key: prMAC, Name: name, Vendor: vendor, Role: role, MACs: []model.MACAddress{prMAC}}
 		topo := topology.Build([]topology.Source{
 			{IntegrationID: 1, Online: true, Devices: []model.Device{fw}},
 			{IntegrationID: 2, Online: true, Devices: []model.Device{sw}},
@@ -603,7 +603,7 @@ func TestUnmanagedSwitchBesideAnEndDevice(t *testing.T) {
 	}
 
 	for _, role := range []*model.DeviceRole{nil, model.Ptr(model.DeviceRoleUnknown)} {
-		nodes := build(role)
+		nodes := build(role, "printer", nil) // a Brother MAC: classified as a printer
 		seg, ok := nodes[segID]
 		if !ok || seg.ParentID != swID || seg.Port != "ether8" {
 			t.Fatalf("role %v: an unmanaged segment on ether8 expected: %+v", role, seg)
@@ -617,9 +617,30 @@ func TestUnmanagedSwitchBesideAnEndDevice(t *testing.T) {
 
 	// A server (a hypervisor) does carry others' traffic: what is seen only on
 	// its port stays behind it.
-	nodes := build(model.Ptr(model.DeviceRoleServer))
+	nodes := build(model.Ptr(model.DeviceRoleServer), "printer", nil)
 	if _, ok := nodes[segID]; ok || nodes["mac:"+hostA].ParentID != prID {
 		t.Fatalf("behind a server the hosts stay under it: %q", nodes["mac:"+hostA].ParentID)
+	}
+
+	// Role unknown alone proves nothing: SNMP reports a Windows/Hyper-V or ESXi
+	// host, an appliance or a bridged ONT that way. Not classified as an end
+	// device, what is seen only on its port (its VMs) stays behind it.
+	for _, d := range []struct{ name, vendor string }{
+		{"hv01", "Super Micro Computer"},
+		{"esxi-01.lan", "Dell Inc."},
+		{"ONT", "ZTE Corporation"},
+	} {
+		for _, role := range []*model.DeviceRole{nil, model.Ptr(model.DeviceRoleUnknown)} {
+			nodes := build(role, d.name, model.Ptr(d.vendor))
+			if _, ok := nodes[segID]; ok {
+				t.Fatalf("%s (role %v): no unmanaged segment expected", d.name, role)
+			}
+			for _, h := range []string{hostA, hostB} {
+				if got := nodes["mac:"+h].ParentID; got != prID {
+					t.Fatalf("%s (role %v): %s hangs under it, got %q", d.name, role, h, got)
+				}
+			}
+		}
 	}
 }
 

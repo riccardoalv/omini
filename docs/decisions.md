@@ -215,11 +215,13 @@ tested with fixtures). The rules that are easy to break:
   not network gear; the computer behind a desk phone hangs from the phone.
   VRRP/CARP virtual MACs are never clients.
 - **An unmanaged switch beside a device** is drawn when a switch port has
-  clients the device behind it does not list as its own, or (proposed,
-  awaiting the maintainer) when that device is an end device that forwards
-  no one's traffic (no switch, router, firewall, access point or server role,
-  and no client list: a printer read over SNMP). A server keeps what is seen
-  only on its port (its VMs).
+  clients the device behind it does not list as its own, or (decided
+  2026-12-22) when that device is positively an end device: no role from its
+  integration, no client list, and classified as a type that forwards no
+  one's traffic (a printer read over SNMP, a camera, a TV, a UPS...). Role
+  unknown alone is not enough: SNMP reports Hyper-V and ESXi hosts,
+  appliances and bridged ONTs that way, and they keep what is seen only on
+  their port (their VMs), like a server.
 - **Port-channels** are uplinks when a member is; a **site-to-site VPN** gets
   a dashed link between the two routers, each site keeping its own internet.
 

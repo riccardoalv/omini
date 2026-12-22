@@ -1509,12 +1509,35 @@ func (b *builder) listsClients(id string) bool {
 	return false
 }
 
-// endDevice tells a device read by an integration that carries no one else's
-// traffic: no switching or routing role (switch, router, firewall, access
-// point, or a server that may run VMs) and no client list of its own. What
-// shares its switch port is beside it, not behind it.
+// endTypes are the device types that never carry anyone else's traffic. A
+// computer, server, hypervisor or NAS may run VMs or bridge, an IP phone has
+// a PC port, and an unknown type proves nothing.
+var endTypes = []string{
+	classify.Printer, classify.Printer3D, classify.Camera, classify.TV, classify.MediaPlayer,
+	classify.Speaker, classify.SmartHome, classify.Appliance, classify.AirConditioner,
+	classify.SolarInverter, classify.GameConsole, classify.UPS, classify.Phone, classify.Tablet,
+	classify.Wearable,
+}
+
+// endDevice tells a device read by an integration that positively carries no
+// one else's traffic: no role from its integration (role unknown also covers
+// hypervisors, appliances and bridged modems, so it is not enough), no client
+// list of its own, and classified as an end device (a printer, a camera, a
+// TV...) from what is known about it. What shares its switch port is beside
+// it, not behind it.
 func (b *builder) endDevice(n *Node) bool {
-	return n.Kind == KindDevice && n.Role == string(model.DeviceRoleUnknown) && !b.listsClients(n.ID)
+	if n.Kind != KindDevice || n.Role != string(model.DeviceRoleUnknown) || b.listsClients(n.ID) {
+		return false
+	}
+	vendor := n.Vendor
+	if vendor == "" && n.Device != nil && len(n.Device.MACs) > 0 {
+		vendor = oui.Lookup(string(n.Device.MACs[0]))
+	}
+	typ := classify.Classify(classify.Input{
+		Kind: string(n.Kind), Vendor: vendor, Model: n.Model, Hostname: firstNonEmpty(n.Hostname, n.Label),
+		OS: n.ReportedOS, OpenPorts: n.OpenPorts, Services: n.Services, Titles: n.Titles, Banners: n.Banners,
+	}).Type
+	return slices.Contains(endTypes, typ)
 }
 
 func (b *builder) isClientOf(id string, m model.MACAddress) bool {
