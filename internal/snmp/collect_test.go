@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -436,6 +438,69 @@ func TestInterfaceAddresses(t *testing.T) {
 	if !reflect.DeepEqual(got.IPs, []string{"10.9.9.9", "192.168.1.1", "203.0.113.2"}) {
 		t.Errorf("device addresses: %v", got.IPs)
 	}
+}
+
+// FortiOS appends a component to the ipAddrTable index (a.b.c.d.1). The walk
+// is a FortiGate's, from issue #60.
+func TestInterfaceAddressesWithExtraIndexComponent(t *testing.T) {
+	d := model.Device{Key: "x", Name: "firewall"}
+	pdus := append(snmptest.FromDevice(d, snmptest.Options{}), ipAddrTableWalk(t, "testdata/ipaddrtable-extra-index.txt")...)
+	for idx, name := range map[int]string{43: "vlan10", 46: "vlan20"} {
+		pdus = append(pdus, gosnmp.SnmpPDU{Name: fmt.Sprintf(".1.3.6.1.2.1.2.2.1.2.%d", idx), Type: gosnmp.OctetString, Value: name})
+	}
+	// The same address again under another component is still one address.
+	pdus = append(pdus,
+		gosnmp.SnmpPDU{Name: ".1.3.6.1.2.1.4.20.1.2.192.168.20.1.2", Type: gosnmp.Integer, Value: 46},
+		gosnmp.SnmpPDU{Name: ".1.3.6.1.2.1.4.20.1.3.192.168.20.1.2", Type: gosnmp.IPAddress, Value: "255.255.255.0"})
+
+	agent := snmptest.Start(t, "public", pdus)
+	got, err := snmp.Collect(context.Background(), target(agent, "public"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{"vlan10": {"192.168.10.1/24"}, "vlan20": {"192.168.20.1/24"}}
+	if len(got.Interfaces) != len(want) {
+		t.Fatalf("interfaces: %+v", got.Interfaces)
+	}
+	for _, i := range got.Interfaces {
+		if !reflect.DeepEqual(i.IPs, want[i.Name]) {
+			t.Errorf("%s: %v", i.Name, i.IPs)
+		}
+	}
+	if !reflect.DeepEqual(got.IPs, []string{"192.168.10.1", "192.168.20.1"}) {
+		t.Errorf("device addresses: %v", got.IPs)
+	}
+}
+
+// ipAddrTableWalk reads snmpwalk output of ipAdEntIfIndex and ipAdEntNetMask.
+func ipAddrTableWalk(t *testing.T, path string) []gosnmp.SnmpPDU {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pdus []gosnmp.SnmpPDU
+	for line := range strings.Lines(string(data)) {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "$") {
+			continue
+		}
+		name, value, _ := strings.Cut(line, " = ")
+		column, index, _ := strings.Cut(name, ".")
+		switch column {
+		case "IP-MIB::ipAdEntIfIndex":
+			ifIndex, err := strconv.Atoi(strings.TrimPrefix(value, "INTEGER: "))
+			if err != nil {
+				t.Fatalf("%q: %v", line, err)
+			}
+			pdus = append(pdus, gosnmp.SnmpPDU{Name: ".1.3.6.1.2.1.4.20.1.2." + index, Type: gosnmp.Integer, Value: ifIndex})
+		case "IP-MIB::ipAdEntNetMask":
+			pdus = append(pdus, gosnmp.SnmpPDU{Name: ".1.3.6.1.2.1.4.20.1.3." + index, Type: gosnmp.IPAddress, Value: strings.TrimPrefix(value, "IpAddress: ")})
+		default:
+			t.Fatalf("unexpected line %q", line)
+		}
+	}
+	return pdus
 }
 
 // A VLAN interface runs on the port below it in ifStackTable; its VLAN id

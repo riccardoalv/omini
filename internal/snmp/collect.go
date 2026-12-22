@@ -465,13 +465,14 @@ func collectIPs(c *client, d *model.Device, ifNames map[string]string) error {
 	masks, _ := c.walk(oidIPAddrNetMask) // optional
 	byIf := map[string][]string{}        // interface name -> address/length
 	ips := make([]string, 0, len(rows))
-	for ip, p := range rows {
-		parsed := net.ParseIP(ip).To4()
+	for idx, p := range rows {
+		parsed := ipAddrIndex(idx)
 		if parsed == nil || parsed.IsLoopback() {
 			continue
 		}
+		ip := parsed.String()
 		ips = append(ips, ip)
-		mask := net.ParseIP(pduString(masks[ip])).To4()
+		mask := net.ParseIP(pduString(masks[idx])).To4()
 		ifIdx, ok := pduInt(p)
 		if mask == nil || !ok {
 			continue
@@ -481,10 +482,12 @@ func collectIPs(c *client, d *model.Device, ifNames map[string]string) error {
 			byIf[name] = append(byIf[name], fmt.Sprintf("%s/%d", ip, bits))
 		}
 	}
+	// Rows that differ only in the extra index component repeat an address.
 	sort.Strings(ips)
-	d.IPs = ips
-	for _, addrs := range byIf {
+	d.IPs = slices.Compact(ips)
+	for name, addrs := range byIf {
 		sort.Strings(addrs)
+		byIf[name] = slices.Compact(addrs)
 	}
 	for name, addrs := range ipv6Addresses(c, ifNames) { // after IPv4
 		sort.Strings(addrs)
@@ -496,6 +499,17 @@ func collectIPs(c *client, d *model.Device, ifNames map[string]string) error {
 		}
 	}
 	return nil
+}
+
+// ipAddrIndex returns the address an ipAddrTable index names, nil if none.
+// The index is the address itself, but some agents (FortiOS) append one more
+// component: a.b.c.d.1.
+func ipAddrIndex(idx string) net.IP {
+	arcs := strings.Split(idx, ".")
+	if len(arcs) == 5 {
+		arcs = arcs[:4]
+	}
+	return net.ParseIP(strings.Join(arcs, ".")).To4()
 }
 
 // ipv6Addresses reads IP-MIB's ipAddressTable (index addrType.len.addr): each
