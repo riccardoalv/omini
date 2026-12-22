@@ -619,7 +619,9 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 			}
 		}
 		remotePort := model.Deref(nb.RemotePort)
-		if remotePort == "" && nb.RemoteIP != nil {
+		// A declared link naming one interface's address is on that interface
+		// (LLDP, CDP and MNDP name their port, or nothing is known of it).
+		if remotePort == "" && nb.RemoteIP != nil && model.Deref(nb.Protocol) == model.NeighborProtocolOther {
 			remotePort = b.interfaceWithIP(target, *nb.RemoteIP)
 		}
 		b.addEdge(id, nb.LocalPort, target, remotePort, EdgeLLDP, portSpeed(d, nb.LocalPort))
@@ -644,7 +646,7 @@ func (b *builder) interfaceWithIP(id, ip string) string {
 	}
 	found := ""
 	for _, d := range b.sources[id] {
-		if h, err := netip.ParseAddr(model.Deref(d.Host)); err == nil && h == want {
+		if mainAddr(d) == want {
 			return ""
 		}
 		for _, i := range d.Interfaces {
@@ -664,6 +666,20 @@ func (b *builder) interfaceWithIP(id, ip string) string {
 		}
 	}
 	return found
+}
+
+// mainAddr is the address a device is known by: its host when that is an
+// address, else (a DNS name, or none) the first of its addresses.
+func mainAddr(d *model.Device) netip.Addr {
+	if a, err := netip.ParseAddr(model.Deref(d.Host)); err == nil {
+		return a
+	}
+	if len(d.IPs) > 0 {
+		if a, err := netip.ParseAddr(d.IPs[0]); err == nil {
+			return a
+		}
+	}
+	return netip.Addr{}
 }
 
 // isPhone: the neighbor announces itself as a telephone (LLDP capabilities)

@@ -442,7 +442,8 @@ Rules of the data model:
   ```
 
   Without a `remote_port`, a `remote_ip` that is one interface's address on
-  the other device (not its main address) puts the link on that interface:
+  the other device (not its main address: its `host`, or its first address
+  when `host` is a DNS name) puts this declared link on that interface:
   a remote host naming a router's end of a tunnel (`10.99.0.2`, on
   `wg-vps1`) hangs under that tunnel's interface.
 
