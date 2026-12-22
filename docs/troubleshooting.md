@@ -51,7 +51,12 @@ networks by hand: `192.168.1.0/24, 10.0.20.0/24`. Networks larger than a /22
 are reduced to the /22 around the server.
 
 **Give it a few rounds.** The first round finds what answers quickly; ports,
-names and identification fill in over the next minutes.
+names and identification fill in over the next minutes. Routers' networks
+behind a firewall are checked in rotation, a few per round (see
+[Subnets and the routers' networks](discovery.md#subnets-and-the-routers-networks));
+the log says when a round reached its time limit (`network scan reached its
+time limit`, with what did not finish) or stopped a slow SNMP device (`snmp
+read of a slow agent stopped`, with its address).
 
 ## Devices have no names or models
 

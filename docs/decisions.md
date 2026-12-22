@@ -89,6 +89,23 @@ choices and the reasons behind them.
   keep the network quiet.
 - **The routers' networks** (private subnets other integrations report, /22
   to /30, up to 16) are scanned too, routed, with "auto" (on by default).
+- **The scan fits its time limit: partial result and rotation** (maintainer,
+  2026-12-22; #59, #84, #82). Firewalled routed subnets (each silent address
+  costs about 2 s of TCP checks) and a slow SNMP agent used to run past the
+  collector's limit, and the whole scan failed, losing even the local hosts.
+  Now the scan stops a margin before the limit (an eighth of it, at most
+  5 s), stops what is still running and reports what it found, with a
+  warning in the log naming what did not finish. The directly connected
+  networks are swept whole first; addresses of routed subnets that did not
+  answer ping are checked over TCP within half of the time left, the hosts
+  already found there first, then the rest **in rotation** from where the
+  last round stopped, so every subnet is covered over the next rounds. A
+  host found there stays reported as it was until its address is checked
+  again (no flapping offline). Each SNMP read has its own limit (20 s), and
+  stops after 3 reads in a row get no answer (the device is then reported
+  with what it answered if its interfaces were read, else not that round).
+  Rejected: a time limit that grows with the subnets (rounds would get
+  longer than their interval) and fewer liveness ports (misses devices).
 - **SNMP is a method of the scan, not an integration**: every host is probed
   with the configured read-only communities (and an SNMP v3 user, tried
   first); vendor data comes from **YAML profiles**, which a user can add or

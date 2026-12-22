@@ -5,6 +5,7 @@ package snmp
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math/big"
 	"strconv"
@@ -16,7 +17,34 @@ import (
 
 type client struct {
 	g *gosnmp.GoSNMP
+	// timeouts is how many reads in a row got no answer; at MaxTimeouts the
+	// client stops asking (ErrNotAnswering).
+	timeouts int
 }
+
+// MaxTimeouts is how many reads in a row may get no answer before a device's
+// read stops: an agent that answers the probe and then times out on every
+// table would otherwise take tens of seconds (#82).
+const MaxTimeouts = 3
+
+// ErrNotAnswering is returned once an agent stopped answering (MaxTimeouts
+// reads in a row without an answer).
+var ErrNotAnswering = errors.New("the SNMP agent stopped answering")
+
+// answered counts a read without an answer, and refuses further reads once
+// the agent stopped answering.
+func (c *client) answered(err error) error {
+	switch {
+	case err == nil:
+		c.timeouts = 0
+	case errors.Is(err, gosnmp.ErrMaxRetriesExceeded) || errors.Is(err, context.DeadlineExceeded):
+		c.timeouts++
+	}
+	return err
+}
+
+// gaveUp reports whether the agent stopped answering.
+func (c *client) gaveUp() bool { return c.timeouts >= MaxTimeouts }
 
 func dial(ctx context.Context, host string, port int, community string, v3 *V3, timeout time.Duration) (*client, error) {
 	g := &gosnmp.GoSNMP{
@@ -111,8 +139,11 @@ func (c *client) close() {
 
 // get fetches scalar OIDs. Missing OIDs are simply absent from the result.
 func (c *client) get(oids ...string) (map[string]gosnmp.SnmpPDU, error) {
+	if c.gaveUp() {
+		return nil, ErrNotAnswering
+	}
 	res, err := c.g.Get(oids)
-	if err != nil {
+	if err := c.answered(err); err != nil {
 		return nil, err
 	}
 	out := make(map[string]gosnmp.SnmpPDU, len(res.Variables))
@@ -130,8 +161,11 @@ func (c *client) get(oids ...string) (map[string]gosnmp.SnmpPDU, error) {
 // (e.g. walking an ifTable entry yields keys like "2.17" = column 2, ifIndex 17).
 // A table the agent does not implement yields an empty map, not an error.
 func (c *client) walk(base string) (map[string]gosnmp.SnmpPDU, error) {
+	if c.gaveUp() {
+		return nil, ErrNotAnswering
+	}
 	pdus, err := c.g.BulkWalkAll(base)
-	if err != nil {
+	if err := c.answered(err); err != nil {
 		return nil, err
 	}
 	prefix := "." + base + "."

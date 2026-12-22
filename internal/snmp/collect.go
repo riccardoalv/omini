@@ -155,6 +155,22 @@ func Collect(ctx context.Context, t Target) (model.Device, error) {
 			collectFDBPerVLAN(ctx, c, t, perVLAN, &d, ifNames)
 		}
 	}
+	// An agent that stopped answering is reported with what it answered,
+	// like a table it times out on, when its interfaces were read (it stops
+	// at the same place every round); without them it is not reported.
+	if c.gaveUp() && len(d.Interfaces) == 0 {
+		return model.Device{}, ErrNotAnswering
+	}
+	// A read cut short by its time limit is not reported: it can stop
+	// anywhere, and ports and neighbors would come and go on the map.
+	if err := ctx.Err(); err != nil {
+		return model.Device{}, err
+	}
+	// The socket's deadline (the context's) can fire before the context
+	// itself is marked done.
+	if end, ok := ctx.Deadline(); ok && !time.Now().Before(end) {
+		return model.Device{}, context.DeadlineExceeded
+	}
 	d.Key = deviceKey(c, &d, chassis, host)
 	return d, nil
 }

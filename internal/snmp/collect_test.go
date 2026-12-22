@@ -3,6 +3,7 @@ package snmp_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"sort"
@@ -539,5 +540,62 @@ func TestLLDPIPv6ManagementAddress(t *testing.T) {
 	}
 	if len(got.Neighbors) != 3 {
 		t.Errorf("neighbors: %+v", got.Neighbors)
+	}
+}
+
+// An agent that answers the probe and then times out on every table (#82):
+// the read stops after MaxTimeouts reads in a row get no answer, instead of
+// waiting out every table.
+func TestReadStopsWhenTheAgentStopsAnswering(t *testing.T) {
+	sw := demo.Network(time.Now())[1]
+	agent := snmptest.Start(t, "public", snmptest.FromDevice(sw, snmptest.Options{}))
+	for _, table := range []string{
+		"1.3.6.1.2.1.2", "1.3.6.1.2.1.4", "1.3.6.1.2.1.10", "1.3.6.1.2.1.17", "1.3.6.1.2.1.25",
+		"1.3.6.1.2.1.31", "1.3.6.1.2.1.47", "1.0.8802", "1.3.6.1.4", "1.2.840",
+	} {
+		agent.Mute(table)
+	}
+	tg := target(agent, "public")
+	tg.Timeout = 100 * time.Millisecond // a read without answer: 2 tries, 200ms
+	start := time.Now()
+	_, err := snmp.Collect(context.Background(), tg)
+	if !errors.Is(err, snmp.ErrNotAnswering) {
+		t.Fatalf("err = %v, want ErrNotAnswering", err)
+	}
+	if took := time.Since(start); took > time.Duration(snmp.MaxTimeouts+3)*200*time.Millisecond {
+		t.Fatalf("the read took %v: it went on after the agent stopped answering", took)
+	}
+}
+
+// Tables after the interfaces that time out in a row stop the read, but the
+// device is still reported with what it answered.
+func TestAgentThatStopsAfterItsInterfacesIsReported(t *testing.T) {
+	sw := demo.Network(time.Now())[1]
+	agent := snmptest.Start(t, "public", snmptest.FromDevice(sw, snmptest.Options{}))
+	for _, table := range []string{"1.3.6.1.2.1.10", "1.3.6.1.2.1.4", "1.3.6.1.2.1.17", "1.3.6.1.2.1.25", "1.0.8802"} {
+		agent.Mute(table)
+	}
+	tg := target(agent, "public")
+	tg.Timeout = 100 * time.Millisecond
+	d, err := snmp.Collect(context.Background(), tg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Interfaces) == 0 {
+		t.Fatalf("interfaces were not kept: %+v", d)
+	}
+}
+
+// A read cut short by its time limit is not reported half read.
+func TestReadCutByItsLimitFails(t *testing.T) {
+	sw := demo.Network(time.Now())[1]
+	agent := snmptest.Start(t, "public", snmptest.FromDevice(sw, snmptest.Options{}))
+	agent.Mute("1.3.6.1.2.1.25") // slow enough for the limit to end the read
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer cancel()
+	tg := target(agent, "public")
+	tg.Timeout = time.Second
+	if _, err := snmp.Collect(ctx, tg); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want the deadline", err)
 	}
 }
