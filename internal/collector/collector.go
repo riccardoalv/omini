@@ -127,6 +127,11 @@ type Collector struct {
 	rebuildMu sync.Mutex
 	// When devices gone for long were last looked for (nil: at the next rebuild).
 	lastForget atomic.Pointer[time.Time]
+	// Since when this run has been collecting without a break (rebuilds with
+	// an integration answering); zero while none answers. Only time Omini
+	// collected counts toward a device's time offline (see forgetGone).
+	// Guarded by rebuildMu.
+	collectingSince time.Time
 }
 
 func New(st *store.Store, reg *integration.Registry, box *secret.Box, opts Options) *Collector {
@@ -446,6 +451,7 @@ func (c *Collector) rebuild(ctx context.Context) error {
 		})
 	}
 	now := c.opts.Now()
+	c.trackCollecting(sources, now)
 	c.loadPorts(ctx, now)
 	c.loadAttachments(ctx)
 	topo := topology.BuildWith(sources, topology.Options{LastSeen: c.rememberedPorts(now), Attached: c.rememberedAttachments()})

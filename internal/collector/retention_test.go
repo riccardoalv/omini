@@ -11,6 +11,7 @@ import (
 	"github.com/riccardoalv/omini/internal/integration"
 	"github.com/riccardoalv/omini/internal/model"
 	"github.com/riccardoalv/omini/internal/store"
+	"github.com/riccardoalv/omini/internal/topology"
 )
 
 func intp(v int) *int    { return &v }
@@ -176,6 +177,9 @@ func TestToForget(t *testing.T) {
 		{ID: "icon", Kind: "client", MAC: random, Icon: "phone", LastSeen: days(30)},
 		{ID: "in-area", Kind: "client", MAC: random, LastSeen: days(30)},
 		{ID: "reserved", Kind: "client", MAC: "da:a1:19:00:00:09", LastSeen: days(30)},
+		{ID: "kvm", Kind: "client", MAC: "52:54:00:12:34:56", LastSeen: days(30)},    // a QEMU/KVM guest
+		{ID: "docker", Kind: "client", MAC: "02:42:ac:11:00:02", LastSeen: days(30)}, // a Docker container
+		{ID: "vmware", Kind: "client", MAC: "00:50:56:00:00:01", LastSeen: days(30)},
 	}
 	kept := collector.Kept{IDs: map[string]bool{"in-area": true}, MACs: map[string]bool{"da:a1:19:00:00:09": true}}
 
@@ -189,5 +193,91 @@ func TestToForget(t *testing.T) {
 	r.ForgetAfterDays = 0
 	if got := collector.ToForget(inv, now, r, kept); got != nil {
 		t.Fatalf("off: %v", got)
+	}
+}
+
+func TestHeldBackWhileTheIntegrationThatSawItFails(t *testing.T) {
+	inv := []store.InventoryEntry{
+		{ID: "a", ParentID: "dev:ap"},   // its access point is failing
+		{ID: "b", ParentID: "dev:sw"},   // its switch answers
+		{ID: "c", ParentID: "dev:gone"}, // its device left the map
+		{ID: "d"},
+	}
+	topo := topology.Topology{Nodes: []topology.Node{{ID: "dev:ap"}, {ID: "dev:sw", Online: true}}}
+	if got := collector.HeldBack([]string{"a", "b", "c", "d"}, inv, topo); !slices.Equal(got, []string{"b", "c", "d"}) {
+		t.Fatalf("held back: %v", got)
+	}
+}
+
+// Time Omini was off is not time offline: after a restart, a device is
+// forgotten only once Omini has collected for the whole period.
+func TestOminiDowntimeDoesNotCountAsOffline(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.addIntegration(t, "fake", integration.Config{})
+	phone := "mac:da:a1:19:00:00:01"
+	sw := model.Device{Key: "aa:00:00:00:00:01", Name: "sw", Fdb: []model.FdbEntry{{MAC: "da:a1:19:00:00:01", Port: "ge1"}}}
+	e.fake.set([]model.Device{sw}, nil)
+	e.collect(t)
+	if _, err := e.coll.SetRetention(ctx, collector.RetentionUpdate{ForgetAfterDays: intp(1)}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The phone leaves; an hour later Omini is stopped for ten days.
+	sw.Fdb = nil
+	e.fake.set([]model.Device{sw}, nil)
+	e.clock = e.clock.Add(time.Hour)
+	e.collect(t)
+	e.clock = e.clock.Add(10 * 24 * time.Hour)
+	e.coll = collector.New(e.st, e.reg, e.box, collector.Options{Now: func() time.Time { return e.clock }})
+	if err := e.coll.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.collect(t)
+	if ids := inventoryIDs(t, e.st); !slices.Contains(ids, phone) {
+		t.Fatalf("forgotten in the first round after a restart: %v", ids)
+	}
+	e.clock = e.clock.Add(23 * time.Hour)
+	e.collect(t)
+	if ids := inventoryIDs(t, e.st); !slices.Contains(ids, phone) {
+		t.Fatalf("forgotten before Omini collected for a day: %v", ids)
+	}
+	e.clock = e.clock.Add(2 * time.Hour)
+	e.collect(t)
+	if ids := inventoryIDs(t, e.st); slices.Contains(ids, phone) {
+		t.Fatalf("a day of collection without it: it should be forgotten: %v", ids)
+	}
+}
+
+// A client seen only by an integration that is failing is not forgotten:
+// it may be there, unseen.
+func TestNotForgottenWhileItsIntegrationFails(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.addIntegration(t, "fake", integration.Config{})
+	e.addIntegration(t, "demo", integration.Config{}) // the rest of the network answers
+	phone := "mac:da:a1:19:00:00:71"
+	sw := model.Device{Key: "aa:00:00:00:00:01", Name: "sw", Fdb: []model.FdbEntry{{MAC: "da:a1:19:00:00:71", Port: "ge1"}}}
+	e.fake.set([]model.Device{sw}, nil)
+	e.collect(t)
+	if _, err := e.coll.SetRetention(ctx, collector.RetentionUpdate{ForgetAfterDays: intp(1)}); err != nil {
+		t.Fatal(err)
+	}
+
+	e.fake.set(nil, errors.New("switch unreachable")) // for three days
+	for range 3 {
+		e.clock = e.clock.Add(24 * time.Hour)
+		e.collect(t)
+	}
+	if ids := inventoryIDs(t, e.st); !slices.Contains(ids, phone) {
+		t.Fatalf("forgotten while the switch that saw it fails: %v", ids)
+	}
+	// The switch answers again, without the phone: now it is gone for sure.
+	sw.Fdb = nil
+	e.fake.set([]model.Device{sw}, nil)
+	e.clock = e.clock.Add(2 * time.Hour)
+	e.collect(t)
+	if ids := inventoryIDs(t, e.st); slices.Contains(ids, phone) {
+		t.Fatalf("the switch answers without it: forgotten: %v", ids)
 	}
 }
