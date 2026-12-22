@@ -46,6 +46,9 @@ type History struct {
 	RootChanges map[string]RootChange
 	// VPNConnected: when each VPN peer ("node|peer") was last seen connected.
 	VPNConnected map[string]time.Time
+	// HighCPU: since when each device's CPU has been above CPUWarnPct, without
+	// a reading below in between.
+	HighCPU map[string]time.Time
 }
 
 // RootChange is a spanning tree root that changed: a new switch won the

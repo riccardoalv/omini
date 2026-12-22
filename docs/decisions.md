@@ -652,6 +652,11 @@ for many devices at once.
   **Pi-hole** (new plugins, maintainer's requirement), the record goes there;
   if it is the router, to the router. One server per network; Omini never
   writes the same name to two.
+- **Two devices, one name**: a name the user chose beats a device's own,
+  then the lowest MAC keeps it; the other gets the last two bytes of its MAC
+  (`wlan0-5caf`). Without a rule they took it from each other every round,
+  and each move rewrote (and reloaded) the DNS server. A name that now points
+  to another device's fixed address is never deleted on behalf of the old one.
 - **Changes** `dns.set` `{name, ip}` and `dns.delete` `{name}`; integrations
   report `Device.dns_records` `[{name, ip}]`. Records set by hand are
   imported and shown, and changed only when the user edits them in Omini.
@@ -769,6 +774,18 @@ for many devices at once.
   alert. More than one server answering is an alert too (a rogue DHCP server:
   a router plugged in the wrong way), with its address and MAC. A pool almost
   full is the existing alert.
+- **The DHCP check retries like a DHCP client**: while no offer has
+  arrived, the DISCOVER goes out again every 750 ms (within the 3 s wait),
+  each with its own transaction id so the round trip stays exact; the
+  retries ask for an answer to Omini's MAC instead of a broadcast. A single
+  DISCOVER gave a false `dhcp_no_offer` on a Wi-Fi interface: the router
+  answered every time, but its broadcast offer did not reach the Wi-Fi
+  client in about a third of the tries (broadcast frames are neither
+  acknowledged nor retransmitted over the air; real clients survive by
+  retrying). A unicast offer is acknowledged and retransmitted, and the
+  packet socket reads it whatever address the interface has. The first
+  DISCOVER still asks for a broadcast, as before, so no server that answered
+  before goes unheard.
 - **DNS is checked every round**: each DNS server of the network (those DHCP
   hands out and those integrations know) resolves an external and a local
   name, timed. Alerts: not answering, slow, a local name that does not

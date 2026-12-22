@@ -154,7 +154,9 @@ func parseMDNS(b []byte) (announce, bool) {
 		if err != nil {
 			return a, false
 		}
-		readRecord(&p, rh, &a, p.SkipAnswer)
+		if !readRecord(&p, rh, &a, p.SkipAnswer) {
+			return a, a.found()
+		}
 	}
 	_ = p.SkipAllAuthorities()
 	for {
@@ -162,22 +164,34 @@ func parseMDNS(b []byte) (announce, bool) {
 		if err != nil {
 			break
 		}
-		readRecord(&p, rh, &a, p.SkipAdditional)
+		if !readRecord(&p, rh, &a, p.SkipAdditional) {
+			break
+		}
 	}
-	return a, len(a.Hostnames)+len(a.Services) > 0 || a.Model != ""
+	return a, a.found()
 }
 
-// readRecord reads one resource record; skip skips unknown types in the current section.
-func readRecord(p *dnsmessage.Parser, rh dnsmessage.ResourceHeader, a *announce, skip func() error) {
+// found reports whether an announcement says anything about the device.
+func (a announce) found() bool {
+	return len(a.Hostnames)+len(a.Services) > 0 || a.Model != ""
+}
+
+// readRecord reads one resource record; skip skips unknown types in the
+// current section. It returns false when the record's data cannot be read:
+// the parser then stays on that record (asking for the next header returns
+// the same one), so the caller must stop reading the message.
+func readRecord(p *dnsmessage.Parser, rh dnsmessage.ResourceHeader, a *announce, skip func() error) bool {
 	name := strings.TrimSuffix(rh.Name.String(), ".")
 	switch rh.Type {
 	case dnsmessage.TypeA:
-		_, _ = p.AResource()
+		if _, err := p.AResource(); err != nil {
+			return false
+		}
 		a.Hostnames = appendUnique(a.Hostnames, name)
 	case dnsmessage.TypePTR:
 		r, err := p.PTRResource()
 		if err != nil {
-			return
+			return false
 		}
 		if t := serviceType(name); t != "" && t != "_dns-sd._udp" { // not the enumeration itself
 			a.Services = appendUnique(a.Services, t)
@@ -190,7 +204,7 @@ func readRecord(p *dnsmessage.Parser, rh dnsmessage.ResourceHeader, a *announce,
 	case dnsmessage.TypeTXT:
 		r, err := p.TXTResource()
 		if err != nil {
-			return
+			return false
 		}
 		if strings.Contains(name, "._device-info._tcp") {
 			for _, kv := range r.TXT {
@@ -202,15 +216,16 @@ func readRecord(p *dnsmessage.Parser, rh dnsmessage.ResourceHeader, a *announce,
 	case dnsmessage.TypeSRV:
 		r, err := p.SRVResource()
 		if err != nil {
-			return
+			return false
 		}
 		a.Hostnames = appendUnique(a.Hostnames, strings.TrimSuffix(r.Target.String(), "."))
 		if t := serviceType(name); t != "" {
 			a.Services = appendUnique(a.Services, t)
 		}
 	default:
-		_ = skip()
+		return skip() == nil
 	}
+	return true
 }
 
 // serviceType extracts "_airplay._tcp" from "Living Room._airplay._tcp.local".

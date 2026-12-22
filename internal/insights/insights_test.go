@@ -80,6 +80,7 @@ func TestRules(t *testing.T) {
 		},
 		NewDevices: []NewDevice{{NodeID: "mac:02", FirstSeen: now.Add(-time.Hour)}, {NodeID: "mac:04", FirstSeen: now.Add(-48 * time.Hour)}},
 		Now:        now,
+		History:    History{HighCPU: map[string]time.Time{"dev:fw": now.Add(-CPUHighFor)}},
 	}))
 
 	check := func(rule string, n int, sev string) []Insight {
@@ -151,6 +152,27 @@ func TestEvaluateOrderAndKeys(t *testing.T) {
 	// A quiet network: nothing to say.
 	if got := Evaluate(Input{Now: time.Unix(0, 0)}); len(got) != 0 {
 		t.Fatalf("empty: %+v", got)
+	}
+}
+
+// A CPU peak is no alert: only a CPU above the threshold for CPUHighFor is.
+func TestHighCPUMustLast(t *testing.T) {
+	now := time.Unix(1_790_000_000, 0).UTC()
+	topo := topology.Topology{Nodes: []topology.Node{{
+		ID: "dev:fw", Kind: topology.KindDevice, Label: "OPNsense", Online: true,
+		Device: &model.Device{CPUPct: model.Ptr(96.0)},
+	}}}
+	eval := func(h History) []Insight {
+		return byRule(Evaluate(Input{Topology: topo, Now: now, History: h}))["high_cpu"]
+	}
+	if got := eval(History{}); len(got) != 0 {
+		t.Fatalf("a first reading: %+v", got)
+	}
+	if got := eval(History{HighCPU: map[string]time.Time{"dev:fw": now.Add(-time.Minute)}}); len(got) != 0 {
+		t.Fatalf("a minute: %+v", got)
+	}
+	if got := eval(History{HighCPU: map[string]time.Time{"dev:fw": now.Add(-CPUHighFor)}}); len(got) != 1 || got[0].Severity != Critical {
+		t.Fatalf("five minutes: %+v", got)
 	}
 }
 
