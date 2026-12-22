@@ -28,6 +28,8 @@ import type {
   ChannelPlan,
   ChannelResult,
   ChangeSettings,
+  AlertThresholds,
+  AlertThresholdSettings,
   MapSettings,
   MapSettingsPreview,
   ConfigChange,
@@ -228,6 +230,9 @@ export const api = {
   changeSettings: () => request<ChangeSettings>('GET', '/api/change-settings'),
   setChangeSettings: (input: Partial<ChangeSettings>) =>
     request<ChangeSettings>('PUT', '/api/change-settings', input),
+  alertThresholds: () => request<AlertThresholdSettings>('GET', '/api/alert-thresholds'),
+  setAlertThresholds: (input: Partial<AlertThresholds>) =>
+    request<AlertThresholdSettings>('PUT', '/api/alert-thresholds', input),
   mapSettings: () => request<MapSettings>('GET', '/api/map-settings'),
   setMapSettings: (input: Partial<MapSettings>) =>
     request<MapSettings>('PUT', '/api/map-settings', input),

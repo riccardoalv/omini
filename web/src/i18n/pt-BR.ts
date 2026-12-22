@@ -746,11 +746,13 @@ const ptBR: typeof en = {
       high_memory: { title: 'Memória quase cheia em {node}', detail: 'Memória em {pct}%.' },
       slow_uplink: {
         title: 'Uplink lento para {node}',
-        detail: 'O link a partir de {from} ({port}) roda a {speed}: abaixo de 1 Gbps.',
+        detail: 'O link a partir de {from} ({port}) roda a {speed}: abaixo de {limit}.',
       },
       interface_errors: {
         title: 'Erros em {iface} de {node}',
         detail:
+          '{per_min} erros por minuto na última coleta ({rx_errors} de recepção, {tx_errors} de transmissão); o limite é {limit}.',
+        detailCount:
           '{rx_errors} erros de recepção e {tx_errors} de transmissão na última coleta: verifique o cabo ou o transceptor.',
       },
       weak_wifi: {
@@ -925,8 +927,10 @@ const ptBR: typeof en = {
       high_cpu:
         'Está alta há alguns minutos: veja no próprio equipamento qual processo está usando.',
       high_memory: 'Veja o que está usando a memória; cache que se libera sozinho não é problema.',
-      slow_uplink: 'Confira o cabo (os 8 fios) e as duas portas: devem chegar a 1 Gbps.',
+      slow_uplink: 'Confira o cabo (os 8 fios) e as duas portas: devem chegar a {limit}.',
       interface_errors: 'Quase sempre é cabo ou conector ruim: troque o cabo primeiro.',
+      interface_errors_radio:
+        'Quase sempre é interferência ou sinal fraco: procure outras redes no mesmo canal e dispositivos longe dele.',
       weak_wifi: 'Aproxime do access point, ou coloque um perto dele.',
       saturated_link: 'O link está cheio: veja quem está usando em Fluxos, ou aumente o link.',
       unmanaged_switch: 'Vários dispositivos atrás de uma porta: há um switch pequeno ou hub ali.',
@@ -1493,6 +1497,10 @@ const ptBR: typeof en = {
       general: { title: 'Geral', hint: 'Tema e idioma' },
       map: { title: 'Mapa', hint: 'Como o mapa agrupa os clientes e guarda os que saíram' },
       changes: { title: 'Alterações', hint: 'O que o Omini pode mudar nos seus equipamentos' },
+      alerts: {
+        title: 'Limites dos alertas',
+        hint: 'Quando erros, sinal, disco, CPU e uplinks geram alerta',
+      },
       notifications: {
         title: 'Notificações',
         hint: 'Telegram, e-mail, Slack, Discord, ntfy, webhook',
@@ -1513,6 +1521,39 @@ const ptBR: typeof en = {
     map: 'Mapa',
     collapseThreshold: 'Agrupar clientes quando houver mais de',
     collapseHint: 'Vale para cada access point, switch ou segmento.',
+    thresholds: {
+      wiredErrors: 'Erros em uma porta cabeada',
+      wiredErrorsHint:
+        'Um cabo bom não conta nenhum: alguns por minuto costumam ser cabo ou conector ruim. 0 nunca alerta.',
+      wifiErrors: 'Erros em um rádio Wi-Fi',
+      wifiErrorsHint:
+        'Um rádio movimentado sempre conta alguns quadros que não conseguiu ler (vizinhos, interferência). 0 nunca alerta.',
+      weakSignal: 'Sinal Wi-Fi fraco abaixo de',
+      weakSignalHint: 'Um cliente mais longe que isso do seu access point.',
+      disk: 'Disco quase cheio a partir de',
+      diskHint: 'Uso de um disco ou sistema de arquivos.',
+      cpu: 'CPU alta acima de',
+      cpuHint:
+        'Uso de CPU de um equipamento online, acima dele em todas as leituras por 5 minutos.',
+      cpuTemp: 'CPU quente a partir de',
+      cpuTempHint: 'O sensor de temperatura de CPU mais quente.',
+      slowUplink: 'Uplink lento abaixo de',
+      slowUplinkHint:
+        'Um link cabeado entre dois equipamentos de rede (switches, access points, roteadores).',
+      warning: 'Aviso',
+      critical: 'Crítico',
+      default: 'Padrão: {value} {unit}',
+      units: { perMin: 'erros/min', dbm: 'dBm', pct: '%', celsius: '°C' },
+      applies: 'Os alertas passam a usá-los na próxima coleta.',
+      saved: 'Salvo.',
+      reset: 'Voltar ao padrão',
+      errors: {
+        range: '{setting}: de {min} a {max}.',
+        integer: '{setting}: um número inteiro.',
+        order: '{setting}: o aviso precisa ficar abaixo do nível crítico.',
+        invalid: 'Um valor foi recusado: confira e salve de novo.',
+      },
+    },
     retention: {
       offlineVisible: 'Dispositivos offline ficam no mapa por',
       offlineVisibleHint:
