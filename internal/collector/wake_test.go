@@ -95,7 +95,7 @@ func TestWakingADeviceOffTheMap(t *testing.T) {
 	s.devices[0].Arp = []model.ArpEntry{{IP: "192.168.1.2", MAC: swMAC}}
 	s.devices[1].Fdb = slices.DeleteFunc(slices.Clone(s.devices[1].Fdb), func(f model.FdbEntry) bool { return f.MAC == phoneMAC })
 	s.mu.Unlock()
-	clock = time.Now().Add(collector.OfflineVisible + 2*time.Hour)
+	clock = time.Now().Add(collector.DefaultOfflineVisible + 2*time.Hour)
 	if err := coll.CollectNow(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -159,3 +159,22 @@ func TestDirectoryKnowsTheNodesIPv6Addresses(t *testing.T) {
 		t.Error("a link-local address names a node")
 	}
 }
+
+// A failed or incomplete neighbor entry is a host that did not answer: its
+// address is not tied to the MAC (the MAC may belong to someone else now).
+func TestDirectorySkipsUnresolvedNeighborEntries(t *testing.T) {
+	topo := home()
+	failed, incomplete := model.ArpEntryStateFailed, model.ArpEntryStateIncomplete
+	topo.Nodes[0].Device.Ndp = append(topo.Nodes[0].Device.Ndp,
+		model.ArpEntry{IP: "2804:1128:bd79:3e00::99", MAC: "aa:bb:cc:00:00:42", State: &failed},
+		model.ArpEntry{IP: "2804:1128:bd79:3e00::98", MAC: "aa:bb:cc:00:00:42", State: &incomplete})
+	d := NewDirectory(topo, Names{})
+	if d.Node(ip("2804:1128:bd79:3e00::42")) != "mac:aa:bb:cc:00:00:42" {
+		t.Error("a resolved entry is not tied to its node")
+	}
+	for _, a := range []string{"2804:1128:bd79:3e00::99", "2804:1128:bd79:3e00::98"} {
+		if got := d.Node(ip(a)); got != "" {
+			t.Errorf("%s (unresolved) is tied to %q", a, got)
+		}
+	}
+}

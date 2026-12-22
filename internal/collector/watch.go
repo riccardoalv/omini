@@ -45,7 +45,9 @@ func (c *Collector) watch(ctx context.Context, topo topology.Topology, inventory
 		slog.Warn("could not record traffic history", "err", err)
 	}
 
-	in := insights.Input{Topology: topo, Now: now, History: c.observeChanges(topo, now), Configured: map[string]bool{}, Core: map[int64]bool{}, Omini: c.opts.Self.NodeIn(topo)}
+	// The thresholds first: the CPU is timed against the user's warning level.
+	th := c.AlertThresholds(ctx)
+	in := insights.Input{Topology: topo, Now: now, History: c.observeChanges(topo, now, th), Thresholds: &th, Configured: map[string]bool{}, Core: map[int64]bool{}, Omini: c.opts.Self.NodeIn(topo)}
 	names := map[int64]string{}
 	all, err := c.store.ListIntegrations(ctx)
 	if err == nil {
@@ -106,6 +108,12 @@ func (c *Collector) watch(ctx context.Context, topo topology.Topology, inventory
 		if !guests[e.ID] && (e.Kind == string(topology.KindClient) || e.Kind == string(topology.KindDevice)) &&
 			firstSeen(e, seenMAC).After(since.Add(NewDeviceGrace)) {
 			in.NewDevices = append(in.NewDevices, insights.NewDevice{NodeID: e.ID, FirstSeen: e.FirstSeen})
+		}
+	}
+	if open, err := c.store.ListAlerts(ctx, time.Time{}); err == nil {
+		in.Open = make(map[string]bool, len(open))
+		for _, a := range open {
+			in.Open[a.Key] = true
 		}
 	}
 	found := insights.Evaluate(in)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Bell,
+  Gauge,
   Info,
   KeyRound,
   Map as MapIcon,
@@ -12,6 +13,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import AlertThresholdsSection from '@/components/AlertThresholdsSection.vue'
 import ApiTokensSection from '@/components/ApiTokensSection.vue'
 import NotificationsSection from '@/components/NotificationsSection.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
@@ -19,6 +21,7 @@ import { locales } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
 import { prefs } from '@/lib/prefs'
 import { session, setLocale, signOut } from '@/lib/session'
+import type { ForgetCandidate, MapSettings } from '@/lib/types'
 
 /**
  * Settings: a menu of sections on the left, the section on the right
@@ -83,6 +86,7 @@ const sections = [
   { id: 'general', icon: Palette },
   { id: 'map', icon: MapIcon },
   { id: 'changes', icon: ShieldAlert },
+  { id: 'alerts', icon: Gauge },
   { id: 'notifications', icon: Bell },
   { id: 'tokens', icon: KeyRound },
   { id: 'account', icon: UserRound },
@@ -121,7 +125,61 @@ async function setAllowDestructive(on: boolean) {
   }
 }
 
+// How long devices that left are kept (Map): on the map, then in the device list.
+const OFFLINE_VISIBLE_HOURS = [1, 24, 168]
+const FORGET_AFTER_DAYS = [0, 1, 7, 30, 90, 365]
+const retention = ref<MapSettings | null>(null)
+const retentionError = ref('')
+/** The choices, with a value set another way (the API) kept visible. */
+const forgetChoices = computed(() => {
+  const d = retention.value?.forget_after_days ?? 0
+  return FORGET_AFTER_DAYS.includes(d)
+    ? FORGET_AFTER_DAYS
+    : [...FORGET_AFTER_DAYS, d].sort((a, b) => a - b)
+})
+function durationLabel(hoursOrDays: number, unit: 'hours' | 'days'): string {
+  if (unit === 'hours' && hoursOrDays > 24 && hoursOrDays % 24 === 0)
+    return durationLabel(hoursOrDays / 24, 'days')
+  if (unit === 'days' && hoursOrDays === 0) return t('settings.retention.never')
+  return t(`settings.retention.${unit}`, { n: hoursOrDays }, hoursOrDays)
+}
+/** How many forgotten devices the confirmation names; the rest are counted. */
+const FORGET_NAMED = 5
+function forgetNames(gone: ForgetCandidate[]): string {
+  const names = gone.slice(0, FORGET_NAMED).map((d) => d.label || d.hostname || d.mac || d.id)
+  if (gone.length > FORGET_NAMED)
+    names.push(t('settings.retention.andMore', { n: gone.length - FORGET_NAMED }))
+  return names.join(', ')
+}
+/**
+ * Saves the map settings. A change of what is forgotten asks first, naming
+ * the devices it would remove (as Delete selected does); cancelled, nothing
+ * is saved and the select shows the setting kept.
+ */
+async function setRetention(input: Partial<MapSettings>, select?: HTMLSelectElement) {
+  retentionError.value = ''
+  try {
+    if (input.forget_after_days !== undefined || input.forget_random_only !== undefined) {
+      const gone = (await api.previewMapSettings(input)).would_forget
+      const ask = { n: gone.length, names: forgetNames(gone) }
+      if (gone.length && !window.confirm(t('settings.retention.confirmForget', ask, gone.length))) {
+        if (select && retention.value) select.value = String(retention.value.forget_after_days)
+        return
+      }
+    }
+    retention.value = await api.setMapSettings(input)
+  } catch (e) {
+    if (select && retention.value) select.value = String(retention.value.forget_after_days)
+    retentionError.value = e instanceof ApiError ? e.message : t('common.error')
+  }
+}
+
 onMounted(async () => {
+  try {
+    retention.value = await api.mapSettings()
+  } catch {
+    // the rows are left out
+  }
   try {
     version.value = (await api.health()).version
   } catch {
@@ -219,6 +277,66 @@ onMounted(async () => {
                 @input="prefs.foldAll = false"
               />
             </div>
+            <template v-if="retention">
+              <div class="row">
+                <div class="row-text">
+                  <label for="s-offline-visible">{{
+                    t('settings.retention.offlineVisible')
+                  }}</label>
+                  <small class="muted">{{ t('settings.retention.offlineVisibleHint') }}</small>
+                </div>
+                <select
+                  id="s-offline-visible"
+                  class="select"
+                  :value="retention.offline_visible_hours"
+                  @change="
+                    setRetention({
+                      offline_visible_hours: Number(($event.target as HTMLSelectElement).value),
+                    })
+                  "
+                >
+                  <option v-for="h in OFFLINE_VISIBLE_HOURS" :key="h" :value="h">
+                    {{ durationLabel(h, 'hours') }}
+                  </option>
+                </select>
+              </div>
+              <div class="row">
+                <div class="row-text">
+                  <label for="s-forget">{{ t('settings.retention.forget') }}</label>
+                  <small class="muted">{{ t('settings.retention.forgetHint') }}</small>
+                </div>
+                <select
+                  id="s-forget"
+                  class="select"
+                  :value="retention.forget_after_days"
+                  @change="
+                    setRetention(
+                      {
+                        forget_after_days: Number(($event.target as HTMLSelectElement).value),
+                      },
+                      $event.target as HTMLSelectElement,
+                    )
+                  "
+                >
+                  <option v-for="d in forgetChoices" :key="d" :value="d">
+                    {{ durationLabel(d, 'days') }}
+                  </option>
+                </select>
+              </div>
+              <div v-if="retention.forget_after_days > 0" class="row">
+                <div class="row-text">
+                  <span class="label">{{ t('settings.retention.randomOnly') }}</span>
+                  <small class="muted">{{ t('settings.retention.randomOnlyHint') }}</small>
+                </div>
+                <ToggleSwitch
+                  :model-value="retention.forget_random_only"
+                  :label="t('settings.retention.randomOnly')"
+                  data-test="forget-random-only"
+                  @update:model-value="setRetention({ forget_random_only: $event })"
+                />
+              </div>
+            </template>
+            <p v-if="retentionError" class="error" role="alert">{{ retentionError }}</p>
           </div>
         </template>
 
@@ -255,6 +373,8 @@ onMounted(async () => {
             <p v-if="changesError" class="error" role="alert">{{ changesError }}</p>
           </div>
         </template>
+
+        <AlertThresholdsSection v-else-if="current === 'alerts'" />
 
         <NotificationsSection v-else-if="current === 'notifications'" />
 

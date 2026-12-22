@@ -18,6 +18,54 @@ type ArpEntry struct {
 
 	// MAC corresponds to the JSON schema field "mac".
 	MAC MACAddress `json:"mac" yaml:"mac"`
+
+	// The neighbor entry's state, as the device reports it (Linux NUD states;
+	// RouterOS uses the same names). Stale: not confirmed lately, so not proof the
+	// host is still there. Readers skip failed and incomplete entries (the host did
+	// not answer: they map no address to a MAC). Only these values may be sent: leave
+	// the field out when the state is unknown or has no equivalent here (Linux noarp
+	// or none, for example).
+	State *ArpEntryState `json:"state,omitempty,omitzero" yaml:"state,omitempty"`
+}
+
+type ArpEntryState string
+
+const ArpEntryStateDelay ArpEntryState = "delay"
+const ArpEntryStateFailed ArpEntryState = "failed"
+const ArpEntryStateIncomplete ArpEntryState = "incomplete"
+const ArpEntryStatePermanent ArpEntryState = "permanent"
+const ArpEntryStateProbe ArpEntryState = "probe"
+const ArpEntryStateReachable ArpEntryState = "reachable"
+const ArpEntryStateStale ArpEntryState = "stale"
+
+var enumValues_ArpEntryState = []interface{}{
+	"reachable",
+	"delay",
+	"probe",
+	"stale",
+	"permanent",
+	"failed",
+	"incomplete",
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *ArpEntryState) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_ArpEntryState {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_ArpEntryState, v)
+	}
+	*j = ArpEntryState(v)
+	return nil
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -453,6 +501,11 @@ type Device struct {
 
 	// Vendor corresponds to the JSON schema field "vendor".
 	Vendor *string `json:"vendor,omitempty,omitzero" yaml:"vendor,omitempty"`
+
+	// The device is a virtual network inside a host (a container network): the
+	// containers on it link to it with a neighbor of protocol "other" and its
+	// remote_key, and it links to its host the same way.
+	VirtualNetwork *VirtualNetwork `json:"virtual_network,omitempty,omitzero" yaml:"virtual_network,omitempty"`
 
 	// VLANs defined on the device.
 	Vlans []Vlan `json:"vlans,omitempty,omitzero" yaml:"vlans,omitempty"`
@@ -1437,6 +1490,13 @@ type Neighbor struct {
 	// RemoteIP corresponds to the JSON schema field "remote_ip".
 	RemoteIP *string `json:"remote_ip,omitempty,omitzero" yaml:"remote_ip,omitempty"`
 
+	// The key of another device the same integration reports, at the other end of a
+	// link it declares (protocol "other"): found by that key first, then by MAC and
+	// address, never by name: two devices of one integration may share a name (a
+	// container network named "bridge" on every host). A key that names none of its
+	// devices (and no MAC or address that does) links nothing.
+	RemoteKey *string `json:"remote_key,omitempty,omitzero" yaml:"remote_key,omitempty"`
+
 	// Chassis MAC, when the chassis id is a MAC.
 	RemoteMAC *MACAddress `json:"remote_mac,omitempty,omitzero" yaml:"remote_mac,omitempty"`
 
@@ -2374,6 +2434,26 @@ func (j *Transceiver) UnmarshalJSON(value []byte) error {
 	}
 	*j = Transceiver(plain)
 	return nil
+}
+
+// A virtual network inside a host, as its runtime reports it (a container
+// network).
+type VirtualNetwork struct {
+	// Its kind, as the runtime names it (bridge, overlay, macvlan, ipvlan, host,
+	// null...).
+	Driver *string `json:"driver,omitempty,omitzero" yaml:"driver,omitempty"`
+
+	// No way out of it: its members reach only each other, not the host's network or
+	// the internet.
+	Internal *bool `json:"internal,omitempty,omitzero" yaml:"internal,omitempty"`
+
+	// Where it spans, as the runtime says it (local: this host; swarm: every node of
+	// a swarm).
+	Scope *string `json:"scope,omitempty,omitzero" yaml:"scope,omitempty"`
+
+	// Its address ranges (CIDR), IPv4 then IPv6. Private to the host: they name no
+	// device on the network.
+	Subnets []string `json:"subnets,omitempty,omitzero" yaml:"subnets,omitempty"`
 }
 
 // A VLAN defined on the device.
