@@ -50,7 +50,7 @@ func (s *Server) setAlertThresholds(w http.ResponseWriter, r *http.Request) {
 			if errors.As(err, &typ) {
 				return &insights.ThresholdError{Field: typ.Field, Code: "type"}
 			}
-			return fmt.Errorf("%w: %v", errBadBody, err)
+			return fmt.Errorf("%w: %w", errBadBody, err)
 		}
 		return nil
 	})
