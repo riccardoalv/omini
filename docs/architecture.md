@@ -198,8 +198,11 @@ Integrations report byte counters. The collector turns them into rates: the
 difference between two collections divided by the time between them. A
 counter that went back (a reboot, a reset) skips a round; a failed collection
 clears the rates. Rates per interface ride on the nodes (`traffic`), errors
-grown since the last collection feed the `interface_errors` alert, and
-up/down changes feed `link_flapping`.
+grown over the last round (and the length of that round, `interval_s`; a
+round seconds after the last one is too short to judge and keeps the last
+round's errors) feed the `interface_errors` alert (as errors per minute,
+against the wired or Wi-Fi threshold), and up/down changes feed
+`link_flapping`.
 
 Every rebuild records each interface's rate (and a Wi-Fi client's own): one
 point per minute kept 24 hours, and an hourly average and peak kept a year,
@@ -232,7 +235,7 @@ start (`PRAGMA user_version`).
 | `notifiers` | Notification channels (secrets encrypted) | until deleted |
 | `users`, `sessions` | The admin and its sessions | sessions 30 days |
 | `api_tokens` | Read-only API tokens (the SHA-256 of each) and their last use | until revoked |
-| `settings` | Round interval, when presence tracking started | |
+| `settings` | Round interval, when presence tracking started, alert thresholds (`alert_thresholds`, JSON over the defaults of `insights.DefaultThresholds`) | |
 
 Secrets are sealed with the 32-byte key in `secret.key` (or
 `OMINI_SECRET_KEY`); passwords of the admin are bcrypt hashes; session and API

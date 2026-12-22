@@ -19,7 +19,7 @@ type changeTracker struct {
 	roots   map[string]string      // node → spanning tree root at the last round
 	moved   map[string]insights.RootChange
 	vpn     map[string]time.Time // "node|peer" → when it was last seen connected
-	cpu     map[string]time.Time // node → since when its CPU is above insights.CPUWarnPct
+	cpu     map[string]time.Time // node → since when its CPU is above the warning threshold
 	// toggled: "node|iface" → when Omini last enabled or disabled the port; its
 	// ups and downs in the hour after are Omini's, not a flapping link.
 	toggled map[string]time.Time
@@ -27,8 +27,9 @@ type changeTracker struct {
 
 // observeChanges compares this round with the last one: a port that changed
 // state counts as a flap (kept an hour), a device whose uptime went back
-// restarted (kept RebootWindow).
-func (c *Collector) observeChanges(topo topology.Topology, now time.Time) insights.History {
+// restarted (kept RebootWindow), and a CPU above the warning threshold the
+// user set (th) is timed.
+func (c *Collector) observeChanges(topo topology.Topology, now time.Time, th insights.Thresholds) insights.History {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	t := &c.changes
@@ -48,7 +49,7 @@ func (c *Collector) observeChanges(topo topology.Topology, now time.Time) insigh
 		if n.Kind != topology.KindDevice || n.Device == nil || !n.Online {
 			continue
 		}
-		if c := n.Device.CPUPct; c != nil && *c > insights.CPUWarnPct {
+		if c := n.Device.CPUPct; c != nil && *c > th.CPUWarnPct {
 			busy[n.ID] = true
 			if _, ok := t.cpu[n.ID]; !ok {
 				t.cpu[n.ID] = now
