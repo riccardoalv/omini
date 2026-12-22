@@ -178,7 +178,8 @@ After the build, the collector adds what is not topology:
 - Devices offline for longer than the map keeps them (an hour by default,
   `collector.Retention`) leave the map (they stay in the inventory); clients
   gone for longer than the forget setting leave the inventory too
-  (`collector.ToForget`, at most once an hour).
+  (`collector.ToForget`, at most once an hour, counting only time this run
+  collected and holding back clients whose integration fails).
 
 ## Traffic
 

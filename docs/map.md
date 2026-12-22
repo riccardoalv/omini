@@ -40,20 +40,33 @@ The toolbar on the right has the orientation toggle, **New area**,
 
 Devices that went offline stay on the map, dimmed, for one hour (**Settings →
 Map → Offline devices stay on the map for**: 1 hour, 24 hours or 7 days, so a
-phone asleep overnight is not lost); after that they leave the map but stay in
-the device list. Unchecking **Offline devices** in the menu's Devices tab
-removes them at once.
+phone in standby overnight is not lost); after that they leave the map but
+stay in the device list. Unchecking **Offline devices** in the menu's Devices
+tab removes them at once.
 
 The device list keeps a device until you delete it, or, with **Settings → Map
 → Forget devices offline for more than** (off by default: 1, 7, 30, 90 days
 or a year), until it has been offline for that long. By default only devices
-with a private (randomized) MAC are forgotten, the phones and tablets that
-leave a new entry per address; turn **Only devices with a private
-(randomized) MAC** off to forget any client. Omini looks once an hour and
-never forgets network gear (managed and unmanaged devices, segments), nor a
-client you named, gave a note or an owner, hid, changed the type or icon of,
-dragged on the map or put in an area, reserved an address for, paused, or gave
-a local DNS name. A forgotten device that comes back is a new entry.
+with a private or locally administered MAC are forgotten: the phones and
+tablets that leave a new entry per address (virtual machines and containers
+have such addresses too, but those Omini recognizes by their MAC, QEMU/KVM,
+Docker, VMware and others, are never forgotten). Turn **Only devices with a
+private or locally administered MAC** off to forget any client. Before a
+change is saved, Omini shows how many devices it would forget, naming the
+first ones, and asks.
+
+Omini looks once an hour and counts only the time it was collecting: after
+Omini was stopped, nothing is forgotten until it has been running again for
+the whole period, and a device is kept while the integration that saw it (the
+access point or switch it hung from) is failing. It never forgets network
+gear (managed and unmanaged devices, segments), nor a client you named, gave a
+note or an owner, hid, changed the type or icon of, dragged on the map or put
+in an area, reserved an address for, paused, or gave a local DNS name.
+
+A forgotten device that comes back is a new device: its history and first
+seen start over, and it may raise a **new device** alert. A device off for
+longer than the map keeps it can be woken from the device list only while it
+is still there: **Wake** needs its entry (its last MAC and address).
 
 ## Layout
 
@@ -543,7 +556,8 @@ network:
 - rename, hide or unhide,
 - **Wake** (the power button) on an offline device with a MAC, also one
   that left the map (off for longer than the map keeps it, a PC off overnight): the same
-  Wake-on-LAN as the device's panel, with its last address,
+  Wake-on-LAN as the device's panel, with its last address (a forgotten
+  device has no entry left to wake),
 - select several and **Delete selected** (phones with randomized MACs can
   leave many entries behind; **Settings → Map** can forget them on its own,
   see [above](#the-map)),

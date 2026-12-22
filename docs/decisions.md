@@ -231,17 +231,25 @@ tested with fixtures). The rules that are easy to break:
 - **"Run a round now"** on the Integrations screen (no "Run now" per
   integration, maintainer's rule) runs a whole round skipping caches; the
   map's "Refresh now" runs an ordinary one.
-- **Detected devices are kept forever** (manual cleanup) unless the user turns
-  on **forgetting** (proposed, awaiting the maintainer): clients offline for
-  more than N days (1 to 365, off by default) leave the inventory, by default
-  only those with a randomized MAC. Checked once an hour, deleted as **Delete
-  selected** does. Never forgotten: anything not a client, and a client with
-  anything the user set (alias, note, owner, hidden, type or icon, a dragged
-  position, an area, a DHCP reservation, a paused internet, a local DNS name).
+- **Detected devices are kept until deleted, or forgotten when the user asks**
+  (decided 2026-12-22, replacing "kept forever, manual cleanup"): clients
+  offline for more than N days (Settings → Map: 1 to 365, off by default)
+  leave the inventory, by default only those with a private (locally
+  administered) MAC. Checked once an hour, deleted as **Delete selected**
+  does; a forgotten device that returns is new (history and first seen start
+  over, it may raise `new_device`). Only time Omini was collecting counts:
+  nothing is forgotten before the running Omini has collected for N days
+  (a restart starts over), nor a client whose last place is a device whose
+  integration is failing. Never forgotten: anything not a client, virtual
+  machines and containers (hypervisor and container engine MAC prefixes),
+  and a client with anything the user set (alias, note, owner, hidden, type
+  or icon, a dragged position, an area, a DHCP reservation, a paused
+  internet, a local DNS name). Changing the setting first shows how many
+  devices, and which, it would forget, and asks.
 - **Offline clients stay on the map, dimmed,** for an hour by default; 24
-  hours or 7 days in Settings → Map (proposed, awaiting the maintainer), so
-  sleeping phones stay visible. After that they are hidden from the map, kept
-  in the inventory.
+  hours or 7 days in Settings → Map (decided 2026-12-22), so sleeping phones
+  stay visible. After that they are hidden from the map, kept in the
+  inventory.
 - **Presence**: a device that disappears gets its "left" event only after
   `max(3 × round interval, 5 min)`; a new install's first scans are not "new".
 
