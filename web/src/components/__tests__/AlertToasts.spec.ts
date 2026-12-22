@@ -53,7 +53,7 @@ describe('AlertToasts', () => {
     expect(toasts).toHaveLength(2)
     expect(toasts[0]!.classes()).toContain('critical')
     expect(toasts[1]!.text()).toContain('High CPU on dev 1')
-    expect(toasts[1]!.text()).toContain('See which process uses it')
+    expect(toasts[1]!.text()).toContain('see which process uses it')
   })
 
   it('closes a popup for good and sends the rest to the Alerts screen', async () => {
