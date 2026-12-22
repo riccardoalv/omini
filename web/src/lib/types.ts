@@ -884,6 +884,35 @@ export interface ChangeSettings {
   dns_domain: string
 }
 
+/**
+ * How long devices that left are kept: on the map (dimmed), then in the
+ * device list (forget_after_days 0: forever).
+ */
+export interface MapSettings {
+  /** 1, 24 or 168. */
+  offline_visible_hours: number
+  /** 0 (never) or 1 to 365. */
+  forget_after_days: number
+  /** Only clients with a private (locally administered) MAC are forgotten. */
+  forget_random_only: boolean
+}
+
+/** A device a forget setting would remove from the device list. */
+export interface ForgetCandidate {
+  id: string
+  label: string
+  mac?: string
+  ip?: string
+  hostname?: string
+  vendor?: string
+  last_seen: string
+}
+
+/** What saving map settings would leave set, and the devices it would forget. */
+export interface MapSettingsPreview extends MapSettings {
+  would_forget: ForgetCandidate[]
+}
+
 /** A device's local DNS name, as its panel shows it. */
 export interface DnsName {
   /** The full name Omini keeps ('' none). */
