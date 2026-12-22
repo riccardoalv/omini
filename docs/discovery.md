@@ -328,7 +328,10 @@ become alerts.
   firewall, which knows no local names), a local name, timed: one of the DNS names Omini set (the first in order) once it
   has set any, else a name the scan learned from reverse DNS. Alerts: `dns_down` (the
   internet name does not resolve), `dns_slow` (over 500 ms in two checks in a row), `dns_local`
-  (the internet name resolves, the local one does not).
+  (the internet name resolves, the local one does not). A host only found
+  listening on port 53 raises none of these: a laptop sharing its connection
+  or running a VM network listens there too, and a forwarder that fails makes
+  the servers in front of it fail their own check.
 
 The screen also lists the DHCP pools and leases the routers' integrations
 report (OPNsense, pfSense, OpenWrt...), with a search.

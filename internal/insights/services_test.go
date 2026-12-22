@@ -36,6 +36,13 @@ func TestDHCPAndDNSRules(t *testing.T) {
 				External: &model.DnsQuery{Name: "example.com", Ok: true},
 				Local:    &model.DnsQuery{Name: "nas.home.lan", Ok: false, Error: model.Ptr("not found")},
 			},
+			// A laptop sharing its connection listens on port 53 and resolves
+			// nothing: no client is given it, no alert (#67).
+			{
+				Server: "192.168.1.77", Upstream: model.Ptr(true),
+				External: &model.DnsQuery{Name: "example.com", Ok: false, Error: model.Ptr("timeout")},
+			},
+			{Server: "192.168.1.78", Upstream: model.Ptr(true), External: &model.DnsQuery{Name: "example.com", Ok: true, RttMs: model.Ptr(900.0)}},
 			{Server: "192.168.1.54", External: &model.DnsQuery{Name: "example.com", Ok: true, RttMs: model.Ptr(800.0)}},
 		},
 	}
@@ -46,7 +53,7 @@ func TestDHCPAndDNSRules(t *testing.T) {
 		}
 	}
 	got := map[string][]Insight{}
-	for _, i := range Evaluate(Input{Topology: topo, Now: time.Unix(0, 0), SlowDNS: map[string]int{"192.168.1.54": 2}}) {
+	for _, i := range Evaluate(Input{Topology: topo, Now: time.Unix(0, 0), SlowDNS: map[string]int{"192.168.1.54": 2, "192.168.1.78": 2}}) {
 		got[i.Rule] = append(got[i.Rule], i)
 	}
 	if l := got["dhcp_no_offer"]; len(l) != 1 || l[0].Params["iface"] != "eth1" || l[0].Severity != Critical {
