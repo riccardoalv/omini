@@ -89,3 +89,13 @@ func Deref[T any](p *T) T {
 	}
 	return *p
 }
+
+// Unresolved is true for a neighbor entry whose host did not answer (failed,
+// incomplete): it maps no address to a MAC, so readers skip it.
+func (a ArpEntry) Unresolved() bool {
+	switch Deref(a.State) {
+	case ArpEntryStateFailed, ArpEntryStateIncomplete:
+		return true
+	}
+	return false
+}
