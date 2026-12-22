@@ -310,12 +310,15 @@ func (c *Collector) collect(ctx context.Context, pick func(store.Integration) bo
 		}
 	}
 	c.mu.Unlock()
+	// Errors are judged over at least half a round, not over the few seconds
+	// between a round and a refresh right after it.
+	errWindow := c.RoundInterval(ctx) / 2
 	for _, r := range results {
 		if c.changedSince(r) {
 			continue // a change replaced these devices after this collection started
 		}
 		snaps[r.IntegrationID] = r
-		c.traffic.observe(r)
+		c.traffic.observe(r, errWindow)
 		if err := c.store.SaveSnapshot(ctx, r); err != nil {
 			slog.Error("save snapshot", "integration", r.IntegrationID, "err", err)
 		}
@@ -349,7 +352,7 @@ func (c *Collector) CollectIntegration(ctx context.Context, id int64) (Status, e
 	}
 	snap := c.collectOne(integration.WithForce(ctx), in)
 	if !c.changedSince(snap) {
-		c.traffic.observe(snap)
+		c.traffic.observe(snap, c.RoundInterval(ctx)/2)
 		if err := c.store.SaveSnapshot(ctx, snap); err != nil {
 			slog.Error("save snapshot", "integration", snap.IntegrationID, "err", err)
 		}

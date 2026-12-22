@@ -77,10 +77,22 @@ func TestInterfaceErrorsFollowTheUserThresholds(t *testing.T) {
 	if got := erroring(Input{Topology: errorsTopology(0, 0, 0, 11)}); len(got) != 1 {
 		t.Fatalf("no interval: %+v", got)
 	}
-	// A round run seconds after the last (a refresh): 2 errors in 5 seconds
-	// are no 24 a minute.
-	if got := erroring(Input{Topology: errorsTopology(5, 0, 0, 2)}); len(got) != 0 {
-		t.Fatalf("short round: %+v", got)
+	// A tiny interval (the collector judges none shorter than half a round):
+	// one error in a second is no 60 a minute.
+	if got := erroring(Input{Topology: errorsTopology(1, 0, 0, 1)}); len(got) != 0 {
+		t.Fatalf("tiny interval: %+v", got)
+	}
+}
+
+func TestInterfaceErrorsAtShortRounds(t *testing.T) {
+	// 15 s rounds: 6 errors on the cable in a round are 24 a minute, not 6.
+	got := erroring(Input{Topology: errorsTopology(15, 0, 0, 6)})
+	if len(got) != 1 || got["ether1"].Params["per_min"] != 24.0 {
+		t.Fatalf("15 s round: %+v", got)
+	}
+	// And 2 errors in a 15 s round are 8 a minute: below the default 10.
+	if got := erroring(Input{Topology: errorsTopology(15, 0, 0, 2)}); len(got) != 0 {
+		t.Fatalf("2 in 15 s: %+v", got)
 	}
 }
 

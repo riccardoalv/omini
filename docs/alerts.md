@@ -115,8 +115,10 @@ them all back.
 
 A warning level must be below its critical one. Errors are counted between
 two collections of the device (receive and transmit together) and divided by
-the time between them (at least a minute, so a round run seconds after the
-last one does not turn one error into dozens a minute).
+the time between them, a round. A round run seconds after the last one (when
+you save a setting, for example) is too short to judge: the alert keeps what
+the last round found, so it neither opens nor resolves on a few seconds, and
+the next round counts over the whole time since.
 
 ## How an alert lives
 

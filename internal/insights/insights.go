@@ -527,16 +527,21 @@ func interfaceErrors(in Input, _ index) []Insight {
 	return out
 }
 
-// minErrorWindowS is the shortest time errors are spread over: a round run
-// seconds after the last one (a refresh, a change) does not make one stray
-// error a burst of dozens a minute.
-const minErrorWindowS = 60.0
+// minErrorWindowS is the shortest time errors are spread over (half the
+// shortest round), a guard against a tiny interval: the collector already
+// counts them over at least half a round, so a refresh seconds after a
+// round does not turn one stray error into dozens a minute.
+const minErrorWindowS = 7.5
 
-// errorsPerMin is the error rate of the round that measured r, over at least
-// a minute. Without its length (a rate measured elsewhere), the count is
-// taken as one minute's.
+// errorsPerMin is the error rate over the time r counted its errors (a
+// round, as long as it is). Without that length (a rate measured
+// elsewhere), the count is taken as one minute's.
 func errorsPerMin(r topology.Rate) float64 {
-	return float64(r.RxErrors+r.TxErrors) * 60 / max(r.IntervalS, minErrorWindowS)
+	secs := r.IntervalS
+	if secs <= 0 {
+		secs = 60
+	}
+	return float64(r.RxErrors+r.TxErrors) * 60 / max(secs, minErrorWindowS)
 }
 
 // radios are a device's Wi-Fi interfaces, by name.

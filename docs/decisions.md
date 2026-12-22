@@ -379,10 +379,12 @@ tested with fixtures). The rules that are easy to break:
   busy Wi-Fi radio (a MikroTik counting a few undecodable frames each round)
   is a constant warning. It now alerts on a **rate**: errors per minute over
   the last round (the counters' growth divided by the time between the two
-  collections, at least a minute so a refresh seconds after a round does not
-  inflate one error), from 10 a minute on a wired port and 120 on a radio (an
-  interface whose type is `wireless`). Packet counts would give a fraction,
-  but the schema has none; a rate needs nothing new from the plugins. Settings
+  collections; a round under half the round interval, a refresh seconds after
+  a round, is not judged alone and keeps the last round's count, so it neither
+  opens nor resolves the alert), from 10 a minute on a wired port and 120 on a
+  radio (an interface whose type is `wireless`). Packet counts would give a
+  fraction, but the schema has none; a rate needs nothing new from the
+  plugins. Settings
   → Alert thresholds sets those two (0: never), the weak Wi-Fi signal, disk,
   CPU and CPU temperature warning and critical levels and the slow uplink
   speed, with the old constants as defaults. Stored as one `alert_thresholds`

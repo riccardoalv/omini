@@ -11,11 +11,16 @@ import (
 
 // trafficMeter turns interface byte counters into rates: the difference
 // between two collections of the same integration, divided by the time
-// between them (an average over the polling interval).
+// between them (an average over the polling interval). Errors are counted
+// over a window of at least half a round (see errorsOver).
 type trafficMeter struct {
 	mu    sync.Mutex
 	prev  map[string]sample                             // integration|device|interface
 	rates map[int64]map[string]map[string]topology.Rate // integration → device key → interface
+	// errFrom: where each interface's error window started; errLast: the
+	// errors of its last window long enough to judge.
+	errFrom map[string]errSample
+	errLast map[string]errCount
 }
 
 type sample struct {
@@ -25,12 +30,16 @@ type sample struct {
 }
 
 func newTrafficMeter() *trafficMeter {
-	return &trafficMeter{prev: map[string]sample{}, rates: map[int64]map[string]map[string]topology.Rate{}}
+	return &trafficMeter{
+		prev: map[string]sample{}, rates: map[int64]map[string]map[string]topology.Rate{},
+		errFrom: map[string]errSample{}, errLast: map[string]errCount{},
+	}
 }
 
 // observe records a new snapshot. A failed collection clears the
-// integration's rates: its data is stale.
-func (t *trafficMeter) observe(snap store.Snapshot) {
+// integration's rates: its data is stale. minErrWindow is the shortest time
+// errors are judged over (half a round: see errorsOver).
+func (t *trafficMeter) observe(snap store.Snapshot, minErrWindow time.Duration) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if !snap.OK {
@@ -45,6 +54,7 @@ func (t *trafficMeter) observe(snap store.Snapshot) {
 			}
 			key := strconv.FormatInt(snap.IntegrationID, 10) + "|" + d.Key + "|" + i.Name
 			now := sample{rx: *i.RxBytes, tx: *i.TxBytes, rxErr: deref(i.RxErrors), txErr: deref(i.TxErrors), at: snap.CollectedAt}
+			errs := t.errorsOver(key, now, minErrWindow)
 			prev, ok := t.prev[key]
 			t.prev[key] = now
 			secs := now.at.Sub(prev.at).Seconds()
@@ -65,9 +75,9 @@ func (t *trafficMeter) observe(snap store.Snapshot) {
 			byDevice[d.Key][i.Name] = topology.Rate{
 				RxBps:     uint64(rx),
 				TxBps:     uint64(tx),
-				RxErrors:  grew(prev.rxErr, now.rxErr),
-				TxErrors:  grew(prev.txErr, now.txErr),
-				IntervalS: secs,
+				RxErrors:  errs.rx,
+				TxErrors:  errs.tx,
+				IntervalS: errs.secs,
 			}
 		}
 	}
@@ -118,10 +128,34 @@ func deref(v *uint64) uint64 {
 	return *v
 }
 
-// grew is how much a counter grew (0 when it was reset).
-func grew(prev, now uint64) uint64 {
-	if now < prev {
-		return 0
+// errSample is an interface's error counters at the start of a window.
+type errSample struct {
+	rx, tx uint64
+	at     time.Time
+}
+
+// errCount is the errors an interface counted over a window of secs seconds.
+type errCount struct {
+	rx, tx uint64
+	secs   float64
+}
+
+// errorsOver counts an interface's errors over the last window of at least
+// minWindow. A round run seconds after the last one (a refresh after a
+// change, an integration collected on its own) is too short to judge: a
+// couple of errors in a few seconds, or none, says little about the rate. It
+// leaves the window open and reports the last one judged, so such a round
+// neither opens nor resolves an interface_errors alert; the next round counts
+// over the whole time since. Counters that went down (a reboot) start over.
+func (t *trafficMeter) errorsOver(key string, now sample, minWindow time.Duration) errCount {
+	from, ok := t.errFrom[key]
+	switch {
+	case !ok || now.rxErr < from.rx || now.txErr < from.tx:
+		t.errFrom[key] = errSample{rx: now.rxErr, tx: now.txErr, at: now.at}
+		delete(t.errLast, key)
+	case now.at.Sub(from.at) >= max(minWindow, time.Nanosecond):
+		t.errLast[key] = errCount{rx: now.rxErr - from.rx, tx: now.txErr - from.tx, secs: now.at.Sub(from.at).Seconds()}
+		t.errFrom[key] = errSample{rx: now.rxErr, tx: now.txErr, at: now.at}
 	}
-	return now - prev
+	return t.errLast[key]
 }
