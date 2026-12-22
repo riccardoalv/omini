@@ -148,7 +148,7 @@ func (b *builder) followMovedAddresses(sources []Source) {
 				}
 			}
 			for _, a := range d.Arp {
-				if mergeable(a.IP) {
+				if !a.Unresolved() && mergeable(a.IP) {
 					now[a.MAC] = a.IP // ARP says where it answers now
 				}
 			}

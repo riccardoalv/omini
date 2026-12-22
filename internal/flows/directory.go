@@ -97,6 +97,9 @@ func NewDirectory(topo topology.Topology, names Names) *Directory {
 			continue
 		}
 		for _, e := range append(append([]model.ArpEntry{}, n.Device.Arp...), n.Device.Ndp...) {
+			if e.Unresolved() {
+				continue // the host did not answer: the entry maps no address
+			}
 			if id, ok := byMAC[model.NormMAC(string(e.MAC))]; ok {
 				add(e.IP, id)
 			}

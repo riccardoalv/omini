@@ -251,6 +251,10 @@ type builder struct {
 	// v6: the IPv6 addresses seen for each MAC (NDP, DHCPv6 leases).
 	ndp map[model.MACAddress]arpSeen
 	v6  map[model.MACAddress][]string
+	// now: the round's time; bound: MACs with a DHCP lease (IPv4 or IPv6)
+	// that has not expired at now, the second source a stale neighbor needs.
+	now   time.Time
+	bound map[model.MACAddress]bool
 }
 
 // Build computes the topology for the given sources.
@@ -271,6 +275,10 @@ type Options struct {
 	// access point's list, a switch port of its own): a phone missing from its
 	// access point's list for a round is not taken for one on a cable.
 	Attached map[model.MACAddress]Attachment
+	// Now is the round's time: a DHCP lease is bound until its expires_at (a
+	// lease without one, a static lease, is always bound). Zero: expiry is
+	// not checked.
+	Now time.Time
 }
 
 func Build(sources []Source) Topology { return BuildWith(sources, Options{}) }
@@ -297,6 +305,8 @@ func BuildWith(sources []Source, opts Options) Topology {
 		hangsBy:  map[string]string{},
 		ndp:      map[model.MACAddress]arpSeen{},
 		v6:       map[model.MACAddress][]string{},
+		now:      opts.Now,
+		bound:    map[model.MACAddress]bool{},
 	}
 	for _, src := range sources {
 		for i := range src.Devices {
@@ -459,7 +469,9 @@ func (b *builder) adoptMACs(sources []Source) {
 	for _, src := range sources {
 		for i := range src.Devices {
 			for _, a := range append(slices.Clone(src.Devices[i].Arp), src.Devices[i].Ndp...) {
-				add(a.IP, a.MAC)
+				if !a.Unresolved() {
+					add(a.IP, a.MAC)
+				}
 			}
 		}
 	}
@@ -582,6 +594,7 @@ func (b *builder) addNeighborEdges(id string) {
 }
 
 func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
+	direct := lldpPorts(d.Neighbors)
 	for i := range d.Neighbors {
 		nb := &d.Neighbors[i]
 		target := b.lookup(nb)
@@ -589,6 +602,11 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 			target = b.addUnmanaged(nb)
 		}
 		if target == "" || target == id {
+			continue
+		}
+		// Further away than this port: the device stays on the map (another
+		// device may link it), only this link is not drawn.
+		if direct[nb.LocalPort] && flooded(nb) {
 			continue
 		}
 		if n := b.nodes[target]; n.Kind != KindDevice {
@@ -619,6 +637,11 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 			}
 		}
 		remotePort := model.Deref(nb.RemotePort)
+		// A declared link naming one interface's address is on that interface
+		// (LLDP, CDP and MNDP name their port, or nothing is known of it).
+		if remotePort == "" && nb.RemoteIP != nil && model.Deref(nb.Protocol) == model.NeighborProtocolOther {
+			remotePort = b.interfaceWithIP(target, *nb.RemoteIP)
+		}
 		b.addEdge(id, nb.LocalPort, target, remotePort, EdgeLLDP, portSpeed(d, nb.LocalPort))
 		if model.Deref(nb.Protocol) == model.NeighborProtocolOther {
 			b.hangsBy[edgeKey(id, target)] = id
@@ -628,6 +651,75 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 			b.uplinks[portKey{target, remotePort}] = id
 		}
 	}
+}
+
+// interfaceWithIP is the interface of a device that holds ip, when ip is not
+// its main address: a neighbor that names a router's end of a tunnel
+// (wg-vps1's 10.99.0.2) is on that interface; one that names the device by
+// its main address says nothing about the port. "" when none or several.
+func (b *builder) interfaceWithIP(id, ip string) string {
+	want, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ""
+	}
+	found := ""
+	for _, d := range b.sources[id] {
+		if mainAddr(d) == want {
+			return ""
+		}
+		for _, i := range d.Interfaces {
+			for _, s := range i.IPs {
+				a, err := netip.ParseAddr(s)
+				if p, perr := netip.ParsePrefix(s); perr == nil {
+					a, err = p.Addr(), nil
+				}
+				if err != nil || a != want {
+					continue
+				}
+				if found != "" && found != i.Name {
+					return ""
+				}
+				found = i.Name
+			}
+		}
+	}
+	return found
+}
+
+// mainAddr is the address a device is known by: its host when that is an
+// address, else (a DNS name, or none) the first of its addresses.
+func mainAddr(d *model.Device) netip.Addr {
+	if a, err := netip.ParseAddr(model.Deref(d.Host)); err == nil {
+		return a
+	}
+	if len(d.IPs) > 0 {
+		if a, err := netip.ParseAddr(d.IPs[0]); err == nil {
+			return a
+		}
+	}
+	return netip.Addr{}
+}
+
+// lldpPorts are the ports with an LLDP neighbor. LLDP is never forwarded by a
+// bridge, so that neighbor is the one at the other end of the cable.
+func lldpPorts(nbs []model.Neighbor) map[string]bool {
+	out := map[string]bool{}
+	for i := range nbs {
+		if model.Deref(nbs[i].Protocol) == model.NeighborProtocolLldp {
+			out[nbs[i].LocalPort] = true
+		}
+	}
+	return out
+}
+
+// flooded: the neighbor was found by a protocol that bridges forward (CDP,
+// MNDP), so on a port that also has an LLDP neighbor it is further away.
+func flooded(nb *model.Neighbor) bool {
+	switch model.Deref(nb.Protocol) {
+	case model.NeighborProtocolCdp, model.NeighborProtocolMndp:
+		return true
+	}
+	return false
 }
 
 // isPhone: the neighbor announces itself as a telephone (LLDP capabilities)
@@ -967,7 +1059,7 @@ func (b *builder) portOf(id string, macs []model.MACAddress) string {
 
 func arpInterface(d *model.Device, macs []model.MACAddress) string {
 	for _, a := range d.Arp {
-		if slices.Contains(macs, a.MAC) {
+		if !a.Unresolved() && slices.Contains(macs, a.MAC) {
 			return model.Deref(a.Interface)
 		}
 	}
@@ -984,7 +1076,7 @@ func (b *builder) arpPeer(id string, managed []string) (string, string) {
 			continue
 		}
 		for _, a := range b.nodes[other].Device.Arp {
-			if macs[a.MAC] {
+			if macs[a.MAC] && !a.Unresolved() {
 				return other, model.Deref(a.Interface)
 			}
 		}
@@ -1001,6 +1093,24 @@ type arpSeen struct {
 	node  string
 	iface string
 	ip    string
+	// weak: every entry for this MAC is stale (not confirmed lately); it is
+	// not proof the host is still there.
+	weak bool
+}
+
+// neighborState sorts a neighbor entry: gone (failed, incomplete: the host
+// did not answer) is skipped, weak (stale) needs a second source, anything
+// else (reachable, delay, probe, permanent, or a state not reported) counts.
+func neighborState(a model.ArpEntry) (gone, weak bool) {
+	return a.Unresolved(), model.Deref(a.State) == model.ArpEntryStateStale
+}
+
+// addNeighbor records a neighbor entry for its MAC: the first one wins, but a
+// confirmed entry replaces a weak one.
+func addNeighbor(seen map[model.MACAddress]arpSeen, m model.MACAddress, a arpSeen) {
+	if prev, ok := seen[m]; !ok || (prev.weak && !a.weak) {
+		seen[m] = a
+	}
 }
 
 // hostSeen is a host reported by an integration (network scan, controller).
@@ -1158,12 +1268,15 @@ func (b *builder) collectClientsOf(id string, d *model.Device,
 		}
 	}
 	for _, a := range d.Arp {
-		if _, ok := arp[a.MAC]; !ok {
-			arp[a.MAC] = arpSeen{node: id, iface: model.Deref(a.Interface), ip: a.IP}
+		if gone, weak := neighborState(a); !gone {
+			addNeighbor(arp, a.MAC, arpSeen{node: id, iface: model.Deref(a.Interface), ip: a.IP, weak: weak})
 		}
 	}
 	b.collectNDP(id, d)
 	for _, l := range d.DhcpLeases {
+		if l.ExpiresAt == nil || b.now.IsZero() || l.ExpiresAt.After(b.now) {
+			b.bound[l.MAC] = true
+		}
 		if !IsIPv6(l.IP) { // a DHCPv6 lease's address goes to IPs6; the hostname is clientNames'
 			leaseIPs[l.MAC] = l.IP
 		}
@@ -1226,6 +1339,9 @@ func (b *builder) placeCollected(
 
 	// A client must be present now (Wi-Fi, MAC table, ARP or a scan); a DHCP
 	// lease alone only enriches, since leases outlive devices leaving the network.
+	// A stale ARP or NDP entry alone does not count either (routers keep them
+	// long after the host left); with any source above, or a DHCP lease still
+	// bound (not expired at the round's time, or static: no expiry), it does.
 	// An access point's or switch's list only counts while it answers: when its
 	// collection fails, its last list is old (a MAC that left, a device that
 	// changed its card) and would keep ghosts online. ARP still counts, so a
@@ -1242,11 +1358,15 @@ func (b *builder) placeCollected(
 			present[m] = true
 		}
 	}
-	for m := range arp {
-		present[m] = true
+	for m, a := range arp {
+		if !a.weak || b.bound[m] {
+			present[m] = true
+		}
 	}
-	for m := range b.ndp {
-		present[m] = true
+	for m, a := range b.ndp {
+		if !a.weak || b.bound[m] {
+			present[m] = true
+		}
 	}
 	for m := range hostsByMAC {
 		present[m] = true
