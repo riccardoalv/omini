@@ -39,6 +39,9 @@ func (b *builder) mergeInto(from, to string) {
 			b.byKey[ref] = to
 		}
 	}
+	if b.local == from {
+		b.local = to
+	}
 	delete(b.nodes, from)
 	delete(b.sources, from)
 }

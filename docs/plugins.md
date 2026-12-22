@@ -444,8 +444,9 @@ Rules of the data model:
 
   When the other end is a device your integration reports itself, give its
   `key` as `remote_key`: it is found by that key first (within your
-  integration), then by MAC, address and name. Names repeat (every Docker
-  host has a network called `bridge`); keys do not.
+  integration), then by MAC and address, never by name: names repeat (every
+  Docker host has a network called `bridge`); keys do not. A key that names
+  none of your devices (and no MAC or address that does) links nothing.
 
 The full schema, with every field and its description, is
 `schema/omini.schema.json` in the Omini repository.

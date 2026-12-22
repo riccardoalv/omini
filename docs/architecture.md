@@ -122,18 +122,19 @@ same map, with no I/O, so it is tested with JSON fixtures of real networks.
    a controller) is merged into one node by any shared MAC, keeping the richer
    data. A device without MACs (the Proxmox API exposes none) takes the MAC its
    address has in ARP tables, leases or scans; a device without MACs at an
-   address already on the map is that device. One reported at a loopback
-   address (a local API) and named like the machine Omini runs on
-   (`Options.SelfName`, its host name) is that machine: it takes the address
-   of that machine the network sees (`Options.Self`); a loopback address
-   merges nothing else. A device inside a host
+   address already on the map is that device. Every device reported at a
+   loopback address (a local API) is the machine Omini runs on: they are one
+   node, which takes the address of that machine the network sees
+   (`Options.Self`); a loopback address in an address list or a neighbor
+   merges nothing. A device inside a host
    (a container network, a container without an address) is indexed by its
    key only, not its name.
 2. **Center.** Routers and firewalls with a WAN are the center. A router whose
    WAN sits in another managed device's LAN (double NAT) is not.
 3. **Device links.** LLDP/CDP/MNDP neighbors are matched to known devices
    (chassis MAC, management IP or name); a link an integration declares to
-   one of its own devices names it by `remote_key`. A link seen from both ends becomes
+   one of its own devices names it by `remote_key` (a key that names none
+   links nothing, never by name). A link seen from both ends becomes
    one edge with both ports. Unknown neighbors become **unmanaged** nodes.
    Links declared with protocol `other` place only the side that reported
    them. A firewall running as a VM is never linked to its host (its panel

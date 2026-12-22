@@ -134,7 +134,7 @@ func TestDeviceReachedOnLoopbackIsOminisMachine(t *testing.T) {
 		{IntegrationID: 8, Online: true, Devices: []model.Device{host, net}},
 	}
 	// Omini's machine: a Docker bridge address first, the LAN one after.
-	topo := BuildWith(sources, Options{Self: []string{"172.17.0.1", "192.168.1.100"}, SelfName: "Server1.lan"})
+	topo := BuildWith(sources, Options{Self: []string{"172.17.0.1", "192.168.1.100"}})
 	var hostNode *Node
 	for i, n := range topo.Nodes {
 		if n.MAC == mac {
@@ -159,7 +159,7 @@ func TestDeviceReachedOnLoopbackIsOminisMachine(t *testing.T) {
 	}
 	// Omini not on the network it scans (its own container network): no
 	// address of its machine is seen, the host keeps its loopback address.
-	topo = BuildWith(sources, Options{Self: []string{"172.18.0.5"}, SelfName: "server1"})
+	topo = BuildWith(sources, Options{Self: []string{"172.18.0.5"}})
 	for _, n := range topo.Nodes {
 		if n.ID == "dev:8:docker:127.0.0.1" && n.IP != "127.0.0.1" {
 			t.Fatalf("no address of Omini's machine seen, yet it took %s", n.IP)
@@ -167,31 +167,78 @@ func TestDeviceReachedOnLoopbackIsOminisMachine(t *testing.T) {
 	}
 }
 
-// A device at a loopback address that is not named like Omini's machine (a
-// tunnel or a shim on 127.0.0.1 to another machine) is not that machine: it
-// keeps its own node, and two of them are not one machine either.
-func TestLoopbackDeviceNamedOtherwiseStaysApart(t *testing.T) {
+// Every device an integration reaches at a loopback address is the machine
+// Omini runs on, whatever its name (Pi-hole and a Docker host both read
+// through 127.0.0.1): one node, merged with the node of that machine the
+// network scan found (its MAC), or one node at 127.0.0.1 when that machine is
+// not seen.
+func TestLoopbackDevicesAreOneMachine(t *testing.T) {
 	const mac = "aa:bb:cc:00:01:00"
+	scan := model.Device{ // the network scan's view of Omini's machine
+		Key: mac, Name: "server1", Host: model.Ptr("192.168.1.100"), MACs: []model.MACAddress{mac},
+	}
 	router := model.Device{
 		Key: "aa:bb:cc:00:00:01", Name: "gw", Role: model.Ptr(model.DeviceRoleRouter), Host: model.Ptr("192.168.1.1"),
 		Arp: []model.ArpEntry{{IP: "192.168.1.100", MAC: mac, Interface: model.Ptr("lan")}},
 	}
+	pihole := model.Device{Key: "pihole", Name: "pi.hole", Host: model.Ptr("127.0.0.1")}
+	docker := model.Device{Key: "docker:localhost", Name: "docker-desktop", Host: model.Ptr("127.0.0.1")}
 	sources := []Source{
-		{IntegrationID: 1, Online: true, Devices: []model.Device{router}},
-		{IntegrationID: 8, Online: true, Devices: []model.Device{{Key: "docker:127.0.0.1", Name: "vps1", Host: model.Ptr("127.0.0.1")}}},
-		{IntegrationID: 9, Online: true, Devices: []model.Device{{Key: "docker:127.0.0.1", Name: "vps2", Host: model.Ptr("127.0.0.1")}}},
+		{IntegrationID: 1, Online: true, Devices: []model.Device{router, scan}},
+		{IntegrationID: 8, Online: true, Devices: []model.Device{pihole}},
+		{IntegrationID: 9, Online: true, Devices: []model.Device{docker}},
 	}
-	for _, name := range []string{"server1", ""} { // another name, or none known
-		topo := BuildWith(sources, Options{Self: []string{"192.168.1.100"}, SelfName: name})
-		for _, id := range []string{"dev:8:docker:127.0.0.1", "dev:9:docker:127.0.0.1"} {
-			n := nodeByID(topo, id)
-			if n == nil {
-				t.Fatalf("self %q: %s merged away", name, id)
-			}
-			if n.IP != "127.0.0.1" || n.MAC != "" {
-				t.Fatalf("self %q: %s took Omini's machine: %+v", name, id, n)
-			}
+	topo := BuildWith(sources, Options{Self: []string{"192.168.1.100"}})
+	n := nodeByID(topo, "dev:"+mac)
+	if n == nil || len(n.Reports) != 3 {
+		t.Fatalf("Omini's machine is one node with the scan's, Pi-hole's and Docker's reports: %+v", n)
+	}
+	for _, id := range []string{"dev:8:pihole", "dev:9:docker:localhost"} {
+		if nodeByID(topo, id) != nil {
+			t.Fatalf("%s stands apart from Omini's machine", id)
 		}
+	}
+
+	// Omini's machine not seen (Omini in a container network): the two
+	// devices are still one machine, at 127.0.0.1.
+	topo = BuildWith(sources[1:], Options{Self: []string{"172.18.0.5"}})
+	if len(topo.Nodes) != 1 || topo.Nodes[0].IP != "127.0.0.1" || len(topo.Nodes[0].Reports) != 2 {
+		t.Fatalf("two devices reached at 127.0.0.1 are one node: %+v", topo.Nodes)
+	}
+}
+
+// A neighbor that names its other end by remote_key, and whose key names no
+// device of its integration (a network the plugin filtered out), links to
+// nothing: never to another device that shares its name, never to a new
+// unmanaged node called "bridge".
+func TestUnknownRemoteKeyLinksNothing(t *testing.T) {
+	other := model.Device{Key: "aa:bb:cc:00:00:09", Name: "bridge", Host: model.Ptr("192.0.2.9")}
+	ct := model.Device{
+		Key: "docker:192.0.2.5:app", Name: "app", Container: &model.Container{Name: model.Ptr("app")},
+		Neighbors: []model.Neighbor{linkTo("bridge", "bridge", "docker:192.0.2.5:net:bridge")},
+	}
+	topo := Build([]Source{
+		{IntegrationID: 1, Online: true, Devices: []model.Device{other}},
+		{IntegrationID: 8, Online: true, Devices: []model.Device{ct}},
+	})
+	if len(topo.Edges) != 0 {
+		t.Fatalf("a link to a key that names nothing: %+v", topo.Edges)
+	}
+	for _, n := range topo.Nodes {
+		if n.Kind == KindUnmanaged {
+			t.Fatalf("an unmanaged node for a missing key: %+v", n)
+		}
+	}
+	// Its MAC or address still find the device (not by name).
+	nb := linkTo("eth0", "bridge", "docker:192.0.2.5:gone")
+	nb.RemoteIP = model.Ptr("192.0.2.9")
+	ct.Neighbors = []model.Neighbor{nb}
+	topo = Build([]Source{
+		{IntegrationID: 1, Online: true, Devices: []model.Device{other}},
+		{IntegrationID: 8, Online: true, Devices: []model.Device{ct}},
+	})
+	if len(topo.Edges) != 1 {
+		t.Fatalf("a missing key with an address known: %+v", topo.Edges)
 	}
 }
 

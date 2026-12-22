@@ -791,7 +791,7 @@ class Neighbor(BaseModel):
     remote_platform: str | None = None
     remote_key: str | None = None
     """
-    The key of another device the same integration reports, at the other end of a link it declares (protocol "other"): found by that key first, then by MAC, address and name. Two devices of one integration may share a name (a container network named "bridge" on every host).
+    The key of another device the same integration reports, at the other end of a link it declares (protocol "other"): found by that key first, then by MAC and address, never by name: two devices of one integration may share a name (a container network named "bridge" on every host). A key that names none of its devices (and no MAC or address that does) links nothing.
     """
     capabilities: (
         list[

@@ -255,10 +255,11 @@ type builder struct {
 	// remote_key); reportedBy is the integration of each device record.
 	byKey      map[deviceRef]string
 	reportedBy map[*model.Device]int64
-	// self: the addresses of the machine Omini runs on (Options.Self), and
-	// its host name (Options.SelfName).
-	self     []string
-	selfName string
+	// self: the addresses of the machine Omini runs on (Options.Self).
+	self []string
+	// local: the node of the devices integrations reach on a loopback
+	// address: all of them are the machine Omini runs on, one node.
+	local string
 }
 
 // deviceRef is a device as its integration names it: by its key.
@@ -285,16 +286,11 @@ type Options struct {
 	// access point's list, a switch port of its own): a phone missing from its
 	// access point's list for a round is not taken for one on a cable.
 	Attached map[model.MACAddress]Attachment
-	// Self holds the addresses of the machine Omini runs on. A device an
+	// Self holds the addresses of the machine Omini runs on. Every device an
 	// integration reaches at a loopback address (a local API, a socket proxy
-	// on 127.0.0.1) is that machine: it takes the one of these addresses the
-	// network sees, and so joins that machine's node, when it carries that
-	// machine's host name (SelfName).
+	// on 127.0.0.1) is that machine: they are one node, which takes the one
+	// of these addresses the network sees and so joins that machine's node.
 	Self []string
-	// SelfName is the host name of the machine Omini runs on (os.Hostname).
-	// A device at a loopback address with another name (a tunnel or a shim
-	// on 127.0.0.1 to another machine) stays a node of its own.
-	SelfName string
 }
 
 func Build(sources []Source) Topology { return BuildWith(sources, Options{}) }
@@ -329,7 +325,7 @@ func BuildWith(sources []Source, opts Options) Topology {
 			b.addManaged(src, &src.Devices[i])
 		}
 	}
-	b.self, b.selfName = opts.Self, opts.SelfName
+	b.self = opts.Self
 	b.adoptMACs(sources)
 	b.followMovedAddresses(sources)
 	b.mergeReports()
@@ -413,6 +409,16 @@ func (b *builder) addManaged(src Source, d *model.Device) {
 			return
 		}
 	}
+	// Every device reached on a loopback address is the machine Omini runs
+	// on: Pi-hole and Docker both read through 127.0.0.1 are one machine.
+	if id := b.local; id != "" && onLoopback(d) && b.nodes[id] != nil {
+		n := b.nodes[id]
+		n.Online = n.Online || src.Online
+		b.sources[id] = append(b.sources[id], d)
+		n.Reports = append(n.Reports, Report{IntegrationID: src.IntegrationID, Device: d})
+		b.index(id, d, macs)
+		return
+	}
 	// Without MACs, a device with the address of one already on the map is
 	// that device (e.g. a scan that could not read MACs).
 	if len(macs) == 0 && d.Host != nil {
@@ -454,6 +460,16 @@ func (b *builder) addManaged(src Source, d *model.Device) {
 	b.nodes[id] = n
 	b.sources[id] = []*model.Device{d}
 	b.index(id, d, macs)
+	if onLoopback(d) {
+		b.local = id
+	}
+}
+
+// onLoopback: the integration reached the device at a loopback address, so
+// it runs on the machine Omini runs on.
+func onLoopback(d *model.Device) bool {
+	a, err := netip.ParseAddr(model.Deref(d.Host))
+	return err == nil && a.IsLoopback()
 }
 
 // adoptMACs gives a device reported without any MAC (e.g. a Proxmox host: its
@@ -520,16 +536,13 @@ func (b *builder) adoptMACs(sources []Source) {
 	}
 }
 
-// reachedLocally gives a device reported at a loopback address the address of
-// the machine Omini runs on that the network sees (a lease, a scan, ARP):
-// the integration reached that machine. Only a device named like that
-// machine is it (a Docker host's name is its host name): a tunnel or a shim
-// on 127.0.0.1 to another machine stays apart. Without an address seen
-// (Omini in a container with a network of its own) it keeps its loopback
-// address.
+// reachedLocally gives the node of the devices reported at a loopback address
+// the address of the machine Omini runs on that the network sees (a lease, a
+// scan, ARP): the integrations reached that machine, so the node merges with
+// it by its MAC. Without an address seen (Omini in a container with a network
+// of its own) it keeps its loopback address.
 func (b *builder) reachedLocally(n *Node, seen map[string]model.MACAddress) {
-	a, err := netip.ParseAddr(n.IP)
-	if err != nil || !a.IsLoopback() || !sameHostName(n.Device.Name, b.selfName) {
+	if a, err := netip.ParseAddr(n.IP); err != nil || !a.IsLoopback() {
 		return
 	}
 	for _, ip := range b.self {
@@ -541,16 +554,6 @@ func (b *builder) reachedLocally(n *Node, seen map[string]model.MACAddress) {
 		n.Device, n.IP = &d, ip
 		return
 	}
-}
-
-// sameHostName: two host names name the same machine, compared by their short
-// name ("Server1.lan" is "server1"). An empty one names none.
-func sameHostName(a, b string) bool {
-	short := func(s string) string {
-		s, _, _ = strings.Cut(strings.TrimSpace(s), ".")
-		return strings.ToLower(s)
-	}
-	return short(a) != "" && short(a) == short(b)
 }
 
 func (b *builder) index(id string, d *model.Device, macs []model.MACAddress) {
@@ -628,10 +631,12 @@ func richness(d *model.Device) int {
 
 // lookup finds the node at the other end of a neighbor that integration
 // reported: by the key of one of its own devices first, then by MAC, address
-// and name.
+// and name. One whose key names none of them (a network filtered out) is
+// found by MAC or address only: its name ("bridge") is no one else's.
 func (b *builder) lookup(integration int64, nb *model.Neighbor) string {
-	if k := model.Deref(nb.RemoteKey); k != "" {
-		if id, ok := b.byKey[deviceRef{integration, k}]; ok {
+	keyed := model.Deref(nb.RemoteKey) != ""
+	if keyed {
+		if id, ok := b.byKey[deviceRef{integration, *nb.RemoteKey}]; ok {
 			return id
 		}
 	}
@@ -645,7 +650,7 @@ func (b *builder) lookup(integration int64, nb *model.Neighbor) string {
 			return id
 		}
 	}
-	if nb.RemoteName != nil {
+	if nb.RemoteName != nil && !keyed {
 		name := strings.ToLower(*nb.RemoteName)
 		if id, ok := b.byName[name]; ok {
 			return id
@@ -669,7 +674,9 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 	for i := range d.Neighbors {
 		nb := &d.Neighbors[i]
 		target := b.lookup(b.reportedBy[d], nb)
-		if target == "" {
+		if target == "" && model.Deref(nb.RemoteKey) == "" {
+			// A link to one of the integration's own devices that is not
+			// there (filtered out, gone) links nothing: no "bridge" node.
 			target = b.addUnmanaged(nb)
 		}
 		if target == "" || target == id {

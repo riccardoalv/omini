@@ -35,7 +35,9 @@ func IsIPv6(s string) bool {
 
 // mergeable: an address that tells which machine it is: anything but an
 // IPv6 link-local address or a loopback one (every machine has 127.0.0.1:
-// two devices reached there are not one machine for it).
+// a neighbor or an address list at 127.0.0.1 names no machine on the map).
+// The devices integrations reach at a loopback address are merged apart
+// from this: they are all the machine Omini runs on (see onLoopback).
 func mergeable(ip string) bool {
 	if ip == "" {
 		return false
