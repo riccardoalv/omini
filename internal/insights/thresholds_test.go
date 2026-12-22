@@ -3,6 +3,7 @@ package insights
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/riccardoalv/omini/internal/model"
 	"github.com/riccardoalv/omini/internal/topology"
@@ -108,7 +109,9 @@ func TestThresholdsMoveTheOtherRules(t *testing.T) {
 		DiskWarnPct: 70, DiskCritPct: 75, CPUWarnPct: 60, CPUCritPct: 90,
 		CPUTempWarnC: 50, CPUTempCritC: 60, SlowUplinkMbps: 2500,
 	}
-	got = byRule(Evaluate(Input{Topology: topo, Thresholds: &th}))
+	now := time.Now()
+	busy := History{HighCPU: map[string]time.Time{"dev:nas": now.Add(-CPUHighFor)}}
+	got = byRule(Evaluate(Input{Topology: topo, Thresholds: &th, Now: now, History: busy}))
 	for _, r := range rules {
 		if len(got[r]) != 1 {
 			t.Fatalf("lowered: %s: %+v", r, got[r])

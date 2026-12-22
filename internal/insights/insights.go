@@ -35,6 +35,10 @@ const (
 	SaturatedRatio  = 0.8
 	SlowUplinkMbps  = 1000
 	NewDeviceWindow = 24 * time.Hour
+	// CPUHighFor is how long the CPU must stay above CPUWarnPct to alert: a
+	// reading is one instant, and a router reloading a service peaks for
+	// seconds.
+	CPUHighFor = 5 * time.Minute
 )
 
 // Insight is one finding. Key identifies it across runs (rule + subject), so
@@ -436,7 +440,8 @@ func highCPU(in Input, _ index) []Insight {
 	th := in.thresholds()
 	var out []Insight
 	for _, n := range devices(in) {
-		if c := n.Device.CPUPct; n.Online && c != nil && *c > th.CPUWarnPct {
+		since, ok := in.History.HighCPU[n.ID]
+		if c := n.Device.CPUPct; n.Online && c != nil && *c > th.CPUWarnPct && ok && in.Now.Sub(since) >= CPUHighFor {
 			sev := Warning
 			if *c >= th.CPUCritPct {
 				sev = Critical
