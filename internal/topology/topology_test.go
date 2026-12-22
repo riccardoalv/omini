@@ -1215,3 +1215,115 @@ func TestClientLabelFromDNSReservationAndLeases(t *testing.T) {
 		}
 	}
 }
+
+// A host on another site (a VPS) names the address of the router's end of the
+// tunnel it is reached through: it hangs under that router, on the tunnel's
+// interface. A link naming the router's main address says nothing about the
+// port.
+func TestReachedThroughATunnelInterface(t *testing.T) {
+	router := model.Device{
+		Key: "aa:bb:cc:00:00:01", Name: "gw", Role: model.Ptr(model.DeviceRoleRouter), Host: model.Ptr("192.168.1.1"),
+		IPs: []string{"10.99.0.2", "192.168.1.1"},
+		Interfaces: []model.Interface{
+			{Name: "bridge", IPs: []string{"192.168.1.1/24"}},
+			{Name: "wg-vps1", IPs: []string{"10.99.0.2/24"}},
+		},
+	}
+	vps := func(remoteIP string) model.Device {
+		return model.Device{
+			Key: "vps1", Name: "vps1", Host: model.Ptr("10.99.0.1"), IPs: []string{"10.99.0.1"},
+			Neighbors: []model.Neighbor{{
+				LocalPort: "tunnel", Protocol: model.Ptr(model.NeighborProtocolOther), RemoteIP: model.Ptr(remoteIP),
+			}},
+		}
+	}
+	const gw, host = "dev:aa:bb:cc:00:00:01", "dev:2:vps1"
+	for remoteIP, want := range map[string]string{"10.99.0.2": "wg-vps1", "192.168.1.1": ""} {
+		topo := topology.Build([]topology.Source{
+			{IntegrationID: 1, Online: true, Devices: []model.Device{router}},
+			{IntegrationID: 2, Online: true, Devices: []model.Device{vps(remoteIP)}},
+		})
+		var link *topology.Edge
+		for i, e := range topo.Edges {
+			if e.Source == gw && e.Target == host {
+				link = &topo.Edges[i]
+			}
+		}
+		if link == nil {
+			t.Fatalf("%s: the VPS does not hang below the router: %+v", remoteIP, topo.Edges)
+		}
+		if link.SourcePort != want || link.TargetPort != "tunnel" {
+			t.Fatalf("%s: router port %q, host port %q; want %q, tunnel", remoteIP, link.SourcePort, link.TargetPort, want)
+		}
+	}
+}
+
+// When the router is known by a DNS name, its first address is its main one: a
+// declared link naming it says nothing about the port, one naming the tunnel's
+// end is on that interface.
+func TestReachedThroughATunnelInterfaceHostByName(t *testing.T) {
+	router := model.Device{
+		Key: "aa:bb:cc:00:00:01", Name: "gw", Role: model.Ptr(model.DeviceRoleRouter), Host: model.Ptr("gw.lan"),
+		IPs: []string{"192.168.1.1", "10.99.0.2"},
+		Interfaces: []model.Interface{
+			{Name: "bridge", IPs: []string{"192.168.1.1/24"}},
+			{Name: "wg-vps1", IPs: []string{"10.99.0.2/24"}},
+		},
+	}
+	for remoteIP, want := range map[string]string{"10.99.0.2": "wg-vps1", "192.168.1.1": ""} {
+		vps := model.Device{
+			Key: "vps1", Name: "vps1", Host: model.Ptr("10.99.0.1"), IPs: []string{"10.99.0.1"},
+			Neighbors: []model.Neighbor{{
+				LocalPort: "tunnel", Protocol: model.Ptr(model.NeighborProtocolOther), RemoteIP: model.Ptr(remoteIP),
+			}},
+		}
+		topo := topology.Build([]topology.Source{
+			{IntegrationID: 1, Online: true, Devices: []model.Device{router}},
+			{IntegrationID: 2, Online: true, Devices: []model.Device{vps}},
+		})
+		port, ok := routerPort(topo, "dev:aa:bb:cc:00:00:01", "dev:2:vps1")
+		if !ok || port != want {
+			t.Fatalf("%s: router port %q (linked %v), want %q", remoteIP, port, ok, want)
+		}
+	}
+}
+
+// Only a declared link is put on an interface by its address: an LLDP neighbor
+// without a port, naming a VLAN interface's address, stays without a port.
+func TestLLDPNeighborWithoutPortStaysWithoutPort(t *testing.T) {
+	router := model.Device{
+		Key: "aa:bb:cc:00:00:01", Name: "gw", Role: model.Ptr(model.DeviceRoleRouter), Host: model.Ptr("192.168.1.1"),
+		IPs: []string{"192.168.1.1", "10.10.0.1"},
+		Interfaces: []model.Interface{
+			{Name: "bridge", IPs: []string{"192.168.1.1/24"}},
+			{Name: "vlan10", IPs: []string{"10.10.0.1/24"}},
+		},
+	}
+	sw := model.Device{
+		Key: "aa:bb:cc:00:00:02", Name: "sw", Role: model.Ptr(model.DeviceRoleSwitch), Host: model.Ptr("192.168.1.2"),
+		Neighbors: []model.Neighbor{{
+			LocalPort: "ge-1", Protocol: model.Ptr(model.NeighborProtocolLldp), RemoteIP: model.Ptr("10.10.0.1"),
+		}},
+	}
+	topo := topology.Build([]topology.Source{
+		{IntegrationID: 1, Online: true, Devices: []model.Device{router}},
+		{IntegrationID: 2, Online: true, Devices: []model.Device{sw}},
+	})
+	port, ok := routerPort(topo, "dev:aa:bb:cc:00:00:01", "dev:aa:bb:cc:00:00:02")
+	if !ok || port != "" {
+		t.Fatalf("router port %q (linked %v), want none", port, ok)
+	}
+}
+
+// routerPort is the port on a's side of the link between a and b.
+func routerPort(topo topology.Topology, a, b string) (string, bool) {
+	for _, e := range topo.Edges {
+		switch {
+		case e.Source == a && e.Target == b:
+			return e.SourcePort, true
+		case e.Source == b && e.Target == a:
+			return e.TargetPort, true
+		}
+	}
+	return "", false
+}

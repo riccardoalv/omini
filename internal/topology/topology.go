@@ -619,6 +619,11 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 			}
 		}
 		remotePort := model.Deref(nb.RemotePort)
+		// A declared link naming one interface's address is on that interface
+		// (LLDP, CDP and MNDP name their port, or nothing is known of it).
+		if remotePort == "" && nb.RemoteIP != nil && model.Deref(nb.Protocol) == model.NeighborProtocolOther {
+			remotePort = b.interfaceWithIP(target, *nb.RemoteIP)
+		}
 		b.addEdge(id, nb.LocalPort, target, remotePort, EdgeLLDP, portSpeed(d, nb.LocalPort))
 		if model.Deref(nb.Protocol) == model.NeighborProtocolOther {
 			b.hangsBy[edgeKey(id, target)] = id
@@ -628,6 +633,53 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 			b.uplinks[portKey{target, remotePort}] = id
 		}
 	}
+}
+
+// interfaceWithIP is the interface of a device that holds ip, when ip is not
+// its main address: a neighbor that names a router's end of a tunnel
+// (wg-vps1's 10.99.0.2) is on that interface; one that names the device by
+// its main address says nothing about the port. "" when none or several.
+func (b *builder) interfaceWithIP(id, ip string) string {
+	want, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ""
+	}
+	found := ""
+	for _, d := range b.sources[id] {
+		if mainAddr(d) == want {
+			return ""
+		}
+		for _, i := range d.Interfaces {
+			for _, s := range i.IPs {
+				a, err := netip.ParseAddr(s)
+				if p, perr := netip.ParsePrefix(s); perr == nil {
+					a, err = p.Addr(), nil
+				}
+				if err != nil || a != want {
+					continue
+				}
+				if found != "" && found != i.Name {
+					return ""
+				}
+				found = i.Name
+			}
+		}
+	}
+	return found
+}
+
+// mainAddr is the address a device is known by: its host when that is an
+// address, else (a DNS name, or none) the first of its addresses.
+func mainAddr(d *model.Device) netip.Addr {
+	if a, err := netip.ParseAddr(model.Deref(d.Host)); err == nil {
+		return a
+	}
+	if len(d.IPs) > 0 {
+		if a, err := netip.ParseAddr(d.IPs[0]); err == nil {
+			return a
+		}
+	}
+	return netip.Addr{}
 }
 
 // isPhone: the neighbor announces itself as a telephone (LLDP capabilities)
