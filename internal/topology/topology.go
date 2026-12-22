@@ -100,7 +100,7 @@ type Node struct {
 	Band          string                 `json:"band,omitempty"`        // Wi-Fi clients: 2.4ghz, 5ghz, 6ghz
 	LinkMbps      float64                `json:"link_mbps,omitempty"`   // Wi-Fi clients: link rate, when the AP reports it
 	Flow          *Rate                  `json:"flow,omitempty"`        // Wi-Fi clients: current traffic (rx = download), as the AP measures it
-	MACCount      int                    `json:"mac_count,omitempty"`   // segments: MACs seen behind the port
+	MACCount      int                    `json:"mac_count,omitempty"`   // segments (and the switch drawn in one's place): MACs seen behind the port
 	Device        *model.Device          `json:"device,omitempty"`      // managed devices: full collected data
 	WAN           *WANLink               `json:"wan,omitempty"`         // WAN nodes: the uplink
 	PortLabels    map[string]string      `json:"port_labels,omitempty"` // the user's port descriptions
@@ -1534,14 +1534,16 @@ func (b *builder) placeCollected(
 				n.ParentID, n.Port, kind = phone, "", EdgeInferred
 			} else if uplink {
 				// Only seen towards other infrastructure: the client is behind it —
-				// unless that device lists its clients without this one: then both
-				// hang from an unmanaged switch on that port.
+				// unless that device lists its clients without this one, or is an
+				// end device that forwards no one's traffic (a printer read over
+				// SNMP): then both hang from an unmanaged switch on that port.
 				if behind := b.nodes[b.uplinks[port]]; behind != nil &&
 					(behind.Kind == KindUnmanaged || len(behind.Device.Fdb) == 0) {
-					if b.listsClients(behind.ID) && !b.isClientOf(behind.ID, m) {
+					lists := b.listsClients(behind.ID)
+					if (lists && !b.isClientOf(behind.ID, m)) || b.endDevice(behind) {
 						// Only that MAC table vouches for it (no ARP, no scan): a
 						// stale entry, or something the AP itself does not see.
-						if _, inARP := b.neighborOf(arp, m); !inARP && !scanned {
+						if _, inARP := b.neighborOf(arp, m); lists && !inARP && !scanned {
 							continue
 						}
 						b.beside[port] = append(b.beside[port], n.ID)
@@ -1720,6 +1722,37 @@ func (b *builder) listsClients(id string) bool {
 		}
 	}
 	return false
+}
+
+// endTypes are the device types that never carry anyone else's traffic. A
+// computer, server, hypervisor or NAS may run VMs or bridge, an IP phone has
+// a PC port, and an unknown type proves nothing.
+var endTypes = []string{
+	classify.Printer, classify.Printer3D, classify.Camera, classify.TV, classify.MediaPlayer,
+	classify.Speaker, classify.SmartHome, classify.Appliance, classify.AirConditioner,
+	classify.SolarInverter, classify.GameConsole, classify.UPS, classify.Phone, classify.Tablet,
+	classify.Wearable,
+}
+
+// endDevice tells a device read by an integration that positively carries no
+// one else's traffic: no role from its integration (role unknown also covers
+// hypervisors, appliances and bridged modems, so it is not enough), no client
+// list of its own, and classified as an end device (a printer, a camera, a
+// TV...) from what is known about it. What shares its switch port is beside
+// it, not behind it.
+func (b *builder) endDevice(n *Node) bool {
+	if n.Kind != KindDevice || n.Role != string(model.DeviceRoleUnknown) || b.listsClients(n.ID) {
+		return false
+	}
+	vendor := n.Vendor
+	if vendor == "" && n.Device != nil && len(n.Device.MACs) > 0 {
+		vendor = oui.Lookup(string(n.Device.MACs[0]))
+	}
+	typ := classify.Classify(classify.Input{
+		Kind: string(n.Kind), Vendor: vendor, Model: n.Model, Hostname: firstNonEmpty(n.Hostname, n.Label),
+		OS: n.ReportedOS, OpenPorts: n.OpenPorts, Services: n.Services, Titles: n.Titles, Banners: n.Banners,
+	}).Type
+	return slices.Contains(endTypes, typ)
 }
 
 func (b *builder) isClientOf(id string, m model.MACAddress) bool {

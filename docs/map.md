@@ -106,9 +106,20 @@ nodes, link labels and areas they do not belong to.
 | Wi-Fi network | A small node between an access point and its clients, one per network and band ("IOT · 2.4 GHz"), its icon colored by band. Click it to fold or unfold its clients. It has no panel |
 | App | A self-hosted app found on a device (Jellyfin, Grafana...), one per app, under the machine that runs it, with the container that serves it (see [Apps and containers](#apps-and-containers)) |
 | Container network | A virtual network inside a host (a Docker network), under that host, with the containers on it below. Its panel shows its driver, whether it is internal (its containers reach only each other), its subnets and its scope (see [Apps and containers](#apps-and-containers)) |
-| Unmanaged | A device announced by LLDP that no integration reads |
-| Unmanaged segment | Several devices behind one switch port with nothing integrated there: probably a small switch, a consumer access point or a hypervisor |
+| Unmanaged | A network device no integration reads: announced by LLDP, or the one switch among an unmanaged segment's devices (by its type, the classifier's or yours), which then takes the segment's place |
+| Unmanaged segment | Several devices behind one switch port with nothing integrated there (or only an end device such as a printer): probably a small switch, a consumer access point or a hypervisor |
 | Bubble | Folded children: "12 clients", or an area's name. Click it to unfold |
+
+**A segment drawn as its switch.** When exactly one online device among an
+unmanaged segment's devices is a switch (by the classifier, or because you
+set its type to switch), that switch takes the segment's place on the port,
+as an unmanaged device, and the others hang below it; the device list and
+the "Likely unmanaged switch" alert follow it. A name or "hidden" you gave
+the segment does not carry over to the switch: name or hide the switch
+itself. The switch Omini identifies is the one it can see: a dumb switch
+without a MAC address of its own (most of them) in front of it stays
+invisible, so what is drawn below the identified switch may really hang from
+that one.
 
 Marks on a node:
 
