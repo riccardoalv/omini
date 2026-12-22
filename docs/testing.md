@@ -62,7 +62,9 @@ checking:
 
 1. **Settings → About → Download diagnostics.** The file is what Omini
    collected and drew, anonymized: MACs keep only their vendor part; names,
-   SSIDs, serial numbers and public addresses are replaced; private IPv4
+   SSIDs, serial numbers, host names, interface names that are not generic,
+   private container images and public and IPv6 addresses are replaced
+   wherever they appear (also inside labels and port names); private IPv4
    addresses stay; passwords, integration settings and configuration backups
    are left out. Look it over before sharing it.
 2. Open an issue: [a bug](https://github.com/riccardoalv/omini/issues/new?template=bug_report.yml),

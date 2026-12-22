@@ -1028,3 +1028,29 @@ for many devices at once.
   public IPv4 and every IPv6 address become stable placeholders; passwords,
   integration settings, layout and configuration backups are left out. The
   user looks it over before attaching it.
+  - **By value, not by field** (maintainer, 2026-12-22, issue #63): a tester
+    found an SSID inside Wi-Fi port labels ("<ssid> · 2.4 GHz"), the IPv6
+    prefix in its network form, scanned host names (people's names, the
+    owner's domain, `Sonos-<12 hex>`), `wg-<server>` interfaces and a private
+    registry's image in a v1.11.1 file. So every sensitive value found
+    anywhere (names, SSIDs, host names and their first label and domain,
+    serials, users, domains, MACs, also as 12 hex digits and, next to a
+    separator, their last 6) is replaced wherever it appears, inside any
+    string or map key, by the same placeholder; longer values first, short
+    ones (under 5 characters) only as whole words. Generic values stay: a
+    name made of generic words ("Guest", "Router", a vendor or model found in
+    the file) is no secret, and vendors, models, types and enum values are
+    never touched.
+  - **IPv6** is mapped part by part so hosts and networks still line up: the
+    first 48 bits become `2001:db8:N` (`fd00:0:N` for a ULA; link-local
+    stays `fe80::`), the subnet ID stays, an interface ID above `::ffff` (a
+    MAC or random) becomes `a000::N`; small ones (`::1`) and a network's
+    zero stay.
+  - **Interface names** stay when every word is generic (ether1, eth0,
+    wlan0, enp3s0, ens18, br-lan, bridge, docker0, vlan10, wg0, lo,
+    sfp-sfpplus1, Gi1/0/1, Port 3, "<ssid placeholder> · 5 GHz"); any other
+    (`wg-<server>`) becomes `iface-N`. VLAN names stay as before.
+  - **Containers**: an image from Docker Hub (no registry host: `nginx:1.27`,
+    `grafana/grafana`) stays; any other registry's repository becomes
+    `image-N` (the tag stays), also inside `os_version`; stacks become
+    `stack-N`.

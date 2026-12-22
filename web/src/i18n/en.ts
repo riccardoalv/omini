@@ -1412,7 +1412,7 @@ export default {
     version: 'Version {v}',
     feedback: {
       title: 'Report a problem or give feedback',
-      hint: 'The diagnostics file is what Omini sees of your network, anonymized (MACs keep only their vendor part; names, SSIDs, serials and public addresses are replaced; passwords and settings are left out). Look it over, then attach it to the issue.',
+      hint: 'The diagnostics file is what Omini sees of your network, anonymized (MACs keep only their vendor part; names, SSIDs, serials, host names, private images and public and IPv6 addresses are replaced wherever they appear; passwords and settings are left out). Look it over, then attach it to the issue.',
       diagnostics: 'Download diagnostics',
       report: 'Open an issue',
     },

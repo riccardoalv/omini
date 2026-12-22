@@ -1592,7 +1592,7 @@ const ptBR: typeof en = {
     version: 'Versão {v}',
     feedback: {
       title: 'Relatar um problema ou dar sua opinião',
-      hint: 'O arquivo de diagnóstico é o que o Omini vê da sua rede, anonimizado (os MACs mantêm só a parte do fabricante; nomes, SSIDs, números de série e endereços públicos são trocados; senhas e configurações ficam de fora). Confira o arquivo e anexe-o à issue.',
+      hint: 'O arquivo de diagnóstico é o que o Omini vê da sua rede, anonimizado (os MACs mantêm só a parte do fabricante; nomes, SSIDs, números de série, nomes de host, imagens privadas e endereços públicos e IPv6 são trocados onde quer que apareçam; senhas e configurações ficam de fora). Confira o arquivo e anexe-o à issue.',
       diagnostics: 'Baixar diagnóstico',
       report: 'Abrir uma issue',
     },
