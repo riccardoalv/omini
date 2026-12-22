@@ -733,11 +733,13 @@ export default {
       high_memory: { title: 'Memory almost full on {node}', detail: 'Memory at {pct}%.' },
       slow_uplink: {
         title: 'Slow uplink to {node}',
-        detail: 'The link from {from} ({port}) runs at {speed}: below 1 Gbps.',
+        detail: 'The link from {from} ({port}) runs at {speed}: below {limit}.',
       },
       interface_errors: {
         title: 'Errors on {iface} of {node}',
         detail:
+          '{per_min} errors a minute in the last round ({rx_errors} receive, {tx_errors} transmit); the limit is {limit}.',
+        detailCount:
           '{rx_errors} receive and {tx_errors} transmit errors in the last poll: check the cable or transceiver.',
       },
       weak_wifi: {
@@ -910,8 +912,10 @@ export default {
       hot_cpu: 'Check the fans and the airflow around it.',
       high_cpu: 'It has stayed high for minutes: see which process uses it on the device itself.',
       high_memory: 'See what uses the memory; a cache that frees itself is not a problem.',
-      slow_uplink: 'Check the cable (all 8 wires) and both ports: they should reach 1 Gbps.',
+      slow_uplink: 'Check the cable (all 8 wires) and both ports: they should reach {limit}.',
       interface_errors: 'Usually a bad cable or connector: replace the cable first.',
+      interface_errors_radio:
+        'Usually interference or a weak signal: look for other networks on its channel and for clients far from it.',
       weak_wifi: 'Move it closer to the access point, or add one near it.',
       saturated_link: 'The link is full: find who uses it in Flows, or upgrade the link.',
       unmanaged_switch: 'Several devices behind one port: a small switch or hub is there.',
@@ -1317,6 +1321,10 @@ export default {
       general: { title: 'General', hint: 'Theme and language' },
       map: { title: 'Map', hint: 'How the map groups clients and keeps those that left' },
       changes: { title: 'Changes', hint: 'What Omini may change on your devices' },
+      alerts: {
+        title: 'Alert thresholds',
+        hint: 'When errors, signal, disk, CPU and uplinks alert',
+      },
       notifications: {
         title: 'Notifications',
         hint: 'Telegram, e-mail, Slack, Discord, ntfy, webhook',
@@ -1334,6 +1342,38 @@ export default {
     map: 'Map',
     collapseThreshold: 'Group clients when there are more than',
     collapseHint: 'Applies per access point, switch or segment.',
+    thresholds: {
+      wiredErrors: 'Errors on a wired port',
+      wiredErrorsHint:
+        'A healthy cable counts none: a few a minute is usually a bad cable or connector. 0 never alerts.',
+      wifiErrors: 'Errors on a Wi-Fi radio',
+      wifiErrorsHint:
+        'A busy radio always counts some frames it could not read (neighbors, interference). 0 never alerts.',
+      weakSignal: 'Weak Wi-Fi signal below',
+      weakSignalHint: 'A client farther away than this from its access point.',
+      disk: 'Disk almost full from',
+      diskHint: 'Use of a disk or filesystem.',
+      cpu: 'High CPU above',
+      cpuHint: 'CPU use of an online device, above it in every reading for 5 minutes.',
+      cpuTemp: 'Hot CPU from',
+      cpuTempHint: 'The hottest CPU temperature sensor.',
+      slowUplink: 'Slow uplink below',
+      slowUplinkHint:
+        'A wired link between two network devices (switches, access points, routers).',
+      warning: 'Warning',
+      critical: 'Critical',
+      default: 'Default: {value} {unit}',
+      units: { perMin: 'errors/min', dbm: 'dBm', pct: '%', celsius: '°C' },
+      applies: 'Alerts use them from the next round.',
+      saved: 'Saved.',
+      reset: 'Reset to defaults',
+      errors: {
+        range: '{setting}: from {min} to {max}.',
+        integer: '{setting}: a whole number.',
+        order: '{setting}: the warning must be below the critical level.',
+        invalid: 'A value was refused: check them and save again.',
+      },
+    },
     retention: {
       offlineVisible: 'Offline devices stay on the map for',
       offlineVisibleHint:

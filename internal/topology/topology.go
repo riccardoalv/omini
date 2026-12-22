@@ -59,9 +59,13 @@ const SegmentMinMACs = 3
 type Rate struct {
 	RxBps uint64 `json:"rx_bps"`
 	TxBps uint64 `json:"tx_bps"`
-	// Errors counted during the same interval.
+	// Errors counted during the interval (see IntervalS).
 	RxErrors uint64 `json:"rx_errors,omitempty"`
 	TxErrors uint64 `json:"tx_errors,omitempty"`
+	// IntervalS is the time the errors were counted over, in seconds: the
+	// last round (with a refresh run seconds before it: rounds that short are
+	// not judged alone).
+	IntervalS float64 `json:"interval_s,omitempty"`
 }
 
 // WANLink describes an internet uplink: the router's WAN interface, the

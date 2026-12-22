@@ -126,6 +126,8 @@ func (s *Server) Handler() http.Handler {
 	private.HandleFunc("GET /api/nodes/{id}/changes", s.configChanges)
 	private.HandleFunc("GET /api/change-settings", s.changeSettings)
 	private.HandleFunc("PUT /api/change-settings", s.setChangeSettings)
+	private.HandleFunc("GET /api/alert-thresholds", s.alertThresholds)
+	private.HandleFunc("PUT /api/alert-thresholds", s.setAlertThresholds)
 	private.HandleFunc("GET /api/map-settings", s.mapSettings)
 	private.HandleFunc("PUT /api/map-settings", s.setMapSettings)
 	private.HandleFunc("GET /api/alerts", s.alerts)

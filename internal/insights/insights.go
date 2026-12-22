@@ -21,7 +21,8 @@ const (
 	Info     = "info"
 )
 
-// Thresholds of the rules.
+// Thresholds of the rules. Those in Thresholds are the defaults the user
+// may change (Input.Thresholds); the others are fixed.
 const (
 	DiskWarnPct     = 80.0
 	DiskCritPct     = 90.0
@@ -105,6 +106,8 @@ type Input struct {
 	// Moved: failing integrations whose device answers at another address
 	// now (DHCP gave it another one), by integration id.
 	Moved map[int64]Moved
+	// Thresholds the user set (nil: DefaultThresholds).
+	Thresholds *Thresholds
 	// Open are the keys of the alerts already open before this evaluation.
 	Open map[string]bool
 }
@@ -404,6 +407,7 @@ func updatePending(in Input, _ index) []Insight {
 }
 
 func diskFull(in Input, _ index) []Insight {
+	th := in.thresholds()
 	var out []Insight
 	for _, n := range devices(in) {
 		for _, s := range n.Device.Storage {
@@ -413,9 +417,9 @@ func diskFull(in Input, _ index) []Insight {
 			pct := float64(*s.UsedBytes) * 100 / float64(*s.TotalBytes)
 			sev := ""
 			switch {
-			case pct >= DiskCritPct:
+			case pct >= th.DiskCritPct:
 				sev = Critical
-			case pct >= DiskWarnPct:
+			case pct >= th.DiskWarnPct:
 				sev = Warning
 			default:
 				continue
@@ -427,6 +431,7 @@ func diskFull(in Input, _ index) []Insight {
 }
 
 func hotCPU(in Input, _ index) []Insight {
+	th := in.thresholds()
 	var out []Insight
 	for _, n := range devices(in) {
 		hottest, sensor := -1.0, ""
@@ -437,9 +442,9 @@ func hotCPU(in Input, _ index) []Insight {
 		}
 		sev := ""
 		switch {
-		case hottest >= CPUTempCritC:
+		case hottest >= th.CPUTempCritC:
 			sev = Critical
-		case hottest >= CPUTempWarnC:
+		case hottest >= th.CPUTempWarnC:
 			sev = Warning
 		default:
 			continue
@@ -450,12 +455,13 @@ func hotCPU(in Input, _ index) []Insight {
 }
 
 func highCPU(in Input, _ index) []Insight {
+	th := in.thresholds()
 	var out []Insight
 	for _, n := range devices(in) {
 		since, ok := in.History.HighCPU[n.ID]
-		if c := n.Device.CPUPct; n.Online && c != nil && *c > CPUWarnPct && ok && in.Now.Sub(since) >= CPUHighFor {
+		if c := n.Device.CPUPct; n.Online && c != nil && *c > th.CPUWarnPct && ok && in.Now.Sub(since) >= CPUHighFor {
 			sev := Warning
-			if *c >= CPUCritPct {
+			if *c >= th.CPUCritPct {
 				sev = Critical
 			}
 			out = append(out, node("high_cpu", sev, n, "", map[string]any{"pct": round1(*c)}))
@@ -494,44 +500,85 @@ func infrastructure(n *topology.Node) bool {
 }
 
 // slowUplink reports links between network devices (switches, APs, routers)
-// that run below 1 Gbps.
+// that run below the slow uplink threshold (1 Gbps by default).
 func slowUplink(in Input, idx index) []Insight {
+	limit := uint64(max(in.thresholds().SlowUplinkMbps, 0))
 	var out []Insight
 	for _, e := range in.Topology.Edges {
 		src, dst := idx.byID[e.Source], idx.byID[e.Target]
-		if src == nil || dst == nil || e.SpeedMbps == 0 || e.SpeedMbps >= SlowUplinkMbps || e.Kind == topology.EdgeWifi {
+		if src == nil || dst == nil || e.SpeedMbps == 0 || e.SpeedMbps >= limit || e.Kind == topology.EdgeWifi {
 			continue
 		}
 		if !infrastructure(src) || !infrastructure(dst) || dst.Kind == topology.KindSegment {
 			continue
 		}
 		out = append(out, node("slow_uplink", Warning, dst, e.Source+"|"+e.SourcePort, map[string]any{
-			"speed_mbps": e.SpeedMbps, "from": src.Label, "port": cmp.Or(e.SourcePort, e.TargetPort),
+			"speed_mbps": e.SpeedMbps, "from": src.Label, "port": cmp.Or(e.SourcePort, e.TargetPort), "limit_mbps": limit,
 		}))
 	}
 	return out
 }
 
+// interfaceErrors reports ports whose errors grew faster than their limit
+// during the last round: a wired port's or a radio's (a busy radio always
+// counts some frames it could not decode).
 func interfaceErrors(in Input, _ index) []Insight {
+	th := in.thresholds()
 	var out []Insight
 	for _, n := range devices(in) {
+		radio := radios(n.Device)
 		for name, r := range n.Traffic {
-			if r.RxErrors+r.TxErrors == 0 {
+			limit := th.WiredErrorsPerMin
+			if radio[name] {
+				limit = th.WifiErrorsPerMin
+			}
+			rate := errorsPerMin(r)
+			if r.RxErrors+r.TxErrors == 0 || limit <= 0 || rate < limit {
 				continue
 			}
 			out = append(out, node("interface_errors", Warning, n, name, map[string]any{
 				"iface": name, "rx_errors": r.RxErrors, "tx_errors": r.TxErrors,
+				"per_min": round1(rate), "limit": limit, "radio": radio[name],
 			}))
 		}
 	}
 	return out
 }
 
+// minErrorWindowS is the shortest time errors are spread over (half the
+// shortest round), a guard against a tiny interval: the collector already
+// counts them over at least half a round, so a refresh seconds after a
+// round does not turn one stray error into dozens a minute.
+const minErrorWindowS = 7.5
+
+// errorsPerMin is the error rate over the time r counted its errors (a
+// round, as long as it is). Without that length (a rate measured
+// elsewhere), the count is taken as one minute's.
+func errorsPerMin(r topology.Rate) float64 {
+	secs := r.IntervalS
+	if secs <= 0 {
+		secs = 60
+	}
+	return float64(r.RxErrors+r.TxErrors) * 60 / max(secs, minErrorWindowS)
+}
+
+// radios are a device's Wi-Fi interfaces, by name.
+func radios(d *model.Device) map[string]bool {
+	out := map[string]bool{}
+	for _, i := range d.Interfaces {
+		if i.Type != nil && *i.Type == model.InterfaceTypeWireless {
+			out[i.Name] = true
+		}
+	}
+	return out
+}
+
 func weakWifi(in Input, idx index) []Insight {
+	weak := int64(in.thresholds().WeakSignalDBM)
 	var out []Insight
 	for i := range in.Topology.Nodes {
 		n := &in.Topology.Nodes[i]
-		if !n.Online || n.SignalDBM == nil || *n.SignalDBM >= WeakSignalDBM {
+		if !n.Online || n.SignalDBM == nil || *n.SignalDBM >= weak {
 			continue
 		}
 		out = append(out, node("weak_wifi", Warning, n, "", map[string]any{
