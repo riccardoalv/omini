@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.12.0](https://github.com/riccardoalv/omini/compare/v1.11.2...v1.12.0) (2026-12-22)
+
+
+### Features
+
+* **insights:** user-settable alert thresholds, interface errors as a rate ([#74](https://github.com/riccardoalv/omini/issues/74)) ([ca6b1f4](https://github.com/riccardoalv/omini/commit/ca6b1f4201223354b1b94a9cd00caabbd7f3194b))
+* **map:** draw container networks under the machine they run on ([#75](https://github.com/riccardoalv/omini/issues/75)) ([b2b2099](https://github.com/riccardoalv/omini/commit/b2b2099aab2b9b929dddc9d0929fc485392cfb35))
+* **map:** keep offline devices for a chosen time and forget long-gone ones ([#73](https://github.com/riccardoalv/omini/issues/73)) ([8705f3e](https://github.com/riccardoalv/omini/commit/8705f3e8c0f0432ecdf0eb576227ad6430bdaa3d))
+* **topology:** a stale neighbor entry alone is not presence ([#72](https://github.com/riccardoalv/omini/issues/72)) ([1c7941b](https://github.com/riccardoalv/omini/commit/1c7941b07d302fa31e938fd590be35ec62114239))
+
+
+### Bug Fixes
+
+* **collector:** draw a segment as its switch when one of its devices is a switch ([#70](https://github.com/riccardoalv/omini/issues/70)) ([516b80a](https://github.com/riccardoalv/omini/commit/516b80ae8fa82b42f402e7d3f50533ac9b304d44))
+* **diagnostics:** anonymize by value so no name, SSID, prefix or MAC survives ([#87](https://github.com/riccardoalv/omini/issues/87)) ([7cd28a6](https://github.com/riccardoalv/omini/commit/7cd28a6a5bbb6c94769c4c35cc1af7235fdf701a))
+* **insights:** one offline alert per host, not per container ([#77](https://github.com/riccardoalv/omini/issues/77)) ([84d3869](https://github.com/riccardoalv/omini/commit/84d386917cbf0fcf526841a21b65cff8ccb1bc99))
+* **map:** hand exported files to the browser as Blobs ([#68](https://github.com/riccardoalv/omini/issues/68)) ([0bbfe29](https://github.com/riccardoalv/omini/commit/0bbfe29af59538f25cfb70363fa6b85bc310ff31))
+* match AST node type selectors case-insensitively (&lt;a ([c5c61e1](https://github.com/riccardoalv/omini/commit/c5c61e13dbfcd118efde2932c072395ffbfde0f2))
+* **netscan:** report what was found at the time limit and check routed subnets in rotation ([#86](https://github.com/riccardoalv/omini/issues/86)) ([c64596e](https://github.com/riccardoalv/omini/commit/c64596e9229d7394f8942bfc4f2f29f83625bcf5))
+* **netscan:** retry the DHCP check so Wi-Fi interfaces get the offer ([#62](https://github.com/riccardoalv/omini/issues/62)) ([c301d1b](https://github.com/riccardoalv/omini/commit/c301d1b27b220fad504ddb99cf3e3e4fdc7422a7))
+* **netscan:** stop parsing an mDNS packet at a record it cannot read ([#61](https://github.com/riccardoalv/omini/issues/61)) ([a4f7bd6](https://github.com/riccardoalv/omini/commit/a4f7bd61c2c94c9d2d1649d376ff1d88443914cb)), refs [#82](https://github.com/riccardoalv/omini/issues/82)
+* **topology:** draw an unmanaged switch beside an end device on a port ([#69](https://github.com/riccardoalv/omini/issues/69)) ([9f18994](https://github.com/riccardoalv/omini/commit/9f1899498532a5fd8fe2a835427ee6e7a6238064))
+* **topology:** ignore CDP and MNDP neighbors on a port with an LLDP neighbor ([#71](https://github.com/riccardoalv/omini/issues/71)) ([1405017](https://github.com/riccardoalv/omini/commit/140501711f2b0c01e577336d801eab1b972da01f))
+* **topology:** put a declared link on the interface its remote_ip names ([#76](https://github.com/riccardoalv/omini/issues/76)) ([7877988](https://github.com/riccardoalv/omini/commit/787798868803811ce4bb10bb845dcb28cb584059))
+
 ## [1.11.2](https://github.com/riccardoalv/omini/compare/v1.11.1...v1.11.2) (2026-12-13)
 
 
