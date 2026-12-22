@@ -19,6 +19,7 @@ type changeTracker struct {
 	roots   map[string]string      // node → spanning tree root at the last round
 	moved   map[string]insights.RootChange
 	vpn     map[string]time.Time // "node|peer" → when it was last seen connected
+	cpu     map[string]time.Time // node → since when its CPU is above insights.CPUWarnPct
 	// toggled: "node|iface" → when Omini last enabled or disabled the port; its
 	// ups and downs in the hour after are Omini's, not a flapping link.
 	toggled map[string]time.Time
@@ -39,9 +40,19 @@ func (c *Collector) observeChanges(topo topology.Topology, now time.Time) insigh
 	if t.vpn == nil {
 		t.vpn = map[string]time.Time{}
 	}
+	if t.cpu == nil {
+		t.cpu = map[string]time.Time{}
+	}
+	busy := map[string]bool{}
 	for _, n := range topo.Nodes {
 		if n.Kind != topology.KindDevice || n.Device == nil || !n.Online {
 			continue
+		}
+		if c := n.Device.CPUPct; c != nil && *c > insights.CPUWarnPct {
+			busy[n.ID] = true
+			if _, ok := t.cpu[n.ID]; !ok {
+				t.cpu[n.ID] = now
+			}
 		}
 		for _, i := range n.Device.Interfaces {
 			if i.Up == nil || (i.Type != nil && *i.Type != model.InterfaceTypeEthernet) {
@@ -73,7 +84,14 @@ func (c *Collector) observeChanges(topo topology.Topology, now time.Time) insigh
 	}
 	h := insights.History{
 		Flaps: map[string]int{}, Reboots: map[string]time.Time{}, RootChanges: map[string]insights.RootChange{},
-		VPNConnected: map[string]time.Time{},
+		VPNConnected: map[string]time.Time{}, HighCPU: map[string]time.Time{},
+	}
+	for id, since := range t.cpu {
+		if !busy[id] {
+			delete(t.cpu, id) // a reading below, or offline: it starts over
+			continue
+		}
+		h.HighCPU[id] = since
 	}
 	for key, at := range t.vpn {
 		if now.Sub(at) > insights.VPNWindow {

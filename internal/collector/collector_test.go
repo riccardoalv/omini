@@ -11,6 +11,7 @@ import (
 
 	"github.com/riccardoalv/omini/internal/collector"
 	"github.com/riccardoalv/omini/internal/demo"
+	"github.com/riccardoalv/omini/internal/insights"
 	"github.com/riccardoalv/omini/internal/integration"
 	"github.com/riccardoalv/omini/internal/model"
 	"github.com/riccardoalv/omini/internal/secret"
@@ -537,6 +538,11 @@ func TestPresenceTimelineAlertsAndHistory(t *testing.T) {
 	}
 	e.fake.set([]model.Device{sw}, nil)
 	s := e.collect(t)
+	if len(s.Alerts) != 0 {
+		t.Fatalf("one high reading is a peak, no alert: %+v", s.Alerts)
+	}
+	e.clock = e.clock.Add(insights.CPUHighFor)
+	s = e.collect(t)
 	if len(s.Alerts) != 1 || s.Alerts[0].Rule != "high_cpu" {
 		t.Fatalf("alerts: %+v", s.Alerts)
 	}
@@ -552,7 +558,7 @@ func TestPresenceTimelineAlertsAndHistory(t *testing.T) {
 		t.Fatalf("resolved alerts still open: %+v", s.Alerts)
 	}
 	hist, err := e.st.TrafficHistory(ctx, "dev:aa:00:00:00:00:01", "ge1", e.clock.Add(-time.Hour), e.clock)
-	if err != nil || len(hist) != 1 || hist[0].RxBps != 8_000_000 {
+	if err != nil || len(hist) != 2 || hist[1].RxBps != 8_000_000 { // the first: before any traffic
 		t.Fatalf("history: %+v %v", hist, err)
 	}
 
