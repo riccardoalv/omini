@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 
 import DeviceIcon from '@/components/DeviceIcon.vue'
 import NodeIcon from '@/components/NodeIcon.vue'
-import type { ClientGroup } from '@/lib/graph'
+import { groupLabelKey, type ClientGroup } from '@/lib/graph'
 import { formatSpeed } from '@/lib/format'
 import { displayName } from '@/lib/names'
 import { type Flow, formatRate } from '@/lib/traffic'
@@ -116,10 +116,7 @@ const weak = computed(() => (n.value?.signal_dbm ?? 0) < -75)
       <div class="text">
         <strong v-if="data.group.area">{{ data.group.area.name }}</strong>
         <strong v-else>{{
-          t(
-            data.group.clients.every((c) => c.kind === 'app') ? 'map.appsLabel' : 'map.groupLabel',
-            { n: data.group.clients.length },
-          )
+          t(groupLabelKey(data.group.clients), { n: data.group.clients.length })
         }}</strong>
         <span v-if="data.group.area" class="sub">{{
           t('map.areas.devices', { n: data.group.clients.length, online: data.group.online })

@@ -1,6 +1,7 @@
 package insights
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -42,7 +43,7 @@ func TestRules(t *testing.T) {
 			},
 		},
 		Traffic: map[string]topology.Rate{
-			"igc0":    {RxBps: 900_000_000, TxBps: 10, RxErrors: 4},
+			"igc0":    {RxBps: 900_000_000, TxBps: 10, RxErrors: 40, IntervalS: 60},
 			"bridge0": {RxBps: 950_000_000}, // not a physical port
 		},
 	}
@@ -228,5 +229,64 @@ func TestOfflineDeviceThatMoved(t *testing.T) {
 	f := got["integration_failed"]
 	if len(f) != 1 || f[0].Params["moved_from"] != "192.168.1.1" || f[0].Params["moved_to"] != "192.168.1.2" {
 		t.Fatalf("integration: %+v", f)
+	}
+}
+
+// TestOfflineOncePerHost: when an integration fails, everything it reported
+// goes offline at once. Only the device at the top says so; the networks and
+// containers below it (same integration, also offline) stay quiet.
+func TestOfflineOncePerHost(t *testing.T) {
+	dev := func(id, parent string, integration int64) topology.Node {
+		return topology.Node{ID: id, Kind: topology.KindDevice, Label: id, ParentID: parent, IntegrationID: integration, Device: &model.Device{}}
+	}
+	topo := topology.Topology{Nodes: []topology.Node{
+		dev("dev:router", "", 1),
+		dev("dev:vps", "dev:router", 2),
+		dev("dev:vps:net:app", "dev:vps", 2),
+		dev("dev:vps:app", "dev:vps:net:app", 2),
+		dev("dev:switch", "dev:router", 3), // its own integration, under a healthy one
+	}}
+	topo.Nodes[0].Online = true
+	got := byRule(Evaluate(Input{Topology: topo, Integrations: []Integration{
+		{ID: 1, OK: true},
+		{ID: 2, Error: "unreachable", Failures: 3},
+		{ID: 3, Error: "timeout", Failures: 3},
+	}}))
+	var ids []string
+	for _, a := range got["device_offline"] {
+		ids = append(ids, a.NodeID)
+	}
+	slices.Sort(ids)
+	if !slices.Equal(ids, []string{"dev:switch", "dev:vps"}) {
+		t.Fatalf("offline alerts for %v, want [dev:switch dev:vps]", ids)
+	}
+}
+
+// TestOfflineChildAlreadyOpen: a host merged with another source stayed online
+// while its containers already alerted; when the host goes offline too, their
+// open alerts must stay (no "Resolved" while still down), and the host opens
+// its own.
+func TestOfflineChildAlreadyOpen(t *testing.T) {
+	dev := func(id, parent string) topology.Node {
+		return topology.Node{ID: id, Kind: topology.KindDevice, Label: id, ParentID: parent, IntegrationID: 2, Device: &model.Device{}}
+	}
+	topo := topology.Topology{Nodes: []topology.Node{
+		dev("dev:vps", ""),
+		dev("dev:vps:net:app", "dev:vps"),
+		dev("dev:vps:app", "dev:vps:net:app"),
+		dev("dev:vps:db", "dev:vps:net:app"), // went down with the host
+	}}
+	got := byRule(Evaluate(Input{
+		Topology:     topo,
+		Integrations: []Integration{{ID: 2, Error: "unreachable", Failures: 3}},
+		Open:         map[string]bool{"device_offline|dev:vps:net:app": true, "device_offline|dev:vps:app": true},
+	}))
+	var ids []string
+	for _, a := range got["device_offline"] {
+		ids = append(ids, a.NodeID)
+	}
+	slices.Sort(ids)
+	if want := []string{"dev:vps", "dev:vps:app", "dev:vps:net:app"}; !slices.Equal(ids, want) {
+		t.Fatalf("offline alerts for %v, want %v", ids, want)
 	}
 }

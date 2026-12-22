@@ -29,6 +29,7 @@ import {
   Tv,
   Users,
   Watch,
+  Waypoints,
   Wifi,
 } from 'lucide-vue-next'
 import { computed, type Component } from 'vue'
@@ -65,6 +66,7 @@ const icons: Record<string, Component> = {
   tv: Tv,
   users: Users,
   watch: Watch,
+  waypoints: Waypoints,
   wifi: Wifi,
 }
 

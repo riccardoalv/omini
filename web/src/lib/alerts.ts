@@ -22,12 +22,28 @@ export function sortAlerts(list: Alert[]): Alert[] {
 function params(a: Alert, locale: string): Record<string, unknown> {
   const p: Record<string, unknown> = { ...a.params }
   if (typeof p.speed_mbps === 'number') p.speed = formatSpeed(p.speed_mbps)
+  // An alert from before the threshold could be set was below 1 Gbps.
+  if (a.rule === 'slow_uplink') p.limit = bandwidth(Number(p.limit_mbps ?? 1000))
+  // An error rate in the user's language: 24.5, 24,5.
+  if (a.rule === 'interface_errors')
+    for (const k of ['per_min', 'limit'] as const)
+      if (typeof p[k] === 'number') p[k] = decimal(p[k] as number, locale)
   for (const k of ['rx_bps', 'tx_bps'] as const)
     if (typeof p[k] === 'number') p[k] = formatRate(p[k] as number)
   if (typeof p.first_seen === 'string') p.ago = formatAgo(p.first_seen, locale)
   if (typeof p.at === 'string') p.since = formatAgo(p.at, locale)
   for (const k of ['loss_pct', 'rtt_ms', 'updates', 'latest'] as const) p[k] ??= '?'
   return p
+}
+
+/** A number with at most one decimal, as the language writes it (no grouping). */
+export function decimal(n: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(n)
+}
+
+/** A link speed in words: 100 Mbps, 2.5 Gbps. */
+export function bandwidth(mbps: number): string {
+  return mbps >= 1000 ? `${mbps / 1000} Gbps` : `${mbps} Mbps`
 }
 
 /** Title and detail of an alert, in the user's language. */
@@ -46,6 +62,8 @@ export function alertText(a: Alert, t: T, locale: string): { title: string; deta
   // The device did not say which version: only how many updates.
   if (a.rule === 'update_pending' && !a.params.latest) detail = `${base}.detailCount`
   if (a.rule === 'wifi_channel_conflict' && p.auto_aps) detail = `${base}.detailAuto`
+  // An alert from before the rate: only the counts.
+  if (a.rule === 'interface_errors' && p.per_min == null) detail = `${base}.detailCount`
   if (a.rule === 'discovery_limited' && typeof p.limits === 'string')
     p.what = p.limits
       .split(',')
@@ -57,8 +75,11 @@ export function alertText(a: Alert, t: T, locale: string): { title: string; deta
 /** What to do about an alert ('' when there is no tip). */
 export function alertTip(a: Alert, t: T): string {
   if (moved(a)) return t('insights.tipMoved', a.params)
-  const key = `insights.tips.${a.rule}`
-  const text = t(key)
+  // A radio's errors are interference or signal, not a cable.
+  const radio = a.rule === 'interface_errors' && a.params.radio === true
+  const key = `insights.tips.${radio ? 'interface_errors_radio' : a.rule}`
+  // A slow uplink should reach the speed the user set (1 Gbps before it could be set).
+  const text = t(key, { limit: bandwidth(Number(a.params.limit_mbps ?? 1000)) })
   return text === key ? '' : text
 }
 

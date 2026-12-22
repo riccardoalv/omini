@@ -122,11 +122,19 @@ same map, with no I/O, so it is tested with JSON fixtures of real networks.
    a controller) is merged into one node by any shared MAC, keeping the richer
    data. A device without MACs (the Proxmox API exposes none) takes the MAC its
    address has in ARP tables, leases or scans; a device without MACs at an
-   address already on the map is that device.
+   address already on the map is that device. Every device reported at a
+   loopback address (a local API) is the machine Omini runs on: they are one
+   node, which takes the address of that machine the network sees
+   (`Options.Self`); a loopback address in an address list or a neighbor
+   merges nothing. A device inside a host
+   (a container network, a container without an address) is indexed by its
+   key only, not its name.
 2. **Center.** Routers and firewalls with a WAN are the center. A router whose
    WAN sits in another managed device's LAN (double NAT) is not.
 3. **Device links.** LLDP/CDP/MNDP neighbors are matched to known devices
-   (chassis MAC, management IP or name). A link seen from both ends becomes
+   (chassis MAC, management IP or name); a link an integration declares to
+   one of its own devices names it by `remote_key` (a key that names none
+   links nothing, never by name). A link seen from both ends becomes
    one edge with both ports. Unknown neighbors become **unmanaged** nodes.
    Links declared with protocol `other` place only the side that reported
    them. A firewall running as a VM is never linked to its host (its panel
@@ -170,13 +178,19 @@ After the build, the collector adds what is not topology:
 - **Apps**: one node per self-hosted app found on a device.
 - **Containers** (`attachContainers`): a device with `container` and
   published ports is the app found on its host and port (the app node
-  carries it), else an app node of its own; one with an address of its own
-  stays a device. Matched by host and port only.
+  carries it), else an app node of its own, and its links to virtual
+  networks (`virtual_network` devices) move to that app; one with an address
+  of its own stays a device. Matched by host and port only. Virtual networks
+  are typed `virtual_network` and containers without an address of their own
+  `container`, whatever their names say.
 - **VMs**: with exactly one Proxmox host on the network and no Proxmox
   integration, devices with a Proxmox MAC hang under it.
 - **User data**: names, pinned, hidden, type and icon overrides, port names.
-- Devices offline for more than an hour leave the map (they stay in the
-  inventory).
+- Devices offline for longer than the map keeps them (an hour by default,
+  `collector.Retention`) leave the map (they stay in the inventory); clients
+  gone for longer than the forget setting leave the inventory too
+  (`collector.ToForget`, at most once an hour, counting only time this run
+  collected and holding back clients whose integration fails).
 
 ## Traffic
 
@@ -184,8 +198,11 @@ Integrations report byte counters. The collector turns them into rates: the
 difference between two collections divided by the time between them. A
 counter that went back (a reboot, a reset) skips a round; a failed collection
 clears the rates. Rates per interface ride on the nodes (`traffic`), errors
-grown since the last collection feed the `interface_errors` alert, and
-up/down changes feed `link_flapping`.
+grown over the last round (and the length of that round, `interval_s`; a
+round seconds after the last one is too short to judge and keeps the last
+round's errors) feed the `interface_errors` alert (as errors per minute,
+against the wired or Wi-Fi threshold), and up/down changes feed
+`link_flapping`.
 
 Every rebuild records each interface's rate (and a Wi-Fi client's own): one
 point per minute kept 24 hours, and an hourly average and peak kept a year,
@@ -218,7 +235,7 @@ start (`PRAGMA user_version`).
 | `notifiers` | Notification channels (secrets encrypted) | until deleted |
 | `users`, `sessions` | The admin and its sessions | sessions 30 days |
 | `api_tokens` | Read-only API tokens (the SHA-256 of each) and their last use | until revoked |
-| `settings` | Round interval, when presence tracking started | |
+| `settings` | Round interval, when presence tracking started, alert thresholds (`alert_thresholds`, JSON over the defaults of `insights.DefaultThresholds`) | |
 
 Secrets are sealed with the 32-byte key in `secret.key` (or
 `OMINI_SECRET_KEY`); passwords of the admin are bcrypt hashes; session and API
