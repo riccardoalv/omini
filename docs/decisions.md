@@ -235,6 +235,15 @@ tested with fixtures). The rules that are easy to break:
   still goes under its WAN; an interface the router reports as a bridge, or
   one with several devices linked, keeps the client on the router (it cannot
   tell which cable).
+- **A Kubernetes cluster name never names a device** (decided 2026-12-23).
+  A DNS server in a pod (AdGuard Home) answers reverse lookups of LAN
+  addresses with its cluster's names: OPNsense was labelled
+  `192-168-1-1.adguard.homelab.svc.cluster.local`. A name ending in
+  `cluster.local`, or with a `svc` or `pod` label after a name and a
+  namespace and before the cluster domain, is a pod's or a service's
+  (`model.ClusterName`): the scan's reverse DNS drops it (and asks the
+  gateway's DNS next), and the topology never picks it as a host name,
+  whichever integration reported it (nmap's reverse DNS, a plugin).
 - **One machine, one node** (maintainer's rule): a device seen by several
   integrations, or by MAC in one and by IP in another, is merged; a device
   reported without a MAC takes the one its address has (DHCP, scans, then

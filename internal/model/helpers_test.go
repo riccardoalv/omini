@@ -53,3 +53,24 @@ func TestArpEntryUnresolved(t *testing.T) {
 		t.Error("an entry without a state is resolved")
 	}
 }
+
+func TestClusterName(t *testing.T) {
+	for name, want := range map[string]bool{
+		"192-168-1-1.adguard.homelab.svc.cluster.local":  true,
+		"192-168-1-1.adguard.homelab.svc.cluster.local.": true,
+		"kube-dns.kube-system.svc.cluster.local":         true,
+		"10-42-0-7.default.pod.cluster.local":            true,
+		"web.media.svc.k8s.home":                         true, // another cluster domain
+		"10-42-0-7.default.pod.k8s.home":                 true,
+		"opnsense.home.arpa":                             false,
+		"nas.lan":                                        false,
+		"svc.lan":                                        false, // a host named svc
+		"pod.example.com":                                false,
+		"svc":                                            false,
+		"":                                               false,
+	} {
+		if got := ClusterName(name); got != want {
+			t.Errorf("ClusterName(%q) = %v, want %v", name, got, want)
+		}
+	}
+}

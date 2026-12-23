@@ -14,6 +14,8 @@ import (
 
 	"golang.org/x/net/icmp"
 	"golang.org/x/net/ipv4"
+
+	"github.com/riccardoalv/omini/internal/model"
 )
 
 // CommonPorts are probed on each new host. Besides infrastructure (SSH,
@@ -252,11 +254,19 @@ func lookupPTR(ctx context.Context, r *net.Resolver, ip netip.Addr, timeout time
 	if err != nil {
 		return nil
 	}
+	return ptrNames(names)
+}
+
+// ptrNames keeps the answers of a reverse lookup that can name a device.
+// None left (only cluster names) lets the next DNS server be asked.
+func ptrNames(names []string) []string {
 	out := make([]string, 0, len(names))
 	for _, n := range names {
 		n = strings.TrimSuffix(n, ".")
-		// "_gateway" is synthesized by systemd-resolved, not a real name.
-		if n != "" && n != "_gateway" && !strings.HasPrefix(n, "_gateway.") {
+		// "_gateway" is synthesized by systemd-resolved, not a real name; a
+		// Kubernetes cluster name is a DNS server in a pod naming its pods
+		// and services, not the device at this address.
+		if n != "" && n != "_gateway" && !strings.HasPrefix(n, "_gateway.") && !model.ClusterName(n) {
 			out = append(out, n)
 		}
 	}

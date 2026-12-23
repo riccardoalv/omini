@@ -1765,10 +1765,12 @@ func (n *Node) Evidence(in *classify.Input, skipPorts map[int]bool) {
 }
 
 // bestHostname prefers real names over reverse-DNS placeholders and machine
-// identifiers (e.g. Home Assistant announces itself as "<uuid>.local").
+// identifiers (e.g. Home Assistant announces itself as "<uuid>.local"), and
+// never takes a Kubernetes cluster name (a DNS server in a pod naming the
+// address after its own service), whichever integration reported it.
 func bestHostname(names []string) string {
 	for _, n := range names {
-		if !strings.HasSuffix(n, ".arpa") && net.ParseIP(n) == nil && !isIdentifier(shortName(n)) {
+		if !strings.HasSuffix(n, ".arpa") && net.ParseIP(n) == nil && !isIdentifier(shortName(n)) && !model.ClusterName(n) {
 			return n
 		}
 	}

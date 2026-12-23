@@ -99,3 +99,24 @@ func (a ArpEntry) Unresolved() bool {
 	}
 	return false
 }
+
+// ClusterName is true for a name inside a Kubernetes cluster's DNS: the
+// default cluster.local domain, or a service or pod name of any cluster
+// domain (<name>.<namespace>.svc.<domain>, <ip>.<namespace>.pod.<domain>).
+// A DNS server running in a cluster (AdGuard Home in a pod) answers reverse
+// lookups of LAN addresses with such names: they name a pod or a service,
+// never the device on the network, so they never name a node.
+func ClusterName(name string) bool {
+	name = strings.ToLower(strings.TrimSuffix(name, "."))
+	if name == "cluster.local" || strings.HasSuffix(name, ".cluster.local") {
+		return true
+	}
+	labels := strings.Split(name, ".")
+	// svc or pod after at least a name and a namespace, before the domain.
+	for i := 2; i < len(labels)-1; i++ {
+		if labels[i] == "svc" || labels[i] == "pod" {
+			return true
+		}
+	}
+	return false
+}
