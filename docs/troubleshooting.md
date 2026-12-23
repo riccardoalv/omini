@@ -60,14 +60,16 @@ read of a slow agent stopped`, with its address).
 
 ## Devices have no names or models
 
-Names and models come from mDNS, SSDP, NetBIOS, reverse DNS and the router.
+Names and models come from mDNS, SSDP, ONVIF, NetBIOS, reverse DNS and the router.
 
-- **Multicast.** mDNS and SSDP need host networking, and the host's firewall
-  must let in **UDP 5353** and **UDP 1900**. With `ufw`:
+- **Multicast.** mDNS, SSDP and ONVIF need host networking, and the host's firewall
+  must let in **UDP 5353**, **UDP 1900** and the cameras' answers from
+  **UDP port 3702**. With `ufw`:
 
   ```bash
   sudo ufw allow 5353/udp
   sudo ufw allow 1900/udp
+  sudo ufw allow proto udp from any port 3702   # ONVIF cameras' answers
   ```
 
   **On this server → Multicast** shows whether it works. The integration's

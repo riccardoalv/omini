@@ -658,7 +658,11 @@ func nameModel(n *topology.Node) {
 func classifyNode(n *topology.Node) { classifyWith(n, false) }
 
 // classifyWith classifies a node; upstream when it is on an internet uplink.
-func classifyWith(n *topology.Node, upstream bool) {
+func classifyWith(n *topology.Node, upstream bool) { classifySkipping(n, upstream, nil) }
+
+// classifySkipping classifies a node without the certificates of the given
+// ports (its apps').
+func classifySkipping(n *topology.Node, upstream bool, appPorts map[int]bool) {
 	if n.Kind == topology.KindWAN {
 		n.Type = "wan"
 		return
@@ -672,6 +676,7 @@ func classifyWith(n *topology.Node, upstream bool) {
 	if n.DHCP != nil {
 		in.DHCPParams, in.DHCPVendor = model.Deref(n.DHCP.Params), model.Deref(n.DHCP.VendorClass)
 	}
+	n.Evidence(&in, appPorts)
 	if in.Hostname == "" && n.Kind != topology.KindClient {
 		in.Hostname = n.Label // managed devices: the name reported by the integration
 	}

@@ -114,6 +114,7 @@ type Node struct {
 	Banners       []string               `json:"banners,omitempty"`    // e.g. SSH version
 	TTL           int                    `json:"ttl,omitempty"`        // ICMP reply TTL
 	DHCP          *model.DhcpFingerprint `json:"dhcp,omitempty"`       // what it asks for when it requests an address
+	Onvif         *model.Onvif           `json:"onvif,omitempty"`      // what it answered to the ONVIF WS-Discovery probe
 	// Apps: the container or service that serves the app (set by the collector).
 	Container *model.Container `json:"container,omitempty"`
 
@@ -161,6 +162,8 @@ type WebApp struct {
 	URL   string `json:"url"`
 	Title string `json:"title,omitempty"`
 	App   string `json:"app,omitempty"`
+	// Cert holds the names on the certificate the interface presented over HTTPS.
+	Cert *model.TlsCertificate `json:"cert,omitempty"`
 }
 
 type Edge struct {
@@ -1618,7 +1621,7 @@ func enrich(n *Node, h model.Host) {
 	n.Titles = appendUniqueStr(n.Titles, h.Titles...)
 	for _, w := range h.Web {
 		if !slices.ContainsFunc(n.Web, func(x WebApp) bool { return x.Port == int(w.Port) }) {
-			n.Web = append(n.Web, WebApp{Port: int(w.Port), URL: w.URL, Title: model.Deref(w.Title)})
+			n.Web = append(n.Web, WebApp{Port: int(w.Port), URL: w.URL, Title: model.Deref(w.Title), Cert: w.Cert})
 		}
 	}
 	slices.SortFunc(n.Web, func(a, b WebApp) int { return a.Port - b.Port })
@@ -1628,6 +1631,29 @@ func enrich(n *Node, h model.Host) {
 	}
 	if n.DHCP == nil && h.Dhcp != nil {
 		n.DHCP = h.Dhcp
+	}
+	if n.Onvif == nil && h.Onvif != nil {
+		n.Onvif = h.Onvif
+	}
+}
+
+// Evidence fills what the classifier reads from a node's certificates and
+// ONVIF answer, leaving out the certificates of the given ports (the web
+// apps the node runs, which say nothing about the node itself).
+func (n *Node) Evidence(in *classify.Input, skipPorts map[int]bool) {
+	for _, w := range n.Web {
+		if w.Cert == nil || skipPorts[w.Port] {
+			continue
+		}
+		in.CertNames = appendUniqueStr(in.CertNames, model.Deref(w.Cert.SubjectCn))
+		in.CertNames = appendUniqueStr(in.CertNames, w.Cert.DnsNames...)
+		in.CertIssuers = appendUniqueStr(in.CertIssuers, model.Deref(w.Cert.IssuerOrg), model.Deref(w.Cert.IssuerCn))
+	}
+	if o := n.Onvif; o != nil {
+		in.ONVIF = &classify.ONVIF{
+			Name: model.Deref(o.Name), Hardware: model.Deref(o.Hardware),
+			Manufacturer: model.Deref(o.Manufacturer), Types: o.DeviceTypes,
+		}
 	}
 }
 
@@ -1748,10 +1774,12 @@ func (b *builder) endDevice(n *Node) bool {
 	if vendor == "" && n.Device != nil && len(n.Device.MACs) > 0 {
 		vendor = oui.Lookup(string(n.Device.MACs[0]))
 	}
-	typ := classify.Classify(classify.Input{
+	in := classify.Input{
 		Kind: string(n.Kind), Vendor: vendor, Model: n.Model, Hostname: firstNonEmpty(n.Hostname, n.Label),
 		OS: n.ReportedOS, OpenPorts: n.OpenPorts, Services: n.Services, Titles: n.Titles, Banners: n.Banners,
-	}).Type
+	}
+	n.Evidence(&in, nil)
+	typ := classify.Classify(in).Type
 	return slices.Contains(endTypes, typ)
 }
 

@@ -38,7 +38,8 @@ its settings are in **Integrations → Network scan**.
 | NetBIOS | NetBIOS | Names of Windows and Samba machines |
 | mDNS / Bonjour | mDNS / Bonjour | What devices announce: names, models, services (AirPlay, Chromecast, printers, HomeKit...). Omini both asks and listens on UDP 5353 |
 | SSDP / UPnP | SSDP / UPnP | Manufacturer and model of TVs, routers and media players, from their UPnP descriptions; the port mappings devices opened on the router. See [UPnP port mappings](#upnp-port-mappings) |
-| Web page titles | Web page titles | The title of each web interface, to recognize apps (Proxmox, TrueNAS, Home Assistant...) |
+| ONVIF | ONVIF | IP cameras and video recorders, with their model: a WS-Discovery probe (a small SOAP message, `dn:NetworkVideoTransmitter`) sent to the multicast group 239.255.255.250, UDP 3702, at the same time as mDNS and SSDP. Only cameras and recorders answer; their name, model, type and location scopes are kept. Answers are read for 3 seconds, at most one datagram's worth each |
+| Web page titles | Web page titles | The title of each web interface, to recognize apps (Proxmox, TrueNAS, Home Assistant...), and over HTTPS the names on its certificate (subject, alternative names, issuer), read on the same connection and never verified |
 | SSH banners | SSH banners | The SSH version line, which often names the operating system |
 | DHCP fingerprints | DHCP fingerprints | What each device asks for when it requests an address (see [DHCP fingerprints](#dhcp-fingerprints)) |
 | SNMP | SNMP | Ports, traffic, neighbors, MAC tables and ARP from managed devices. See [SNMP](#snmp) |
@@ -67,7 +68,7 @@ the **Network discovery is limited** alert stays open.
 |---|---|---|
 | ARP (MACs, vendors) | Being on the LAN: `network_mode: host` in Docker | In a Docker bridge network Omini only sees Docker's own network |
 | Ping (ICMP) | Unprivileged ping sockets (`sysctl net.ipv4.ping_group_range="0 2147483647"`) or root | Falls back to TCP: devices with no open port are missed |
-| mDNS, SSDP (names, models) | Multicast: `network_mode: host`, and UDP 5353 and 1900 allowed in by the host's firewall | Names and models announced by devices are missed |
+| mDNS, SSDP, ONVIF (names, models, cameras) | Multicast: `network_mode: host`, and UDP 5353, 1900 and answers from UDP port 3702 allowed in by the host's firewall | Names and models announced by devices are missed; cameras are known only by their ports and vendor |
 | NetBIOS, reverse DNS, ports, web titles, SSH banners | Nothing special | — |
 | nmap OS detection and traceroute | Root, or `CAP_NET_RAW` on the nmap binary | nmap still finds ports and versions |
 | DHCP fingerprints | Raw sockets: root (the Docker image) or `CAP_NET_RAW`; Linux; on the same network as the devices (`network_mode: host`) | Operating systems are guessed from other clues only |
@@ -358,14 +359,14 @@ Every device gets a **type**, and when Omini can tell, an **operating
 system**, a **brand** and a **product**. The device panel's **Identification**
 section shows each conclusion with the evidence behind it: the web page title,
 an open port, mDNS, the MAC vendor, the name, the SSH banner, the TTL, the
-DHCP fingerprint, the model, UPnP, an integration, or "this server" (the
-machine Omini runs on).
+DHCP fingerprint, the model, UPnP, ONVIF, a TLS certificate, an integration, or
+"this server" (the machine Omini runs on).
 
 | | Examples |
 |---|---|
-| Types | Firewall, router, switch, access point, server, NAS, hypervisor, virtual machine, computer, phone, tablet, TV, media player, speaker, printer, 3D printer, camera, IP phone, UPS, solar inverter, smart home device, air conditioner, appliance, game console, wearable |
+| Types | Firewall, router, switch, access point, server, NAS, hypervisor, virtual machine, computer, phone, tablet, TV, media player, speaker, printer, 3D printer, camera, video recorder (NVR), IP phone, UPS, solar inverter, smart home device, air conditioner, appliance, game console, wearable |
 | Operating systems | Windows, macOS, iOS, Android, Linux distributions, FreeBSD-based firewalls... |
-| Brands | From the MAC vendor, mDNS, UPnP or the device's own pages |
+| Brands | From the MAC vendor, mDNS, UPnP, ONVIF, the device's own pages or the authority that issued its certificate |
 | Products | Homelab software and appliances: Proxmox, TrueNAS, OPNsense, Home Assistant... |
 
 Some details:
@@ -378,6 +379,17 @@ Some details:
   Moonraker (7125); OctoPrint, Mainsail, Fluidd and PrusaLink are known by
   their pages. A printer with LAN mode off opens nothing, and is a device of
   unknown type: set its type in its panel.
+- **Cameras and video recorders.** Only they answer the ONVIF probe: a device
+  that does is a camera, or a video recorder when its type or model says so
+  (an NVR, DVR or XVR; Hikvision DS-76/77/96, Reolink RLN). Its model comes
+  from its hardware scope, its brand from its manufacturer or name scope.
+- **Certificates.** The names on an HTTPS interface's certificate count like
+  its page title ("synology", "proxmox", "truenas"...), and the authority that
+  issued it can name the brand (a NAS's own "Synology Inc.", "Ubiquiti Inc.";
+  public authorities such as Let's Encrypt name nobody). A device with no
+  other name takes the one its certificate was made for, unless it is a
+  default ("localhost", an address, a wildcard such as `*.local`, a vendor's
+  own name such as `fritz.box`).
 - **Apps.** Self-hosted apps found on a device's web ports (Jellyfin,
   qBittorrent, Grafana... about 2,600 are known) appear as their own small
   nodes under the machine that runs them, one per app.

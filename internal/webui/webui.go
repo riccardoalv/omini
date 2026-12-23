@@ -5,12 +5,14 @@ package webui
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"html"
 	"io"
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -22,6 +24,51 @@ type Service struct {
 	URL   string `json:"url"`
 	Port  int    `json:"port"`
 	Title string `json:"title,omitempty"` // <title> of the page, when present
+	// Cert holds the names on the certificate the interface presented over
+	// HTTPS (the network scan keeps them as identification evidence).
+	Cert *Cert `json:"-"`
+}
+
+// Cert is what a TLS certificate says about its device: the names it was
+// made for and who issued it. Only read, never verified.
+type Cert struct {
+	SubjectCN string
+	DNSNames  []string
+	IssuerCN  string
+	IssuerOrg string
+}
+
+// Limits of what is kept from a certificate: a device chooses what it sends.
+const (
+	maxCertNames  = 16
+	maxCertString = 253 // the longest DNS name
+)
+
+// CertNames reads the names of a leaf certificate; nil when it has none.
+func CertNames(c *x509.Certificate) *Cert {
+	if c == nil {
+		return nil
+	}
+	clean := func(s string) string {
+		s = strings.Join(strings.Fields(s), " ")
+		if len(s) > maxCertString {
+			s = s[:maxCertString]
+		}
+		return s
+	}
+	out := &Cert{SubjectCN: clean(c.Subject.CommonName), IssuerCN: clean(c.Issuer.CommonName)}
+	if len(c.Issuer.Organization) > 0 {
+		out.IssuerOrg = clean(c.Issuer.Organization[0])
+	}
+	for _, n := range c.DNSNames {
+		if n = clean(n); n != "" && !slices.Contains(out.DNSNames, n) && len(out.DNSNames) < maxCertNames {
+			out.DNSNames = append(out.DNSNames, n)
+		}
+	}
+	if out.SubjectCN == "" && out.IssuerCN == "" && out.IssuerOrg == "" && len(out.DNSNames) == 0 {
+		return nil
+	}
+	return out
 }
 
 // Port is a TCP port to probe and the scheme to try first.
@@ -178,13 +225,13 @@ func (p *Prober) probe(ctx context.Context, ip string, port Port) (Service, bool
 	var fallback *Service
 	for _, scheme := range schemes {
 		url := fmt.Sprintf("%s://%s/", scheme, host)
-		title, status, ok := p.fetch(ctx, url)
+		pg, ok := p.fetch(ctx, url, ip)
 		if !ok {
 			continue
 		}
-		s := Service{URL: url, Port: port.Number, Title: title}
+		s := Service{URL: url, Port: port.Number, Title: pg.title, Cert: pg.cert}
 		// A 400 often means "plain HTTP sent to an HTTPS port": try the other scheme first.
-		if status == http.StatusBadRequest && fallback == nil {
+		if pg.status == http.StatusBadRequest && fallback == nil {
 			fallback = &s
 			continue
 		}
@@ -201,48 +248,65 @@ var (
 	errorTitle = regexp.MustCompile(`^(\d{3}\b|error\b|bad request|forbidden|not found|unauthorized)`)
 )
 
-// fetch reports whether url answers HTTP, with the status and page title.
-func (p *Prober) fetch(ctx context.Context, url string) (string, int, bool) {
+// answer is what one request to a web interface answered.
+type answer struct {
+	title  string
+	status int
+	cert   *Cert // the device's certificate, when it answered over HTTPS
+}
+
+// fetch reports whether url answers HTTP, with the status, the page title
+// and, over HTTPS, the names on the certificate the device presented in that
+// same connection (only when the answer came from ip itself, not from a host
+// it redirected to).
+func (p *Prober) fetch(ctx context.Context, url, ip string) (answer, bool) {
 	ctx, cancel := context.WithTimeout(ctx, p.Timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return "", 0, false
+		return answer{}, false
 	}
 	req.Header.Set("User-Agent", "Omini (web interface detection)")
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return "", 0, false // e.g. TLS handshake on a plain HTTP port
+		return answer{}, false // e.g. TLS handshake on a plain HTTP port
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-	title := ""
+	pg := answer{status: resp.StatusCode}
 	if m := titleRe.FindSubmatch(body); m != nil {
-		title = strings.Join(strings.Fields(html.UnescapeString(string(m[1]))), " ")
-		if len(title) > 80 {
-			title = title[:80]
+		pg.title = strings.Join(strings.Fields(html.UnescapeString(string(m[1]))), " ")
+		if len(pg.title) > 80 {
+			pg.title = pg.title[:80]
 		}
 	}
-	if errorTitle.MatchString(strings.ToLower(title)) {
-		title = "" // e.g. "400 The plain HTTP request was sent to HTTPS port"
+	if errorTitle.MatchString(strings.ToLower(pg.title)) {
+		pg.title = "" // e.g. "400 The plain HTTP request was sent to HTTPS port"
 	}
-	return title, resp.StatusCode, true
+	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 && resp.Request != nil && resp.Request.URL.Hostname() == ip {
+		pg.cert = CertNames(resp.TLS.PeerCertificates[0])
+	}
+	return pg, true
 }
 
 // dedupe drops http://ip:80 when it only redirects to the same interface on
-// https://ip:443 (same title), which is the common case for admin pages.
+// https://ip:443 (same title), which is the common case for admin pages. The
+// certificate of a dropped duplicate is kept on the one that stays.
 func dedupe(services []Service) []Service {
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	out := services[:0]
 	for _, s := range services {
 		key := s.Title
 		if key == "" {
 			key = s.URL
 		}
-		if seen[key] {
+		if i, ok := seen[key]; ok {
+			if out[i].Cert == nil {
+				out[i].Cert = s.Cert
+			}
 			continue
 		}
-		seen[key] = true
+		seen[key] = len(out)
 		out = append(out, s)
 	}
 	return out

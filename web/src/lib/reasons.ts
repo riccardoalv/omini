@@ -14,6 +14,8 @@ const prefixes: Record<string, string> = {
   ttl: 'reasonTtl',
   model: 'reasonModel',
   upnp: 'reasonUpnp',
+  onvif: 'reasonOnvif',
+  cert: 'reasonCert',
   integration: 'reasonIntegration',
   'os-release': 'reasonOs',
 }

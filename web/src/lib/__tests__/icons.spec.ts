@@ -115,6 +115,12 @@ describe('logoColor', () => {
 })
 
 describe('parseReasons', () => {
+  it('labels the ONVIF and certificate evidence', () => {
+    expect(parseReasons(['onvif:DS-2CD2143G2-I', 'cert:Synology Inc.'])).toEqual([
+      { key: 'reasonOnvif', value: 'DS-2CD2143G2-I' },
+      { key: 'reasonCert', value: 'Synology Inc.' },
+    ])
+  })
   it('turns classifier evidence into labels', () => {
     expect(
       parseReasons(['title:TrueNAS - nas', 'port:8006', 'private-mac', 'user', 'weird']),

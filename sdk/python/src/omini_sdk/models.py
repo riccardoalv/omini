@@ -114,6 +114,40 @@ class OpenPort(RootModel[int]):
     root: Annotated[int, Field(ge=1, le=65535)]
 
 
+class Onvif(BaseModel):
+    """
+    What an IP camera or video recorder answered to an ONVIF WS-Discovery probe: its service addresses and the scopes it describes itself with.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    xaddrs: list[str] | None = None
+    """
+    Addresses of its ONVIF device service, e.g. "http://192.168.1.64/onvif/device_service".
+    """
+    name: str | None = None
+    """
+    The name scope: often the brand, sometimes a name the owner chose.
+    """
+    hardware: str | None = None
+    """
+    The hardware scope: the model, e.g. "DS-2CD2143G2-I".
+    """
+    manufacturer: str | None = None
+    """
+    The manufacturer scope (mfr), when the device sends one.
+    """
+    location: str | None = None
+    """
+    The location scope, e.g. "country/china".
+    """
+    device_types: list[str] | None = None
+    """
+    The type scopes, e.g. "video_encoder", "Network_Video_Transmitter".
+    """
+
+
 class DhcpFingerprint(BaseModel):
     """
     What a device asks for when it requests an address (DHCP): the options it wants, in its own order, and what it says it is. Hints its operating system.
@@ -136,17 +170,30 @@ class DhcpFingerprint(BaseModel):
     """
 
 
-class WebService(BaseModel):
+class TlsCertificate(BaseModel):
     """
-    A web interface found on a host.
+    Names on the certificate a web interface presented over HTTPS, read for identification only (never verified).
     """
 
     model_config = ConfigDict(
         extra="forbid",
     )
-    port: Annotated[int, Field(ge=1, le=65535)]
-    url: str
-    title: str | None = None
+    subject_cn: str | None = None
+    """
+    The subject's common name.
+    """
+    dns_names: list[str] | None = None
+    """
+    The DNS names of the subject alternative name extension.
+    """
+    issuer_cn: str | None = None
+    """
+    The issuer's common name.
+    """
+    issuer_org: str | None = None
+    """
+    The issuer's organization, e.g. "Synology Inc.".
+    """
 
 
 class Temperature(BaseModel):
@@ -975,59 +1022,18 @@ class PluginRequest(BaseModel):
     """
 
 
-class Host(BaseModel):
+class WebService(BaseModel):
     """
-    An end device observed on the network, with whatever could be learned about it.
+    A web interface found on a host.
     """
 
     model_config = ConfigDict(
         extra="forbid",
     )
-    ip: str
-    mac: Annotated[str | None, Field(pattern="^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")] = None
-    """
-    Lowercase, colon separated: aa:bb:cc:dd:ee:ff.
-    """
-    hostnames: list[str] | None = None
-    """
-    Names from DNS, mDNS, NetBIOS, DHCP...
-    """
-    vendor: str | None = None
-    """
-    Hardware vendor (e.g. from the MAC prefix).
-    """
-    manufacturer: str | None = None
-    """
-    Manufacturer reported by the device itself (UPnP).
-    """
-    model: str | None = None
-    os: str | None = None
-    open_ports: list[OpenPort] | None = None
-    services: list[str] | None = None
-    """
-    Advertised services, e.g. mDNS types like _airplay._tcp.
-    """
-    sources: list[str] | None = None
-    """
-    How the host was found: arp, icmp, tcp, dns, mdns, ssdp, netbios, snmp.
-    """
-    titles: list[str] | None = None
-    """
-    Titles of the web interfaces found on the host (e.g. "TrueNAS", "Proxmox Virtual Environment").
-    """
-    ttl: Annotated[int | None, Field(ge=1, le=255)] = None
-    """
-    TTL of ICMP replies: hints the OS family (64 Unix-like, 128 Windows, 255 network gear).
-    """
-    banners: list[str] | None = None
-    """
-    Service banners, e.g. the SSH version string.
-    """
-    web: list[WebService] | None = None
-    """
-    Web interfaces found on the host, one per port.
-    """
-    dhcp: DhcpFingerprint | None = None
+    port: Annotated[int, Field(ge=1, le=65535)]
+    url: str
+    title: str | None = None
+    cert: TlsCertificate | None = None
 
 
 class Network(BaseModel):
@@ -1165,6 +1171,62 @@ class Container(BaseModel):
     """
     Other addresses its published ports answer on besides its host's (a Swarm service published through the routing mesh answers on every node of the swarm).
     """
+
+
+class Host(BaseModel):
+    """
+    An end device observed on the network, with whatever could be learned about it.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    ip: str
+    mac: Annotated[str | None, Field(pattern="^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")] = None
+    """
+    Lowercase, colon separated: aa:bb:cc:dd:ee:ff.
+    """
+    hostnames: list[str] | None = None
+    """
+    Names from DNS, mDNS, NetBIOS, DHCP...
+    """
+    vendor: str | None = None
+    """
+    Hardware vendor (e.g. from the MAC prefix).
+    """
+    manufacturer: str | None = None
+    """
+    Manufacturer reported by the device itself (UPnP).
+    """
+    model: str | None = None
+    os: str | None = None
+    open_ports: list[OpenPort] | None = None
+    services: list[str] | None = None
+    """
+    Advertised services, e.g. mDNS types like _airplay._tcp.
+    """
+    sources: list[str] | None = None
+    """
+    How the host was found: arp, icmp, tcp, dns, mdns, ssdp, onvif, netbios, snmp.
+    """
+    titles: list[str] | None = None
+    """
+    Titles of the web interfaces found on the host (e.g. "TrueNAS", "Proxmox Virtual Environment").
+    """
+    ttl: Annotated[int | None, Field(ge=1, le=255)] = None
+    """
+    TTL of ICMP replies: hints the OS family (64 Unix-like, 128 Windows, 255 network gear).
+    """
+    banners: list[str] | None = None
+    """
+    Service banners, e.g. the SSH version string.
+    """
+    web: list[WebService] | None = None
+    """
+    Web interfaces found on the host, one per port.
+    """
+    dhcp: DhcpFingerprint | None = None
+    onvif: Onvif | None = None
 
 
 class Device(BaseModel):

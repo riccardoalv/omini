@@ -35,7 +35,7 @@ Raspberry Pi.
 |---|---|---|
 | Entry point | `cmd/omini` | Reads the environment, opens the store, loads the secret key, SNMP profiles and plugins, runs the collector and the HTTP server |
 | Integrations | `internal/integration` | The contract every source implements: `Info()` (type, name, form fields), `Collect()` and `Test()`, plus a registry |
-| Network scan | `internal/netscan` | ARP, ping, TCP, ports, DNS, NetBIOS, mDNS, SSDP, web titles, SSH banners, SNMP; checks what the system allows (`DetectCapabilities`) |
+| Network scan | `internal/netscan` | ARP, ping, TCP, ports, DNS, NetBIOS, mDNS, SSDP, ONVIF, web titles and certificates, SSH banners, SNMP; checks what the system allows (`DetectCapabilities`) |
 | SNMP | `internal/snmp` | v2c and v3 client, standard MIBs, YAML vendor profiles |
 | nmap | `internal/nmapscan` | Runs the host's nmap in the background, and on one device on demand |
 | Flows | `internal/flows` | NetFlow v5/v9, IPFIX and sFlow v5 listeners; conversations per minute |

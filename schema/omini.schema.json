@@ -966,7 +966,7 @@
           "items": {
             "type": "string"
           },
-          "description": "How the host was found: arp, icmp, tcp, dns, mdns, ssdp, netbios, snmp."
+          "description": "How the host was found: arp, icmp, tcp, dns, mdns, ssdp, onvif, netbios, snmp."
         },
         "titles": {
           "type": "array",
@@ -997,6 +997,46 @@
         },
         "dhcp": {
           "$ref": "#/$defs/DhcpFingerprint"
+        },
+        "onvif": {
+          "$ref": "#/$defs/Onvif"
+        }
+      }
+    },
+    "Onvif": {
+      "type": "object",
+      "description": "What an IP camera or video recorder answered to an ONVIF WS-Discovery probe: its service addresses and the scopes it describes itself with.",
+      "additionalProperties": false,
+      "properties": {
+        "xaddrs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Addresses of its ONVIF device service, e.g. \"http://192.168.1.64/onvif/device_service\"."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name scope: often the brand, sometimes a name the owner chose."
+        },
+        "hardware": {
+          "type": "string",
+          "description": "The hardware scope: the model, e.g. \"DS-2CD2143G2-I\"."
+        },
+        "manufacturer": {
+          "type": "string",
+          "description": "The manufacturer scope (mfr), when the device sends one."
+        },
+        "location": {
+          "type": "string",
+          "description": "The location scope, e.g. \"country/china\"."
+        },
+        "device_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The type scopes, e.g. \"video_encoder\", \"Network_Video_Transmitter\"."
         }
       }
     },
@@ -1038,6 +1078,35 @@
         },
         "title": {
           "type": "string"
+        },
+        "cert": {
+          "$ref": "#/$defs/TlsCertificate"
+        }
+      }
+    },
+    "TlsCertificate": {
+      "type": "object",
+      "description": "Names on the certificate a web interface presented over HTTPS, read for identification only (never verified).",
+      "additionalProperties": false,
+      "properties": {
+        "subject_cn": {
+          "type": "string",
+          "description": "The subject's common name."
+        },
+        "dns_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The DNS names of the subject alternative name extension."
+        },
+        "issuer_cn": {
+          "type": "string",
+          "description": "The issuer's common name."
+        },
+        "issuer_org": {
+          "type": "string",
+          "description": "The issuer's organization, e.g. \"Synology Inc.\"."
         }
       }
     },

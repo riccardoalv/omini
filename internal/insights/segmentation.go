@@ -17,7 +17,7 @@ func init() { Rules["iot_with_trusted"] = iotWithTrusted }
 // game consoles, desk phones and phones are left out: they usually live on
 // the main network, and telling about them would be noise.
 var iotTypes = map[string]bool{
-	classify.Camera: true, classify.TV: true, classify.MediaPlayer: true, classify.Speaker: true,
+	classify.Camera: true, classify.NVR: true, classify.TV: true, classify.MediaPlayer: true, classify.Speaker: true,
 	classify.SmartHome: true, classify.Appliance: true, classify.AirConditioner: true, classify.SolarInverter: true,
 }
 
