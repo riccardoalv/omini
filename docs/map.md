@@ -209,6 +209,22 @@ A device seen only in a router's ARP or NDP table, on an interface cabled to
 a switch, hangs below that switch (it is physically beyond it) with a dashed
 line and no port, rather than on the router.
 
+A virtual machine hangs below its host, on the bridge its network device is
+on. A VM with a network card passed through to it (PCI passthrough, a card
+its hypervisor does not list among the VM's network devices) whose MAC is
+learned alone on a switch port hangs on that port instead, like any machine
+on a cable, and names its host under **Runs on**: a firewall VM whose LAN is
+such a card is the way to the switch, and the host hangs from the switch on
+its own port, not between the firewall and the rest of the network.
+
+A hypervisor that reports no MAC for a bridge (Proxmox gives none of its
+cards) is still known by that bridge's MAC when the bridge has one physical
+port and no address of the host's: on a switch port where only that
+bridge's VMs and one other MAC are learned, that MAC is the bridge's, the
+host's, not a device of its own. With two unknown MACs there, nothing is
+inferred. Setting `hwaddress` on the bridge in `/etc/network/interfaces`
+makes Proxmox report it for sure.
+
 A device is on the map only while something sees it now. A router keeps old
 ARP and NDP entries for a long time (and its DHCP lease outlives the device),
 so when the network scan sweeps a network Omini is connected to and a
@@ -275,7 +291,8 @@ router's first, else the names the scan found), type, IP and MAC addresses,
 vendor, model, serial, the spanning tree root a switch sees (a link to it
 when it is on the map), version, uptime, the integration that reads it,
 **Connected to** (its parent and port),
-**Runs on** (for a router or firewall running as a VM: the host it runs on,
+**Runs on** (for a router or firewall running as a VM, or a VM hanging from
+the switch port its passed-through card is cabled to: the host it runs on,
 which is not linked on the map), Wi-Fi network, band, signal and link rate for
 Wi-Fi clients, and **Last seen**.
 
