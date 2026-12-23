@@ -220,6 +220,19 @@ var tips = map[string]map[string]string{
 		"dns_slow":               "Check its upstream servers and its load.",
 		"dns_local":              "Check the DNS server knows the local domain (DHCP host names, local records).",
 		"vlan_unknown":           "Add it to the network's VLANs in Omini, or delete it from the device.",
+
+		// Each insecure service (the alert's key).
+		"insecure_service_ftp":           "FTP sends the password in clear text: turn it off on the device, or use SFTP (over SSH) or FTPS instead.",
+		"insecure_service_telnet":        "Telnet sends the password in clear text: turn it off on the device and use SSH instead.",
+		"insecure_service_http":          "Its admin page is only on plain HTTP: turn HTTPS on in the device, and turn HTTP off or redirect it.",
+		"insecure_service_vnc":           "VNC sends the screen, and often a weak password, unencrypted: set a strong password and reach it through SSH or a VPN, or turn it off.",
+		"insecure_service_docker":        "Anyone who reaches this port controls Docker, and with it the whole host as root: close port 2375, or protect the API with TLS (port 2376, with client certificates); use the local socket or SSH instead.",
+		"insecure_service_redis":         "Redis asks for no password by default and anyone can read and write all of it: bind it to localhost (or a private Docker network), keep protected mode on or set requirepass, or close the port.",
+		"insecure_service_memcached":     "Memcached has no password: anyone can read and change what it caches. Bind it to localhost (-l 127.0.0.1) or a private Docker network, or close the port.",
+		"insecure_service_elasticsearch": "Before version 8, Elasticsearch asks for no password by default: anyone can read and delete its indices. Turn its security on (xpack.security), bind it to localhost, or close the port.",
+		"insecure_service_mongodb":       "MongoDB often runs without a password in older or Docker setups: anyone can read and delete its databases. Turn authorization on, bind it to localhost (bindIp), or close the port.",
+		"insecure_service_ipmi":          "IPMI on the network lets attackers fetch password hashes and, on some boards, log in without one: keep the management port on a network of its own, change the default password, and turn IPMI over LAN off if you do not use it.",
+		"insecure_service_tr069":         "TR-069 is your provider's remote management of the router; open on the local network it has been the way in of many attacks. Turn TR-069 (CWMP) off on the LAN side, or ask your provider to.",
 	},
 	"pt-BR": {
 		"device_offline":         "Veja se está ligado e conectado; se estiver, confira o endereço e as credenciais da integração.",
@@ -275,6 +288,19 @@ var tips = map[string]map[string]string{
 		"dns_slow":               "Veja os servidores para onde ele encaminha e a carga dele.",
 		"dns_local":              "Veja se o servidor DNS conhece o domínio local (nomes do DHCP, registros locais).",
 		"vlan_unknown":           "Adicione às VLANs da rede no Omini, ou apague do equipamento.",
+
+		// Each insecure service (the alert's key).
+		"insecure_service_ftp":           "O FTP manda a senha em texto aberto: desligue no equipamento, ou use SFTP (pelo SSH) ou FTPS no lugar.",
+		"insecure_service_telnet":        "O Telnet manda a senha em texto aberto: desligue no equipamento e use SSH no lugar.",
+		"insecure_service_http":          "A página de administração só tem HTTP simples: ligue o HTTPS no equipamento e desligue o HTTP ou redirecione-o.",
+		"insecure_service_vnc":           "O VNC manda a tela, e muitas vezes uma senha fraca, sem criptografia: use uma senha forte e acesse por SSH ou VPN, ou desligue.",
+		"insecure_service_docker":        "Quem alcança esta porta controla o Docker e, com ele, o host inteiro como root: feche a porta 2375 ou proteja a API com TLS (porta 2376, com certificados de cliente); use o socket local ou SSH no lugar.",
+		"insecure_service_redis":         "O Redis não pede senha por padrão e qualquer um lê e grava tudo nele: prenda-o ao localhost (ou a uma rede privada do Docker), mantenha o protected mode ligado ou defina requirepass, ou feche a porta.",
+		"insecure_service_memcached":     "O Memcached não tem senha: qualquer um lê e altera o que ele guarda. Prenda-o ao localhost (-l 127.0.0.1) ou a uma rede privada do Docker, ou feche a porta.",
+		"insecure_service_elasticsearch": "Antes da versão 8, o Elasticsearch não pede senha por padrão: qualquer um lê e apaga os índices. Ligue a segurança dele (xpack.security), prenda-o ao localhost, ou feche a porta.",
+		"insecure_service_mongodb":       "O MongoDB muitas vezes roda sem senha em instalações antigas ou em Docker: qualquer um lê e apaga os bancos. Ligue a autorização, prenda-o ao localhost (bindIp), ou feche a porta.",
+		"insecure_service_ipmi":          "O IPMI na rede deixa um atacante pegar hashes de senha e, em algumas placas, entrar sem senha: deixe a porta de gerência numa rede só dela, troque a senha padrão e desligue o IPMI pela rede se não usa.",
+		"insecure_service_tr069":         "O TR-069 é a gerência remota do roteador pelo seu provedor; aberto na rede local, já foi a porta de entrada de muitos ataques. Desligue o TR-069 (CWMP) do lado da LAN, ou peça ao provedor.",
 	},
 }
 

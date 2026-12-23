@@ -33,7 +33,7 @@ its settings are in **Integrations → Network scan**.
 | ARP | ARP | Every device on the local network, even ones that answer nothing else: a UDP probe fills the system's ARP cache, which Omini then reads. MAC addresses give the vendor (IEEE registry, embedded) |
 | Ping | Ping (ICMP) | Devices that answer ping; the reply's TTL hints the operating system |
 | TCP liveness | (always) | Devices on routed subnets, where there are no MAC addresses: a connection to a few common ports, accepted or refused, proves the host is up |
-| Open ports | Open ports | Services on about 100 common homelab ports (web, SSH, SMB, printers, cameras, media servers, *arr apps, Home Assistant, Proxmox...). Set your own list in **Advanced → Ports to check** (up to 1024) |
+| Open ports | Open ports | Services on about 85 common homelab ports (web, SSH, SMB, printers, cameras, media servers, *arr apps, Home Assistant, Proxmox...), and the ones the [insecure service](alerts.md#network-and-security) alert looks for: FTP (21), Telnet (23), IPMI (623), the Docker API without TLS (2375), VNC (5900, 5901), Redis (6379), TR-069 (7547), Elasticsearch (9200), Memcached (11211) and MongoDB (27017). Set your own list in **Advanced → Ports to check** (up to 1024) |
 | Reverse DNS | Reverse DNS | Names from this server's DNS, then from the gateway's DNS |
 | NetBIOS | NetBIOS | Names of Windows and Samba machines |
 | mDNS / Bonjour | mDNS / Bonjour | What devices announce: names, models, services (AirPlay, Chromecast, printers, HomeKit...). Omini both asks and listens on UDP 5353 |

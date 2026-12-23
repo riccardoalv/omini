@@ -79,6 +79,34 @@ describe('alerts', () => {
     expect(missing).toEqual([])
   })
 
+  it('gives each insecure service its own tip and detail', () => {
+    const keys = ['ftp', 'telnet', 'http', 'vnc', 'docker', 'redis', 'memcached']
+    keys.push('elasticsearch', 'mongodb', 'ipmi', 'tr069')
+    const missing = ['en', 'pt-BR'].flatMap((locale) =>
+      keys
+        .filter((k) => !createAppI18n(locale).global.te(`insights.tips.insecure_service_${k}`))
+        .map((k) => `${locale}: ${k}`),
+    )
+    expect(missing).toEqual([])
+    const insecure = (params: Alert['params']) =>
+      alert({ rule: 'insecure_service', severity: 'critical', params: { node: 'srv', ...params } })
+    const docker = insecure({ service: 'Docker API', port: 2375, key: 'docker', kind: 'noauth' })
+    expect(alertTip(docker, t)).toMatch(/close port 2375/)
+    expect(alertText(docker, t, 'en')).toEqual({
+      title: 'Docker API open on srv',
+      detail: 'Port 2375: by default it asks for no password, so anyone on the network can use it.',
+    })
+    const tr069 = insecure({ service: 'TR-069', port: 7547, key: 'tr069', kind: 'weak' })
+    expect(alertText(tr069, t, 'en').detail).toBe(
+      'Port 7547: remote management whose password is often bypassed.',
+    )
+    expect(alertTip(tr069, t)).toMatch(/LAN side/)
+    // An alert from before the services were told apart keeps the general texts.
+    const old = insecure({ service: 'Telnet', port: 23 })
+    expect(alertTip(old, t)).toBe('Turn it off on the device, or use SSH, SFTP or HTTPS instead.')
+    expect(alertText(old, t, 'en').detail).toBe('Port 23: passwords and data travel unencrypted.')
+  })
+
   it('describes each rule with its values', () => {
     expect(alertText(alert({ params: { node: 'OPNsense', pct: 97 } }), t, 'en')).toEqual({
       title: 'High CPU on OPNsense',

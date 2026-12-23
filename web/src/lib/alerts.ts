@@ -62,6 +62,9 @@ export function alertText(a: Alert, t: T, locale: string): { title: string; deta
   // The device did not say which version: only how many updates.
   if (a.rule === 'update_pending' && !a.params.latest) detail = `${base}.detailCount`
   if (a.rule === 'wifi_channel_conflict' && p.auto_aps) detail = `${base}.detailAuto`
+  // No password by default, or remote management whose password is often bypassed.
+  if (a.rule === 'insecure_service' && p.kind === 'noauth') detail = `${base}.detailNoauth`
+  if (a.rule === 'insecure_service' && p.kind === 'weak') detail = `${base}.detailWeak`
   // An alert from before the rate: only the counts.
   if (a.rule === 'interface_errors' && p.per_min == null) detail = `${base}.detailCount`
   if (a.rule === 'discovery_limited' && typeof p.limits === 'string')
@@ -78,6 +81,12 @@ export function alertTip(a: Alert, t: T): string {
   // A radio's errors are interference or signal, not a cable.
   const radio = a.rule === 'interface_errors' && a.params.radio === true
   const key = `insights.tips.${radio ? 'interface_errors_radio' : a.rule}`
+  // Each insecure service has its own fix (an alert from before keeps the general one).
+  if (a.rule === 'insecure_service' && typeof a.params.key === 'string') {
+    const own = `${key}_${a.params.key}`
+    const text = t(own)
+    if (text !== own) return text
+  }
   // A slow uplink should reach the speed the user set (1 Gbps before it could be set).
   const text = t(key, { limit: bandwidth(Number(a.params.limit_mbps ?? 1000)) })
   return text === key ? '' : text

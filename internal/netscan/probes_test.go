@@ -5,9 +5,32 @@ import (
 	"encoding/binary"
 	"net"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/riccardoalv/omini/internal/insights"
 )
+
+// The scan probes every port the insecure_service alert knows (none of them
+// read as a web page), and no port twice.
+func TestCommonPortsCoverRiskyServices(t *testing.T) {
+	for _, p := range insights.RiskyPorts() {
+		if !slices.Contains(CommonPorts, p) {
+			t.Errorf("port %d is not probed", p)
+		}
+		if !notWeb[p] {
+			t.Errorf("port %d would be read as a web page", p)
+		}
+	}
+	seen := map[int]bool{}
+	for _, p := range CommonPorts {
+		if seen[p] {
+			t.Errorf("port %d listed twice", p)
+		}
+		seen[p] = true
+	}
+}
 
 func TestScanPorts(t *testing.T) {
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")

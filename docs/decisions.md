@@ -517,6 +517,20 @@ tested with fixtures). The rules that are easy to break:
   forward, open while it exists; `upnp_forward` (warning) for one a device
   opened by itself through UPnP or NAT-PMP. The router's panel lists them in
   an **Exposed to the internet** section. Omini never changes them.
+- **Insecure services** (decided 2026-12-23): `insecure_service` alerts only
+  on services that have no authentication by default or send passwords in
+  clear text: Telnet 23, FTP 21, VNC 5900/5901, the Docker API without TLS
+  2375, Redis 6379, Memcached 11211, Elasticsearch 9200, MongoDB 27017,
+  IPMI 623 (TCP) and TR-069 7547, plus a network device's admin page served
+  only over HTTP (as before). SMB, MQTT, RDP and SQL databases (MySQL,
+  Postgres, MSSQL) stay out: normal in a homelab, and they have passwords.
+  One alert per device and port, with the service's own tip. Warning, but
+  critical for Docker 2375 (root on the host); Redis, Memcached,
+  Elasticsearch and MongoDB stay warnings, as an open port does not prove
+  the data is open (protected mode and newer versions' defaults refuse). The
+  network scan probes those ports by default (none read as a web page), about
+  0.7 s more per firewalled new host, once per deep scan. Omini's own host is
+  not left out: an open Docker API there is as dangerous as anywhere.
 - **Alert thresholds the user sets** (agreed on 2026-12-22):
   `interface_errors` fired on any error grown since the last round, which on a
   busy Wi-Fi radio (a MikroTik counting a few undecodable frames each round)

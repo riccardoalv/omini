@@ -38,12 +38,18 @@ var CommonPorts = []int{
 	8000, 2283, 8384, 8001, 3002, 8086, 9001, 7575, 4000, 5678, 9925, 5006, 11434, 8888, 8082, 8090,
 	// 3D printers in LAN mode: Bambu Lab (MQTT, FTPS), Anycubic (MQTT, uploads), Klipper's Moonraker.
 	8883, 990, 9883, 18910, 7125,
+	// Services that send passwords in clear text or ask for none by default (the
+	// insecure_service alert): FTP, Telnet, IPMI, the Docker API without TLS, VNC,
+	// Redis, TR-069, Elasticsearch, Memcached, MongoDB.
+	21, 23, 623, 2375, 5900, 5901, 6379, 7547, 9200, 11211, 27017,
 }
 
 // notWeb are open ports that never serve web pages (no title is fetched).
 var notWeb = map[int]bool{
 	22: true, 53: true, 139: true, 445: true, 515: true, 548: true, 554: true, 1883: true,
 	3389: true, 9100: true, 62078: true, 8009: true, 8883: true, 990: true, 9883: true, 18910: true, 7125: true,
+	// Plain text or JSON APIs, not pages (Elasticsearch and the Docker API answer HTTP with JSON).
+	21: true, 23: true, 623: true, 2375: true, 5900: true, 5901: true, 6379: true, 7547: true, 9200: true, 11211: true, 27017: true,
 }
 
 // livenessPorts answer quickly on most devices; a refused connection also proves the host is up.

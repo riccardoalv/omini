@@ -896,6 +896,9 @@ const ptBR: typeof en = {
       insecure_service: {
         title: '{service} aberto em {node}',
         detail: 'Porta {port}: senhas e dados trafegam sem criptografia.',
+        detailNoauth:
+          'Porta {port}: por padrão não pede senha, então qualquer um na rede pode usar.',
+        detailWeak: 'Porta {port}: gerência remota cuja senha muitas vezes é contornada.',
       },
       new_devices_burst: {
         title: '{count} dispositivos novos em {minutes} minutos',
@@ -1014,6 +1017,29 @@ const ptBR: typeof en = {
       dns_local:
         'Veja se o servidor DNS conhece o domínio local (nomes do DHCP, registros locais).',
       vlan_unknown: 'Adicione às VLANs da rede no Omini, ou apague do equipamento.',
+      // Each insecure service (the alert's key).
+      insecure_service_ftp:
+        'O FTP manda a senha em texto aberto: desligue no equipamento, ou use SFTP (pelo SSH) ou FTPS no lugar.',
+      insecure_service_telnet:
+        'O Telnet manda a senha em texto aberto: desligue no equipamento e use SSH no lugar.',
+      insecure_service_http:
+        'A página de administração só tem HTTP simples: ligue o HTTPS no equipamento e desligue o HTTP ou redirecione-o.',
+      insecure_service_vnc:
+        'O VNC manda a tela, e muitas vezes uma senha fraca, sem criptografia: use uma senha forte e acesse por SSH ou VPN, ou desligue.',
+      insecure_service_docker:
+        'Quem alcança esta porta controla o Docker e, com ele, o host inteiro como root: feche a porta 2375 ou proteja a API com TLS (porta 2376, com certificados de cliente); use o socket local ou SSH no lugar.',
+      insecure_service_redis:
+        'O Redis não pede senha por padrão e qualquer um lê e grava tudo nele: prenda-o ao localhost (ou a uma rede privada do Docker), mantenha o protected mode ligado ou defina requirepass, ou feche a porta.',
+      insecure_service_memcached:
+        'O Memcached não tem senha: qualquer um lê e altera o que ele guarda. Prenda-o ao localhost (-l 127.0.0.1) ou a uma rede privada do Docker, ou feche a porta.',
+      insecure_service_elasticsearch:
+        'Antes da versão 8, o Elasticsearch não pede senha por padrão: qualquer um lê e apaga os índices. Ligue a segurança dele (xpack.security), prenda-o ao localhost, ou feche a porta.',
+      insecure_service_mongodb:
+        'O MongoDB muitas vezes roda sem senha em instalações antigas ou em Docker: qualquer um lê e apaga os bancos. Ligue a autorização, prenda-o ao localhost (bindIp), ou feche a porta.',
+      insecure_service_ipmi:
+        'O IPMI na rede deixa um atacante pegar hashes de senha e, em algumas placas, entrar sem senha: deixe a porta de gerência numa rede só dela, troque a senha padrão e desligue o IPMI pela rede se não usa.',
+      insecure_service_tr069:
+        'O TR-069 é a gerência remota do roteador pelo seu provedor; aberto na rede local, já foi a porta de entrada de muitos ataques. Desligue o TR-069 (CWMP) do lado da LAN, ou peça ao provedor.',
     },
   },
   traffic: {
