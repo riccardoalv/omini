@@ -50,6 +50,13 @@ To keep the network quiet, ports, names, banners and web titles are checked
 once for each new device and again every 6 hours (**Advanced → Re-check ports
 and names every**). ARP, ping and SNMP reads run every round.
 
+The networks Omini is directly connected to are swept whole over ARP every
+round. When that sweep ran to the end (the round was not cut short, ARP is
+on), the scan reports those networks as swept: a device whose address there
+did not answer is offline, even if a router still has it in ARP or NDP or
+its DHCP lease has not expired. Routed networks, checked over TCP and in
+rotation, prove nothing by their silence.
+
 The machine Omini runs on is scanned too, like any other host: its open
 ports, web pages (so the apps it serves, for example behind a Traefik on 80
 and 443, appear under it), SSH banner and names, plus what it announces over

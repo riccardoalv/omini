@@ -205,6 +205,16 @@ somewhere else for sure:
 - **Not for sure:** a MAC seen on a port shared with other devices, on a port
   towards other network gear, or only in a router's ARP or NDP (IPv6) table.
 
+A device seen only in a router's ARP or NDP table, on an interface cabled to
+a switch, hangs below that switch (it is physically beyond it) with a dashed
+line and no port, rather than on the router.
+
+A device is on the map only while something sees it now. A router keeps old
+ARP and NDP entries for a long time (and its DHCP lease outlives the device),
+so when the network scan sweeps a network Omini is connected to and a
+device's address there does not answer, the router's entry no longer keeps
+it online. An access point's list or a switch's MAC table still does.
+
 So a phone that drops out of its access point's list for a while stays on its
 Wi-Fi, instead of being drawn on a cable behind a switch. The place is kept in
 the database (it survives restarts) for a year, or until that access point or
