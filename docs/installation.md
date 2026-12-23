@@ -78,6 +78,7 @@ With host networking nothing needs to be published. Omini uses:
 | 8080 | TCP | Web UI and API (`OMINI_ADDR` changes it) |
 | 5353 | UDP, inbound | mDNS announcements (names, models) |
 | 1900 | UDP, inbound | SSDP / UPnP answers (models) |
+| 3702 | UDP, inbound from that port | ONVIF answers of cameras and video recorders (they answer from port 3702) |
 | 2055 | UDP, inbound | NetFlow / IPFIX, only with the Traffic flows integration |
 | 6343 | UDP, inbound | sFlow, only with the Traffic flows integration |
 

@@ -18,6 +18,7 @@ const builtin: Record<string, string[]> = {
     'netbios',
     'mdns',
     'ssdp',
+    'onvif',
     'web_titles',
     'ssh_banners',
     'dhcp',

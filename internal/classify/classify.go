@@ -30,6 +30,7 @@ const (
 	Printer        = "printer"
 	Printer3D      = "3d_printer"
 	Camera         = "camera"
+	NVR            = "nvr" // a network video recorder (or DVR) the cameras record to
 	SmartHome      = "smart_home"
 	Appliance      = "appliance"
 	AirConditioner = "air_conditioner"
@@ -65,6 +66,21 @@ type Input struct {
 	// and its vendor class (option 60, "android-dhcp-14", "MSFT 5.0").
 	DHCPParams string
 	DHCPVendor string
+	// Names on the certificates of its HTTPS interfaces: the subject's (CN
+	// and alternative names) and the issuer's (organization and CN).
+	CertNames   []string
+	CertIssuers []string
+	// ONVIF is set when the device answered the ONVIF WS-Discovery probe:
+	// it is a camera or a video recorder.
+	ONVIF *ONVIF
+}
+
+// ONVIF is what a device's ONVIF scopes say about it.
+type ONVIF struct {
+	Name         string   // the name scope: often the brand
+	Hardware     string   // the model
+	Manufacturer string   // the mfr scope, rarely sent
+	Types        []string // "video_encoder", "Network_Video_Transmitter"...
 }
 
 // Result is the classification. Product is set for homelab software and
@@ -80,7 +96,7 @@ type Result struct {
 type state struct {
 	in  Input
 	r   Result
-	txt string // lowercase titles + hostname + model + banners, for keyword rules
+	txt string // lowercase titles + hostname + model + banners + certificate names, for keyword rules
 }
 
 func (s *state) set(field *string, value, reason string) {
@@ -109,6 +125,8 @@ func Classify(in Input) Result {
 	s := &state{in: in}
 	parts := append(slices.Clone(in.Titles), in.Hostname, in.Model, in.DHCPVendor)
 	parts = append(parts, in.Banners...)
+	parts = append(parts, in.CertNames...)
+	parts = append(parts, in.CertIssuers...)
 	s.txt = strings.ToLower(strings.Join(parts, " | "))
 
 	if in.Kind == "segment" {
@@ -277,6 +295,11 @@ func evidence(s *state, kw string) string {
 			return "banner:" + b
 		}
 	}
+	for _, c := range append(slices.Clone(s.in.CertNames), s.in.CertIssuers...) {
+		if strings.Contains(strings.ToLower(c), kw) {
+			return "cert:" + c
+		}
+	}
 	return "model:" + s.in.Model
 }
 
@@ -423,9 +446,11 @@ var brands = []struct{ fragment, brand string }{
 	{"tp-link", "tplink"},
 	{"mercusys", "mercusys"},
 	{"ubiquiti", "ubiquiti"},
+	{"unifi", "ubiquiti"},
 	{"mikrotik", "mikrotik"},
 	{"routerboard", "mikrotik"},
 	{"netgear", "netgear"},
+	{"fritz", "avm"}, // FRITZ!Box, on its own certificate
 	{"asustek", "asus"},
 	{"intel", "intel"},
 	{"realtek", "realtek"},
@@ -489,17 +514,49 @@ func containsWord(s, frag string) bool {
 	}
 }
 
+// brand comes from the MAC vendor or manufacturer, then from what an ONVIF
+// device says it is, then from who issued its certificate (a NAS's own
+// certificate authority: "Synology Inc.", "Ubiquiti Inc.").
 func brand(s *state) {
-	v := strings.ToLower(s.in.Vendor)
-	if v == "" {
+	if brandOf(s, s.in.Vendor, "vendor:") {
 		return
 	}
-	for _, b := range brands {
-		if containsWord(v, b.fragment) {
-			s.set(&s.r.Brand, b.brand, "vendor:"+s.in.Vendor)
+	if o := s.in.ONVIF; o != nil && (brandOf(s, o.Manufacturer, "onvif:") || brandOf(s, o.Name, "onvif:")) {
+		return
+	}
+	for _, issuer := range s.in.CertIssuers {
+		if !publicCA(issuer) && brandOf(s, issuer, "cert:") {
 			return
 		}
 	}
+}
+
+// publicCAs issue certificates for anyone's names: their name says nothing
+// about the device ("Amazon RSA 2048 M02", "Google Trust Services").
+var publicCAs = []string{
+	"let's encrypt", "internet security research group", "google trust services", "amazon", "digicert",
+	"sectigo", "comodo", "globalsign", "zerossl", "godaddy", "entrust", "buypass", "ssl.com",
+	"microsoft", "cloudflare", "apple public", "certum", "actalis", "harica", "starfield",
+}
+
+func publicCA(issuer string) bool {
+	l := strings.ToLower(issuer)
+	return slices.ContainsFunc(publicCAs, func(ca string) bool { return strings.Contains(l, ca) })
+}
+
+// brandOf sets the brand a name fragment of value says, with its evidence.
+func brandOf(s *state, value, reason string) bool {
+	v := strings.ToLower(value)
+	if v == "" || s.r.Brand != "" {
+		return s.r.Brand != ""
+	}
+	for _, b := range brands {
+		if containsWord(v, b.fragment) {
+			s.set(&s.r.Brand, b.brand, reason+value)
+			return true
+		}
+	}
+	return false
 }
 
 var (
@@ -558,6 +615,40 @@ func printer3D(s *state) {
 	}
 }
 
+// recorderModel are the model names of video recorders: an "NVR", "DVR" or
+// "XVR" in it (Dahua NVR4108HS, XVR5108), Hikvision's DS-76/77/96 series
+// (DS-7608NI-K2) and Reolink's RLN (RLN8-410).
+var recorderModel = regexp.MustCompile(`nvr|dvr|xvr|^ds-(76|77|96)\d{2}|^rln\d`)
+
+// onvifType: only cameras and video recorders answer the ONVIF probe. A
+// recorder says so in its type scopes or its model.
+func onvifType(s *state) {
+	o := s.in.ONVIF
+	if o == nil {
+		return
+	}
+	for _, t := range o.Types {
+		if l := strings.ToLower(t); strings.Contains(l, "recorder") || l == "nvr" || l == "dvr" {
+			s.set(&s.r.Type, NVR, "onvif:"+t)
+			return
+		}
+	}
+	if recorderModel.MatchString(strings.ToLower(o.Hardware)) {
+		s.set(&s.r.Type, NVR, "onvif:"+o.Hardware)
+		return
+	}
+	s.set(&s.r.Type, Camera, "onvif:"+firstOf(o.Hardware, o.Name, "NetworkVideoTransmitter"))
+}
+
+func firstOf(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 func deviceType(s *state) {
 	r := &s.r
 	in := s.in
@@ -569,6 +660,7 @@ func deviceType(s *state) {
 	case Firewall, Router, Switch, AccessPoint, Server:
 		s.set(&r.Type, in.Role, "integration:"+in.Role)
 	}
+	onvifType(s)
 	for _, rule := range nameRules {
 		if r.Type != "" {
 			break

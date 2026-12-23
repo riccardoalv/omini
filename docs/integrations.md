@@ -66,7 +66,7 @@ they are merged into one node, keeping the richer data.
 
 | Integration | What it does | Details |
 |---|---|---|
-| **Network scan** | Finds every device with no setup: ARP, ping, ports, DNS, NetBIOS, mDNS, SSDP, web titles, SSH banners and SNMP v2c/v3. Created automatically | [Discovery](discovery.md#the-network-scan) |
+| **Network scan** | Finds every device with no setup: ARP, ping, ports, DNS, NetBIOS, mDNS, SSDP, ONVIF, web titles, SSH banners and SNMP v2c/v3. Created automatically | [Discovery](discovery.md#the-network-scan) |
 | **nmap** | Operating systems and service versions, with the nmap installed on the server; "Scan (nmap)" in the device panel | [nmap](discovery.md#nmap) |
 | **Traffic flows** | Receives NetFlow v5/v9, IPFIX and sFlow v5: who uses the internet and where it goes | [Traffic flows](discovery.md#traffic-flows) |
 

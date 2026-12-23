@@ -81,8 +81,8 @@ choices and the reasons behind them.
 - **The network scan is built in and on from the first start**
   (`OMINI_AUTOSCAN`), and **single**: one per Omini (a second is refused,
   older duplicates are removed on start). Its methods can be turned off one
-  by one: ARP, ping, open ports, reverse DNS, NetBIOS, mDNS, SSDP, web titles,
-  SSH banners, DHCP fingerprints, SNMP.
+  by one: ARP, ping, open ports, reverse DNS, NetBIOS, mDNS, SSDP, ONVIF, web
+  titles, SSH banners, DHCP fingerprints, SNMP.
 - **No raw sockets needed for the basics.** ARP comes from the system's
   cache (filled by a UDP probe), ping from unprivileged ICMP sockets.
 - **Ports and names are checked once per new host, then every 6 hours**, to
@@ -161,6 +161,25 @@ choices and the reasons behind them.
   MQTT broker on 8883) names no printer; the pair only a printer's firmware
   opens does (Anycubic 9883 + 18910, Bambu Lab 8883 + 990), and Moonraker's
   7125. The scan probes these ports.
+- **ONVIF and TLS certificates are evidence** (decided 2026-12-23). The scan
+  sends an ONVIF WS-Discovery probe (`dn:NetworkVideoTransmitter`, multicast
+  239.255.255.250:3702) with mDNS and SSDP, from the same kind of socket and
+  for the same 3 seconds; replies are size-capped (one datagram; at most 64
+  scopes, 8 addresses, 8 types, 128 bytes a value) and kept on the host that
+  answered, inside the scanned networks only. A host that answers is a camera,
+  or a video recorder (a new type, `nvr`) when its type scope or model says so;
+  its hardware scope is its model, and its manufacturer or name scope
+  (URL-decoded) its brand when it names a known one. When the scan already
+  connects to an HTTPS port for the page title, it also keeps the leaf
+  certificate's subject CN, alternative DNS names and issuer O and CN (read,
+  never verified; no extra connection): they join the keyword text the
+  product rules read, the issuer can name the brand (not a public authority
+  such as Let's Encrypt or Amazon), and the CN or a DNS name names a host that
+  has no other name, unless it is a default (`localhost`, an address, a
+  wildcard, a vendor's own name such as `fritz.box`, one label only). The
+  diagnostics file anonymizes certificate names and ONVIF names and locations.
+  ONVIF has its own switch among the scan's methods; certificates go with web
+  titles.
 
 ## Topology
 

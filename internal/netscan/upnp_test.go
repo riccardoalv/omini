@@ -139,7 +139,7 @@ func TestGatewayGetsItsPortMappings(t *testing.T) {
 		},
 	}
 	devices, err := s.Collect(context.Background(), integration.Config{
-		"subnets": "127.0.0.0/30", "mdns": false, "snmp": false, "dns": false, "netbios": false,
+		"subnets": "127.0.0.0/30", "mdns": false, "onvif": false, "snmp": false, "dns": false, "netbios": false,
 		"dhcp": false, "dhcp_check": false, "dns_check": false,
 	})
 	if err != nil {

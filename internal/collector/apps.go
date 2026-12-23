@@ -149,7 +149,7 @@ func reclassifyWithoutApps(n *topology.Node, apps []topology.WebApp) {
 	n.Titles = nil
 	n.OpenPorts = slices.DeleteFunc(slices.Clone(n.OpenPorts), func(p int) bool { return appPorts[p] })
 	n.Product = ""
-	classifyNode(n)
+	classifySkipping(n, false, appPorts)
 	n.Titles, n.OpenPorts = saved.Titles, saved.OpenPorts
 }
 

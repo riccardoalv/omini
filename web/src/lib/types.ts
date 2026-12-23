@@ -294,6 +294,24 @@ export interface DnsCheck {
   local?: DnsQuery
 }
 
+/** Names on the certificate a web interface presented over HTTPS (never verified). */
+export interface TlsCertificate {
+  subject_cn?: string
+  dns_names?: string[]
+  issuer_cn?: string
+  issuer_org?: string
+}
+
+/** What a camera or video recorder answered to the ONVIF WS-Discovery probe. */
+export interface Onvif {
+  xaddrs?: string[]
+  name?: string
+  hardware?: string
+  manufacturer?: string
+  location?: string
+  device_types?: string[]
+}
+
 export interface TopoNode {
   id: string
   kind: NodeKind
@@ -343,7 +361,9 @@ export interface TopoNode {
   titles?: string[]
   banners?: string[]
   ttl?: number
-  web?: { port: number; url: string; title?: string; app?: string }[]
+  web?: { port: number; url: string; title?: string; app?: string; cert?: TlsCertificate }[]
+  /** What it answered to the ONVIF WS-Discovery probe (cameras, video recorders). */
+  onvif?: Onvif
   /** Apps: the container or Swarm service that serves it. */
   container?: Container
   type?: string

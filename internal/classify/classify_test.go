@@ -302,6 +302,79 @@ func TestClassify(t *testing.T) {
 			Result{Type: Unknown},
 		},
 
+		// ONVIF: only cameras and video recorders answer the probe.
+		{
+			"ONVIF camera with nothing else known",
+			Input{Kind: "client", ONVIF: &ONVIF{Types: []string{"video_encoder"}}},
+			Result{Type: Camera},
+		},
+		{
+			"ONVIF camera: its name scope is the brand",
+			Input{Kind: "client", ONVIF: &ONVIF{Name: "HIKVISION Front Door", Hardware: "DS-2CD2143G2-I"}, OpenPorts: []int{80, 443}},
+			Result{Type: Camera, Brand: "hikvision"},
+		},
+		{
+			"ONVIF camera: the manufacturer scope wins over the name",
+			Input{Kind: "client", ONVIF: &ONVIF{Name: "Garage", Manufacturer: "Reolink", Hardware: "RLC-510A"}},
+			Result{Type: Camera, Brand: "reolink"},
+		},
+		{
+			"ONVIF camera: the MAC vendor still names the brand first",
+			Input{Kind: "client", Vendor: "Zhejiang Dahua Technology Co., Ltd.", ONVIF: &ONVIF{Name: "IPC"}},
+			Result{Type: Camera, Brand: "dahua"},
+		},
+		{
+			"ONVIF camera whose name looks like a TV",
+			Input{Kind: "client", Hostname: "tv-room", ONVIF: &ONVIF{Name: "TV room"}},
+			Result{Type: Camera},
+		},
+		{
+			"ONVIF video recorder by its type scope",
+			Input{Kind: "client", ONVIF: &ONVIF{Name: "Dahua", Types: []string{"Network_Video_Recorder"}}},
+			Result{Type: NVR, Brand: "dahua"},
+		},
+		{
+			"ONVIF video recorder by its model (Hikvision DS-76xx)",
+			Input{Kind: "client", ONVIF: &ONVIF{Name: "HIKVISION", Hardware: "DS-7608NI-K2"}},
+			Result{Type: NVR, Brand: "hikvision"},
+		},
+		{
+			"ONVIF video recorder by its model (Reolink RLN)",
+			Input{Kind: "client", ONVIF: &ONVIF{Name: "Reolink", Hardware: "RLN8-410"}},
+			Result{Type: NVR, Brand: "reolink"},
+		},
+		// TLS certificates: names and issuer.
+		{
+			"Synology NAS by its certificate issuer",
+			Input{Kind: "client", CertNames: []string{"nas.silva.home"}, CertIssuers: []string{"Synology Inc.", "Synology Inc. CA"}},
+			Result{Type: NAS, Product: "synology", Brand: "synology"},
+		},
+		{
+			"Proxmox host by its certificate (issuer CN)",
+			Input{Kind: "client", CertNames: []string{"pve.lan"}, CertIssuers: []string{"PVE Cluster Manager CA", "Proxmox Virtual Environment"}},
+			Result{Type: Hypervisor, Product: "proxmox", OS: "debian", Brand: "proxmox"},
+		},
+		{
+			"UniFi console by its certificate issuer",
+			Input{Kind: "client", CertNames: []string{"unifi.silva.home"}, CertIssuers: []string{"Ubiquiti Inc.", "UniFi"}, OpenPorts: []int{443}},
+			Result{Type: AccessPoint, Brand: "ubiquiti"},
+		},
+		{
+			"FRITZ!Box by its own certificate",
+			Input{Kind: "client", CertNames: []string{"fritz.box", "myfritz.net"}, CertIssuers: []string{"fritz.box"}},
+			Result{Type: Unknown, Brand: "avm"},
+		},
+		{
+			"a public authority's name is no brand",
+			Input{Kind: "client", CertNames: []string{"home.silva.example"}, CertIssuers: []string{"Amazon", "Amazon RSA 2048 M02"}},
+			Result{Type: Unknown},
+		},
+		{
+			"the certificate's own names are no brand (only its issuer)",
+			Input{Kind: "client", CertNames: []string{"hp-printer-office.lan"}, CertIssuers: []string{"Silva Home CA"}},
+			Result{Type: Unknown},
+		},
+
 		{"unmanaged segment", Input{Kind: "segment"}, Result{Type: Segment}},
 		{"nothing known", Input{Kind: "client"}, Result{Type: Unknown}},
 	}
@@ -317,6 +390,34 @@ func TestClassify(t *testing.T) {
 				t.Errorf("no evidence recorded for %+v", got)
 			}
 		})
+	}
+}
+
+func TestReasonsNameTheNewEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		in   Input
+		want []string
+	}{
+		{
+			Input{Kind: "client", ONVIF: &ONVIF{Name: "HIKVISION", Hardware: "DS-2CD2143G2-I"}},
+			[]string{"onvif:HIKVISION", "onvif:DS-2CD2143G2-I"},
+		},
+		{
+			Input{Kind: "client", ONVIF: &ONVIF{Types: []string{"video_encoder", "Network_Video_Recorder"}}},
+			[]string{"onvif:Network_Video_Recorder"},
+		},
+		{
+			Input{Kind: "client", CertNames: []string{"nas.silva.home"}, CertIssuers: []string{"Synology Inc."}},
+			[]string{"cert:Synology Inc."},
+		},
+		{
+			Input{Kind: "client", CertIssuers: []string{"Ubiquiti Inc."}},
+			[]string{"cert:Ubiquiti Inc."},
+		},
+	} {
+		if got := Classify(tc.in).Reasons; !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("reasons = %v, want %v", got, tc.want)
+		}
 	}
 }
 

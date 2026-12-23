@@ -317,6 +317,7 @@ export const typeIcons: Record<string, string> = {
   printer: 'printer',
   '3d_printer': 'printer',
   camera: 'cctv',
+  nvr: 'hard-drive-download',
   smart_home: 'house',
   air_conditioner: 'air-vent',
   solar_inverter: 'solar-panel',

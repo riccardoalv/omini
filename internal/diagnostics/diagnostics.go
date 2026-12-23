@@ -78,10 +78,20 @@ var named = map[string]bool{
 	"sys_name": true, "author": true, "port_labels": true, "fqdn": true, "title": true,
 	"mount": true, "sensor": true, // may carry the owner's names (/mnt/ricardo-photos)
 	"owner_name": true, "owner": true, // a device owner's name
+	// A web interface's certificate: made for the owner's names and domain,
+	// often issued by the owner's own authority ("Silva Home CA").
+	"subject_cn": true, "issuer_cn": true, "issuer_org": true,
 }
 
 // dnsKeys hold DNS names: their first label and their domain are names too.
-var dnsKeys = map[string]bool{"hostname": true, "hostnames": true, "fqdn": true, "domain": true, "dns_domain": true}
+var dnsKeys = map[string]bool{
+	"hostname": true, "hostnames": true, "fqdn": true, "domain": true, "dns_domain": true,
+	"dns_names": true, // a certificate's alternative names
+}
+
+// maybeDNS are named keys whose value is often a DNS name (a certificate's
+// common names): anonymized as one when it looks like one.
+var maybeDNS = map[string]bool{"subject_cn": true, "issuer_cn": true}
 
 // publicKeys hold what identifies nobody and a bug needs: vendors, models,
 // types and enum values. They are kept as they are, and a name equal to one
@@ -91,6 +101,7 @@ var publicKeys = map[string]bool{
 	"type": true, "role": true, "kind": true, "severity": true, "band": true, "icon": true,
 	"security": true, "protocol": true, "format": true, "duplex": true, "media": true, "state": true,
 	"status": true, "changes": true, "capabilities": true, "fs_type": true,
+	"hardware": true, "device_types": true, // ONVIF: the model and the device's types
 }
 
 // ifaceKeys hold interface and port names (ether1, wlan0, "<ssid> · 5 GHz").
@@ -256,13 +267,13 @@ func (a *Anonymizer) String(s, key, parent string) string {
 		return a.Text(s)
 	case key == "stack":
 		return a.placeholder(s, "stack")
-	case dnsKeys[key] || key == "name" && dnsRe.MatchString(s):
+	case dnsKeys[key] || (key == "name" || maybeDNS[key]) && dnsRe.MatchString(s):
 		return a.dnsName(s)
 	case named[key] && (key != "name" || !kept[parent]) || key == "rule" && parent == "paused": // a firewall rule's name
 		return a.Name(s)
 	case versions[key]:
 		return a.replaceKnown(s)
-	case key == "url":
+	case key == "url" || key == "xaddrs": // xaddrs: an ONVIF device's service addresses
 		if u, err := url.Parse(s); err == nil && u.Host != "" {
 			if _, err := netip.ParseAddr(u.Hostname()); err != nil {
 				u.Host = strings.Replace(u.Host, u.Hostname(), a.dnsName(u.Hostname()), 1)
@@ -270,8 +281,8 @@ func (a *Anonymizer) String(s, key, parent string) string {
 			u.User = nil
 			return a.Text(u.String())
 		}
-	case key == "reasons": // the evidence behind a guess: "hostname:living-room-tv"
-		if kind, v, ok := strings.Cut(s, ":"); ok && (kind == "hostname" || kind == "title") {
+	case key == "reasons": // the evidence behind a guess: "hostname:living-room-tv", "cert:nas.silva.home"
+		if kind, v, ok := strings.Cut(s, ":"); ok && (kind == "hostname" || kind == "title" || kind == "cert" || kind == "onvif") {
 			return kind + ":" + a.dnsName(v)
 		}
 	case key == "key" && parent == "device":
@@ -619,10 +630,10 @@ type Input struct {
 
 // Summary says what the file hides; the UI and docs say the same.
 const Summary = "MACs keep their vendor part; public and IPv6 addresses (prefixes too), names, SSIDs, serials, " +
-	"host names found by the scan, interface names that are not generic and private container images are " +
-	"placeholders, the same one wherever the value appears (inside labels, ports, IDs, host names; a MAC also " +
-	"as 12 or 6 hex digits); private IPv4 addresses stay. Passwords, integration settings and configuration " +
-	"backups are left out."
+	"host names found by the scan, names on certificates, interface names that are not generic and private " +
+	"container images are placeholders, the same one wherever the value appears (inside labels, ports, IDs, " +
+	"host names; a MAC also as 12 or 6 hex digits); private IPv4 addresses stay. Passwords, integration " +
+	"settings and configuration backups are left out."
 
 // Bundle is the anonymized file.
 func Bundle(in Input) (map[string]any, error) {

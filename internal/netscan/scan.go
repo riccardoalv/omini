@@ -1,6 +1,7 @@
 // Package netscan implements the built-in "Network scan" integration: it
 // finds every device on the local networks without any configuration on
-// them, combining ARP, ICMP, TCP probes, reverse DNS, NetBIOS, mDNS and SSDP.
+// them, combining ARP, ICMP, TCP probes, reverse DNS, NetBIOS, mDNS, SSDP and
+// ONVIF WS-Discovery.
 package netscan
 
 import (
@@ -34,7 +35,7 @@ type Integration struct {
 	PortTimeout time.Duration // default 700ms
 	SettleTime  time.Duration // wait after the sweep for ARP/ICMP answers; default 1.5s
 	DeepEvery   time.Duration // how often ports and names are re-checked per host; default 6h
-	NoMulticast bool          // disable mDNS/SSDP (tests)
+	NoMulticast bool          // disable mDNS/SSDP/ONVIF (tests)
 	NoPing      bool          // disable ICMP (tests)
 	NoWebTitles bool          // disable web title detection (tests)
 	OSRelease   string        // default /etc/os-release
@@ -60,6 +61,8 @@ type Integration struct {
 	now    func() time.Time
 	// ssdp browses SSDP (default browseSSDP; tests replace it).
 	ssdp func(ctx context.Context, wait time.Duration, allowed func(netip.Addr) bool) map[netip.Addr]announce
+	// onvif sends the ONVIF WS-Discovery probe (default browseONVIF; tests replace it).
+	onvif func(ctx context.Context, wait time.Duration) map[netip.Addr]model.Onvif
 	// alive checks over TCP an address that did not answer ARP or ping
 	// (default tcpAlive on livenessPorts; tests replace it).
 	alive func(ctx context.Context, ip netip.Addr) bool
@@ -121,7 +124,8 @@ func fields() []model.FormField {
 		method("netbios", "NetBIOS", "Asks Windows and Samba machines for their names."),
 		method("mdns", "mDNS / Bonjour", "Listens to what devices announce: names, models and services (AirPlay, Chromecast, printers...)."),
 		method("ssdp", "SSDP / UPnP", "Reads manufacturer and model from TVs, routers and media players, and the port mappings devices opened on the router through UPnP (only read, never changed)."),
-		method("web_titles", "Web page titles", "Reads the title of web interfaces to recognize apps (Proxmox, TrueNAS, Home Assistant...)."),
+		method("onvif", "ONVIF", "Asks IP cameras and video recorders to announce themselves (WS-Discovery): their model, and that they are cameras."),
+		method("web_titles", "Web page titles", "Reads the title of web interfaces and the names on their HTTPS certificates to recognize apps (Proxmox, TrueNAS, Home Assistant...)."),
 		method("ssh_banners", "SSH banners", "Reads the SSH version line, which often names the operating system."),
 		method("dhcp", "DHCP fingerprints", "Watches the address requests devices send when they join the network: what they ask for tells their operating system (Android, Windows, Apple, Linux...). Only watches, never answers; sees this server's own network; needs raw sockets (root in Docker)."),
 		method("dhcp_check", "DHCP check", "Every round, asks the network for an address (DHCPDISCOVER, never taking one) to check the DHCP server answers, and that no other one does. Needs raw sockets (root in Docker)."),
@@ -168,14 +172,14 @@ func fields() []model.FormField {
 
 // options are the scan settings of one integration instance.
 type options struct {
-	arp, ping, ports, dns, netbios, mdns, ssdp, titles, banners, snmp, dhcp bool
-	dhcpCheck, dnsCheck                                                     bool
-	dnsName                                                                 string
-	communities                                                             []string
-	writeCommunity                                                          string
-	v3                                                                      *snmp.V3
-	portList                                                                []int
-	deepEvery                                                               time.Duration
+	arp, ping, ports, dns, netbios, mdns, ssdp, onvif, titles, banners, snmp, dhcp bool
+	dhcpCheck, dnsCheck                                                            bool
+	dnsName                                                                        string
+	communities                                                                    []string
+	writeCommunity                                                                 string
+	v3                                                                             *snmp.V3
+	portList                                                                       []int
+	deepEvery                                                                      time.Duration
 }
 
 // Validate checks the settings before they are saved.
@@ -195,6 +199,7 @@ func (s *Integration) options(cfg integration.Config) (options, error) {
 		arp: cfg.Bool("arp", true), ping: cfg.Bool("ping", true) && !s.NoPing,
 		ports: cfg.Bool("port_scan", true), dns: cfg.Bool("dns", true), netbios: cfg.Bool("netbios", true),
 		mdns: cfg.Bool("mdns", true) && !s.NoMulticast, ssdp: cfg.Bool("ssdp", true) && !s.NoMulticast,
+		onvif:  cfg.Bool("onvif", true) && !s.NoMulticast,
 		titles: cfg.Bool("web_titles", true) && !s.NoWebTitles, banners: cfg.Bool("ssh_banners", true),
 		snmp: cfg.Bool("snmp", true), dhcp: cfg.Bool("dhcp", true), portList: s.Ports, deepEvery: s.DeepEvery,
 	}
@@ -398,6 +403,8 @@ type hostAcc struct {
 	os  string
 	// forwards are the UPnP port mappings of a gateway (its IGD service).
 	forwards []model.PortForward
+	// onvif is what the host answered to the ONVIF WS-Discovery probe.
+	onvif *model.Onvif
 }
 
 func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]model.Device, error) {
@@ -486,6 +493,15 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 			browse = browseSSDP
 		}
 		go func() { defer wg.Done(); ssdpRes = browse(ctx, 3*time.Second, inScope) }()
+	}
+	var onvifRes map[netip.Addr]model.Onvif
+	if opts.onvif {
+		wg.Add(1)
+		browse := s.onvif
+		if browse == nil {
+			browse = browseONVIF
+		}
+		go func() { defer wg.Done(); onvifRes = browse(ctx, 3*time.Second) }()
 	}
 	var dhcpRes map[string]model.DhcpCheck
 	if opts.dhcpCheck {
@@ -593,7 +609,16 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 		}
 	}
 
-	phase("mDNS and SSDP")
+	for ip, o := range onvifRes {
+		if inScope(ip) {
+			if _, mine := self[ip]; !mine {
+				h := seen(ip, "onvif")
+				h.onvif = &o
+			}
+		}
+	}
+
+	phase("mDNS, SSDP and ONVIF")
 	s.rememberRouted(hosts, order, nKnown, checked, func(ip netip.Addr) bool { return inScope(ip) && !direct(ip) })
 
 	// Ports and names: once per new host, then every DeepEvery; the local
@@ -910,6 +935,10 @@ func (s *Integration) toHost(h *hostAcc) model.Host {
 	if h.ann.Name != "" {
 		names = appendUnique(names, h.ann.Name)
 	}
+	if !slices.ContainsFunc(names, realName) {
+		// Last resort: the name a web interface's certificate was made for.
+		names = appendUnique(names, certHostname(d.web))
+	}
 	mh.Hostnames = names
 	mh.Services = h.ann.Services
 	if h.ann.Manufacturer != "" {
@@ -927,7 +956,18 @@ func (s *Integration) toHost(h *hostAcc) model.Host {
 		if svc.Title != "" {
 			ws.Title = model.Ptr(svc.Title)
 		}
+		ws.Cert = certModel(svc.Cert)
 		mh.Web = append(mh.Web, ws)
+	}
+	if h.onvif != nil {
+		o := *h.onvif
+		mh.Onvif = &o
+		if mh.Model == nil && o.Hardware != nil {
+			mh.Model = model.Ptr(*o.Hardware)
+		}
+		if mh.Manufacturer == nil && o.Manufacturer != nil {
+			mh.Manufacturer = model.Ptr(*o.Manufacturer)
+		}
 	}
 	if d.banner != "" {
 		mh.Banners = []string{d.banner}

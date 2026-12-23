@@ -1210,6 +1210,9 @@ type Host struct {
 	// Model corresponds to the JSON schema field "model".
 	Model *string `json:"model,omitempty,omitzero" yaml:"model,omitempty"`
 
+	// Onvif corresponds to the JSON schema field "onvif".
+	Onvif *Onvif `json:"onvif,omitempty,omitzero" yaml:"onvif,omitempty"`
+
 	// OpenPorts corresponds to the JSON schema field "open_ports".
 	OpenPorts []uint16 `json:"open_ports,omitempty,omitzero" yaml:"open_ports,omitempty"`
 
@@ -1219,7 +1222,7 @@ type Host struct {
 	// Advertised services, e.g. mDNS types like _airplay._tcp.
 	Services []string `json:"services,omitempty,omitzero" yaml:"services,omitempty"`
 
-	// How the host was found: arp, icmp, tcp, dns, mdns, ssdp, netbios, snmp.
+	// How the host was found: arp, icmp, tcp, dns, mdns, ssdp, onvif, netbios, snmp.
 	Sources []string `json:"sources,omitempty,omitzero" yaml:"sources,omitempty"`
 
 	// Titles of the web interfaces found on the host (e.g. "TrueNAS", "Proxmox
@@ -1727,6 +1730,29 @@ func (j *Network) UnmarshalJSON(value []byte) error {
 	}
 	*j = Network(plain)
 	return nil
+}
+
+// What an IP camera or video recorder answered to an ONVIF WS-Discovery probe: its
+// service addresses and the scopes it describes itself with.
+type Onvif struct {
+	// The type scopes, e.g. "video_encoder", "Network_Video_Transmitter".
+	DeviceTypes []string `json:"device_types,omitempty,omitzero" yaml:"device_types,omitempty"`
+
+	// The hardware scope: the model, e.g. "DS-2CD2143G2-I".
+	Hardware *string `json:"hardware,omitempty,omitzero" yaml:"hardware,omitempty"`
+
+	// The location scope, e.g. "country/china".
+	Location *string `json:"location,omitempty,omitzero" yaml:"location,omitempty"`
+
+	// The manufacturer scope (mfr), when the device sends one.
+	Manufacturer *string `json:"manufacturer,omitempty,omitzero" yaml:"manufacturer,omitempty"`
+
+	// The name scope: often the brand, sometimes a name the owner chose.
+	Name *string `json:"name,omitempty,omitzero" yaml:"name,omitempty"`
+
+	// Addresses of its ONVIF device service, e.g.
+	// "http://192.168.1.64/onvif/device_service".
+	Xaddrs []string `json:"xaddrs,omitempty,omitzero" yaml:"xaddrs,omitempty"`
 }
 
 // A device whose internet the router cuts.
@@ -2382,6 +2408,22 @@ func (j *Temperature) UnmarshalJSON(value []byte) error {
 	return nil
 }
 
+// Names on the certificate a web interface presented over HTTPS, read for
+// identification only (never verified).
+type TlsCertificate struct {
+	// The DNS names of the subject alternative name extension.
+	DnsNames []string `json:"dns_names,omitempty,omitzero" yaml:"dns_names,omitempty"`
+
+	// The issuer's common name.
+	IssuerCn *string `json:"issuer_cn,omitempty,omitzero" yaml:"issuer_cn,omitempty"`
+
+	// The issuer's organization, e.g. "Synology Inc.".
+	IssuerOrg *string `json:"issuer_org,omitempty,omitzero" yaml:"issuer_org,omitempty"`
+
+	// The subject's common name.
+	SubjectCn *string `json:"subject_cn,omitempty,omitzero" yaml:"subject_cn,omitempty"`
+}
+
 // A pluggable optic or DAC (SFP, SFP+, QSFP...) and its diagnostics (DOM / DDM),
 // when the device reads them.
 type Transceiver struct {
@@ -2579,6 +2621,9 @@ func (j *VpnPeer) UnmarshalJSON(value []byte) error {
 
 // A web interface found on a host.
 type WebService struct {
+	// Cert corresponds to the JSON schema field "cert".
+	Cert *TlsCertificate `json:"cert,omitempty,omitzero" yaml:"cert,omitempty"`
+
 	// Port corresponds to the JSON schema field "port".
 	Port uint16 `json:"port" yaml:"port"`
 

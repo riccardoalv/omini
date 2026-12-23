@@ -26,7 +26,7 @@ It runs as one small container (amd64 and arm64, a Raspberry Pi is enough) and k
 
 ## Features
 
-- **Zero-config discovery.** ARP, ping, common ports, reverse DNS, NetBIOS, mDNS, SSDP/UPnP and SNMP (v2c and v3), plus optional nmap for operating systems and service versions. The networks behind your routers are scanned too.
+- **Zero-config discovery.** ARP, ping, common ports, reverse DNS, NetBIOS, mDNS, SSDP/UPnP, ONVIF and SNMP (v2c and v3), plus optional nmap for operating systems and service versions. The networks behind your routers are scanned too.
 - **Device identification.** Type, operating system, brand, model and self-hosted apps (2,600+ recognized) with the evidence behind each guess, shown with their own icons. You can correct anything by hand.
 - **A topology map that builds itself.** LLDP neighbors, MAC tables, ARP, DHCP leases and Wi-Fi client lists are cross-referenced to work out each device's switch port or access point. Devices without an API (unmanaged switches, APs in bridge mode) are inferred from what the others see.
 - **Live traffic.** Every device shows its current download and upload, every link its port and speed. Click a link or port for its history (per minute for a day, hourly for a year). With NetFlow, IPFIX or sFlow from your router, the **Internet** screen shows your usage over time, a world map of where it goes, the networks it goes to (Google, Netflix...) and who uses it most; each device shows where it goes, by name when AdGuard Home or Pi-hole saw the lookup. IP geolocation by [DB-IP](https://db-ip.com).
