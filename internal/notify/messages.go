@@ -47,6 +47,9 @@ var texts = map[string]map[string][2]string{
 		"sfp_hot":                    {"Hot optical module on {iface} of {node}", "At {temp_c} °C, the limit is {limit_c} °C."},
 		"lag_member_down":            {"{iface} of {lag} on {node} is down", "The LAG runs on fewer links: less bandwidth and no redundancy."},
 		"stp_root_changed":           {"The spanning tree root changed for {node}", "It was {from}, now {to}."},
+		"loop":                       {"Network loop on {node}", "{switches} are cabled in a ring and spanning tree blocks none of its ports: frames go round it without end. Unplug the cable from {peer} {peer_port} to {node} {port}."},
+		"loop_own_mac":               {"Network loop on {node}", "It learns its own address {mac} on {ports}: what it sends comes back to it. Unplug the cable on {node} {port}."},
+		"loop_client_mac":            {"Network loop on {node}", "{mac} is learned on {ports} at once, two rounds in a row: those ports are joined outside the switch. Unplug the cable on {node} {port}."},
 		"config_changed":             {"The configuration of {node} changed", "It changed outside Omini: see the differences in its panel, under Configuration."},
 		"dns_bypass":                 {"{node} goes around your DNS server", "It asked DNS servers on the internet in the last hour: {servers}."},
 		"upload_unusual":             {"{node} sent much more to the internet than usual", "{mb} MB in the last hour, against about {usual_mb} MB in a usual hour."},
@@ -112,6 +115,9 @@ var texts = map[string]map[string][2]string{
 		"sfp_hot":                    {"Módulo óptico quente em {iface} de {node}", "A {temp_c} °C, o limite é {limit_c} °C."},
 		"lag_member_down":            {"{iface} do {lag} em {node} está fora", "O LAG funciona com menos links: menos banda e sem redundância."},
 		"stp_root_changed":           {"A raiz do spanning tree mudou para {node}", "Era {from}, agora {to}."},
+		"loop":                       {"Loop de rede em {node}", "{switches} estão cabeados em anel e o spanning tree não bloqueia nenhuma das portas: os quadros circulam sem fim. Desconecte o cabo de {peer} {peer_port} para {node} {port}."},
+		"loop_own_mac":               {"Loop de rede em {node}", "Ele aprende o próprio endereço {mac} em {ports}: o que ele envia volta para ele. Desconecte o cabo em {node} {port}."},
+		"loop_client_mac":            {"Loop de rede em {node}", "{mac} aparece em {ports} ao mesmo tempo, duas coletas seguidas: essas portas estão ligadas fora do switch. Desconecte o cabo em {node} {port}."},
 		"config_changed":             {"A configuração de {node} mudou", "Ela mudou fora do Omini: veja as diferenças no painel dele, em Configuração."},
 		"dns_bypass":                 {"{node} contorna seu servidor DNS", "Na última hora ele consultou servidores DNS na internet: {servers}."},
 		"upload_unusual":             {"{node} enviou muito mais para a internet que o normal", "{mb} MB na última hora, contra cerca de {usual_mb} MB numa hora normal."},
@@ -253,6 +259,8 @@ func Describe(a store.Alert, locale string) (title, detail string) {
 		rule += "_" + a.Params["kind"].(string) // no password by default, or one often bypassed
 	case (rule == "device_offline" || rule == "integration_failed") && a.Params["moved_to"] != nil:
 		rule += "_moved" // DHCP gave the device another address
+	case rule == "loop" && (a.Params["signal"] == "own_mac" || a.Params["signal"] == "client_mac"):
+		rule += "_" + a.Params["signal"].(string) // seen in one switch's MAC table, not a ring of links
 	}
 	pair, ok := t[rule]
 	if !ok {
@@ -273,7 +281,7 @@ var short = map[string]map[string]string{
 		"unmanaged_switch": "Likely unmanaged switch", "unknown_neighbor": "Unknown neighbor",
 		"fast_ethernet": "Fast Ethernet link", "integration_available": "Integration available", "link_flapping": "Link going down",
 		"half_duplex": "Half-duplex link", "device_rebooted": "Restarted", "sfp_low_rx": "Weak optical signal",
-		"dhcp_pool_full": "DHCP pool almost full", "infra_dynamic_ip": "No fixed IP", "iot_with_trusted": "IoT beside servers", "high_swap": "High swap", "hot_sensor": "Hot sensor", "wifi_open": "Open Wi-Fi", "reboot_pending": "Restart needed", "vpn_down": "VPN down", "service_stopped": "Service stopped", "config_changed": "Configuration changed", "dns_bypass": "DNS around your server", "upload_unusual": "Unusual upload", "lan_scan": "Network scan", "stp_root_changed": "Spanning tree root changed", "lag_member_down": "LAG member down", "sfp_hot": "Hot optical module", "firewall_states_full": "State table almost full", "insecure_service": "Insecure service",
+		"dhcp_pool_full": "DHCP pool almost full", "infra_dynamic_ip": "No fixed IP", "iot_with_trusted": "IoT beside servers", "high_swap": "High swap", "hot_sensor": "Hot sensor", "wifi_open": "Open Wi-Fi", "reboot_pending": "Restart needed", "vpn_down": "VPN down", "service_stopped": "Service stopped", "config_changed": "Configuration changed", "dns_bypass": "DNS around your server", "upload_unusual": "Unusual upload", "lan_scan": "Network scan", "stp_root_changed": "Spanning tree root changed", "lag_member_down": "LAG member down", "loop": "Network loop", "sfp_hot": "Hot optical module", "firewall_states_full": "State table almost full", "insecure_service": "Insecure service",
 		"wifi_channel_conflict": "Wi-Fi channels overlap", "port_forward": "Port forwarded", "upnp_forward": "Port opened by UPnP",
 		"discovery_limited": "Discovery limited", "dhcp_no_offer": "DHCP not answering", "dhcp_rogue": "Unknown DHCP server",
 		"dns_down": "DNS not answering", "dns_slow": "Slow DNS", "dns_local": "Local names not resolving", "vlan_unknown": "VLAN outside the network's",
@@ -287,7 +295,7 @@ var short = map[string]map[string]string{
 		"unmanaged_switch": "Provável switch não gerenciável", "unknown_neighbor": "Vizinho desconhecido",
 		"fast_ethernet": "Link Fast Ethernet", "integration_available": "Integração disponível", "link_flapping": "Link caindo",
 		"half_duplex": "Link half-duplex", "device_rebooted": "Reiniciou", "sfp_low_rx": "Sinal óptico fraco",
-		"dhcp_pool_full": "Pool DHCP quase cheio", "infra_dynamic_ip": "Sem IP fixo", "iot_with_trusted": "IoT junto de servidores", "high_swap": "Swap alto", "hot_sensor": "Sensor quente", "wifi_open": "Wi-Fi aberto", "reboot_pending": "Precisa reiniciar", "vpn_down": "VPN caiu", "service_stopped": "Serviço parado", "config_changed": "Configuração alterada", "dns_bypass": "DNS fora do seu servidor", "upload_unusual": "Upload fora do normal", "lan_scan": "Varredura na rede", "stp_root_changed": "Raiz do spanning tree mudou", "lag_member_down": "Membro do LAG fora", "sfp_hot": "Módulo óptico quente", "firewall_states_full": "Tabela de states quase cheia", "insecure_service": "Serviço inseguro",
+		"dhcp_pool_full": "Pool DHCP quase cheio", "infra_dynamic_ip": "Sem IP fixo", "iot_with_trusted": "IoT junto de servidores", "high_swap": "Swap alto", "hot_sensor": "Sensor quente", "wifi_open": "Wi-Fi aberto", "reboot_pending": "Precisa reiniciar", "vpn_down": "VPN caiu", "service_stopped": "Serviço parado", "config_changed": "Configuração alterada", "dns_bypass": "DNS fora do seu servidor", "upload_unusual": "Upload fora do normal", "lan_scan": "Varredura na rede", "stp_root_changed": "Raiz do spanning tree mudou", "lag_member_down": "Membro do LAG fora", "loop": "Loop de rede", "sfp_hot": "Módulo óptico quente", "firewall_states_full": "Tabela de states quase cheia", "insecure_service": "Serviço inseguro",
 		"wifi_channel_conflict": "Canais de Wi-Fi sobrepostos", "port_forward": "Porta encaminhada", "upnp_forward": "Porta aberta por UPnP",
 		"discovery_limited": "Descoberta limitada", "dhcp_no_offer": "DHCP não responde", "dhcp_rogue": "Servidor DHCP desconhecido",
 		"dns_down": "DNS não responde", "dns_slow": "DNS lento", "dns_local": "Nomes locais não resolvem", "vlan_unknown": "VLAN fora da rede",

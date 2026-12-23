@@ -49,6 +49,9 @@ type History struct {
 	// HighCPU: since when each device's CPU has been above CPUWarnPct, without
 	// a reading below in between.
 	HighCPU map[string]time.Time
+	// Loops: how many rounds in a row each candidate of a client learned on
+	// two edge ports of a switch was seen (keys of ClientLoops).
+	Loops map[string]int
 }
 
 // RootChange is a spanning tree root that changed: a new switch won the

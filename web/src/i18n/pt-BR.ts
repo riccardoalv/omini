@@ -822,6 +822,15 @@ const ptBR: typeof en = {
         title: 'A raiz do spanning tree mudou para {node}',
         detail: 'Era {from}, agora {to}.',
       },
+      loop: {
+        title: 'Loop de rede em {node}',
+        detail:
+          '{switches} estão cabeados em anel e o spanning tree não bloqueia nenhuma das portas: os quadros circulam sem fim. Desconecte o cabo de {peer} {peer_port} para {node} {port}.',
+        detailOwnMac:
+          'Ele aprende o próprio endereço {mac} em {ports}: o que ele envia volta para ele. Desconecte o cabo em {node} {port}.',
+        detailClientMac:
+          '{mac} aparece em {ports} ao mesmo tempo, duas coletas seguidas: essas portas estão ligadas fora do switch. Desconecte o cabo em {node} {port}.',
+      },
       config_changed: {
         title: 'A configuração de {node} mudou',
         detail: 'Ela mudou fora do Omini: veja as diferenças no painel dele, em Configuração.',
@@ -970,6 +979,7 @@ const ptBR: typeof en = {
         'Confira o cabo e as duas pontas dessa porta; um membro do LAG precisa estar igual nos dois switches.',
       stp_root_changed:
         'Um switch novo pode ter vencido a eleição, ou a raiz antiga ou o link dela caiu: defina a prioridade de raiz no switch principal.',
+      loop: 'Um loop inunda a rede com cópias de cada broadcast até ela parar: desconecte o cabo indicado. Para manter um cabo reserva, ative o spanning tree (RSTP) nos switches ou junte os cabos num LAG.',
       config_changed:
         'Se ninguém que você conhece fez isso, compare as versões e veja quem tem acesso ao equipamento.',
       dns_bypass:

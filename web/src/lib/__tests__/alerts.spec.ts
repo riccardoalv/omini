@@ -189,6 +189,7 @@ describe('alerts', () => {
       'wifi_channel_conflict',
       'port_forward',
       'upnp_forward',
+      'loop',
     ]
     for (const locale of ['en', 'pt-BR']) {
       const { global } = createAppI18n(locale)
@@ -208,9 +209,48 @@ describe('alerts', () => {
         'wifi_channel_conflict',
         'port_forward',
         'upnp_forward',
+        'loop',
       ])
         expect(global.te(`insights.tips.${tip}`), `${locale} ${tip}`).toBe(true)
     }
+  })
+
+  it('words a loop by how it was found', () => {
+    const loop = (params: Alert['params']) =>
+      alertText(alert({ rule: 'loop', severity: 'critical', params }), t, 'en')
+    const ring = loop({
+      signal: 'ring',
+      node: 'sw2',
+      port: 'p2',
+      peer: 'sw3',
+      peer_port: 'p7',
+      switches: 'sw2, sw1, sw3',
+      nodes: ['dev:sw2', 'dev:sw1', 'dev:sw3'],
+    })
+    expect(ring.title).toBe('Network loop on sw2')
+    expect(ring.detail).toMatch(/^sw2, sw1, sw3 are cabled in a ring.*from sw3 p7 to sw2 p2\.$/)
+    const mine = loop({
+      signal: 'own_mac',
+      node: 'sw1',
+      mac: '02:00:00:00:00:01',
+      ports: 'p3',
+      port: 'p3',
+    })
+    expect(mine.detail).toBe(
+      'It learns its own address 02:00:00:00:00:01 on p3: what it sends comes back to it. Unplug the cable on sw1 p3.',
+    )
+    const client = loop({
+      signal: 'client_mac',
+      node: 'sw1',
+      mac: 'aa:bb',
+      ports: 'p3, p4',
+      port: 'p4',
+    })
+    expect(client.detail).toMatch(/^aa:bb is learned on p3, p4 at once.*on sw1 p4\.$/)
+    // Every switch of the ring shows it.
+    expect(
+      concerns(alert({ rule: 'loop', params: { nodes: ['dev:sw1', 'dev:sw2'] } }), 'dev:sw1'),
+    ).toBe(true)
   })
 
   it('tells the access points left on automatic channel', () => {
