@@ -143,6 +143,17 @@ choices and the reasons behind them.
   addresses, as it logs none). The lookups stay in memory for a day; the
   per-device destinations are stored for a day; no lookup leaves the network.
   The routers' NDP tables tie IPv6 addresses to devices.
+- **The scan reads the machine Omini runs on like any other host**
+  (decided 2026-12-23): its ports, web titles, SSH banner and reverse DNS
+  come from the same deep scan and cache as every host's (a k3s node serving
+  apps through Traefik showed none before); it keeps the "self" source, its
+  OS and the `omini` service, and what it announces over mDNS and SSDP is
+  merged in (the exclusion came with the first scan, with no recorded
+  reason). It stays out of the sweep only (ARP and ping would prove nothing).
+  A page titled "Omini" is Omini's own interface, never an app, even on a
+  port another app usually has. In a Docker bridge container its address is
+  the container's: scanning it is harmless and finds Omini's own port, so it
+  is not special-cased; host networking shows the host's ports.
 
 ## Identification
 

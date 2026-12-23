@@ -3,7 +3,10 @@ package netscan
 import (
 	"context"
 	"net"
+	"net/http"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -53,6 +56,76 @@ func TestCollectOnLoopback(t *testing.T) {
 	if pi.IP != "127.0.0.2" || pi.MAC == nil || *pi.MAC != "b8:27:eb:12:34:56" ||
 		pi.Vendor == nil || *pi.Vendor != "Raspberry Pi Foundation" || pi.Sources[0] != "arp" {
 		t.Errorf("ARP host = %+v", pi)
+	}
+}
+
+// TestTheServerItselfIsScanned: the machine Omini runs on (127.0.0.4 here)
+// gets the deep scan like any other host (its open ports and web pages), and
+// what it announces over SSDP, while keeping the "self" source, its OS and
+// the omini service; it is one host, not two.
+func TestTheServerItselfIsScanned(t *testing.T) {
+	ln, err := net.Listen("tcp4", "127.0.0.4:0")
+	if err != nil {
+		t.Skip("no 127.0.0.4 on this loopback:", err)
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("<html><head><title>Omini</title></head></html>"))
+	}), ReadHeaderTimeout: time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	defer srv.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+
+	osRelease := filepath.Join(t.TempDir(), "os-release")
+	if err := os.WriteFile(osRelease, []byte("NAME=\"Debian GNU/Linux\"\nID=debian\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	selfIP := netip.MustParseAddr("127.0.0.4")
+	s := &Integration{
+		ARPPath: "testdata/arp", RoutePath: "testdata/route", OSRelease: osRelease,
+		Ports: []int{port}, PortTimeout: 500 * time.Millisecond, SettleTime: 10 * time.Millisecond,
+		NoPing: true, SNMPTimeout: 100 * time.Millisecond,
+		Locals: func() []localNet {
+			return []localNet{{Prefix: netip.MustParsePrefix("127.0.0.0/29"), Self: selfIP, MAC: "02:00:00:00:00:04", Iface: "lo"}}
+		},
+		ssdp: func(context.Context, time.Duration, func(netip.Addr) bool) map[netip.Addr]announce {
+			return map[netip.Addr]announce{selfIP: {Services: []string{"upnp:MediaServer"}, Name: "k3s media"}}
+		},
+	}
+	devices, err := s.Collect(context.Background(), integration.Config{
+		"subnets": "127.0.0.0/29", "mdns": false, "dhcp": false, "dhcp_check": false, "dns_check": false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []model.Host
+	for _, d := range devices {
+		for _, h := range d.Hosts {
+			if h.IP == selfIP.String() {
+				found = append(found, h)
+			}
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("the server is %d hosts, want 1: %+v", len(found), found)
+	}
+	h := found[0]
+	for _, src := range []string{"self", "tcp", "ssdp"} {
+		if !slices.Contains(h.Sources, src) {
+			t.Errorf("sources %v, want %s", h.Sources, src)
+		}
+	}
+	if model.Deref(h.OS) != "debian" || !slices.Contains(h.Services, "omini") || !slices.Contains(h.Services, "upnp:MediaServer") {
+		t.Errorf("os %q, services %v", model.Deref(h.OS), h.Services)
+	}
+	if h.MAC == nil || *h.MAC != "02:00:00:00:00:04" || !slices.Contains(h.Hostnames, "k3s media") {
+		t.Errorf("mac %v, hostnames %v", h.MAC, h.Hostnames)
+	}
+	if !slices.Equal(h.OpenPorts, []uint16{uint16(port)}) {
+		t.Errorf("open ports %v, want [%d]", h.OpenPorts, port)
+	}
+	if len(h.Web) != 1 || int(h.Web[0].Port) != port || model.Deref(h.Web[0].Title) != "Omini" ||
+		!slices.Equal(h.Titles, []string{"Omini"}) {
+		t.Errorf("web %+v, titles %v", h.Web, h.Titles)
 	}
 }
 

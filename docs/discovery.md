@@ -50,6 +50,16 @@ To keep the network quiet, ports, names, banners and web titles are checked
 once for each new device and again every 6 hours (**Advanced → Re-check ports
 and names every**). ARP, ping and SNMP reads run every round.
 
+The machine Omini runs on is scanned too, like any other host: its open
+ports, web pages (so the apps it serves, for example behind a Traefik on 80
+and 443, appear under it), SSH banner and names, plus what it announces over
+mDNS and SSDP. It keeps its own name, operating system and "this server"
+mark. Omini's own page (titled "Omini") is not shown as an app. When Omini
+runs in a Docker container on a bridge network, "this server" is the
+container's address, so only what listens inside the container (Omini's
+own web port) is found there; use host networking to see the host's ports
+and apps.
+
 Hosts found by the scan hang under the gateway on the map until a better
 source places them: a switch's MAC table, an access point's client list, LLDP.
 
