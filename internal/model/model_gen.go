@@ -501,6 +501,13 @@ type Device struct {
 	// Services running (or stopped) on the device.
 	Services []Service `json:"services,omitempty,omitzero" yaml:"services,omitempty"`
 
+	// A device its integration knows but that is switched off now (a stopped VM or
+	// container): drawn offline under where it runs (its neighbor of protocol
+	// "other"), whatever a router's ARP, a lease or a switch's memory say, and
+	// raising no offline alert. Its configuration (MACs, CPUs, memory) is reported;
+	// live readings are left empty.
+	Stopped *bool `json:"stopped,omitempty,omitzero" yaml:"stopped,omitempty"`
+
 	// Mounted file systems / volumes.
 	Storage []Storage `json:"storage,omitempty,omitzero" yaml:"storage,omitempty"`
 

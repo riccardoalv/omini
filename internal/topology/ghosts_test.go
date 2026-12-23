@@ -153,3 +153,90 @@ func TestARPClientOnABridgeStaysOnTheRouter(t *testing.T) {
 		}
 	}
 }
+
+// stoppedGuest is the "games" VM as Proxmox reports it once it is shut down:
+// its configuration (the NIC's MAC, its vCPUs and memory), no live reading,
+// and its link to the node that runs it.
+func stoppedGuest() []topology.Source {
+	const hostMAC = "58:47:ca:00:00:01"
+	host := model.Device{
+		Key: hostMAC, Name: "proxmox", Host: model.Ptr("192.168.1.5"), Role: model.Ptr(model.DeviceRoleServer),
+		Vendor: model.Ptr("Proxmox"), MACs: []model.MACAddress{hostMAC},
+	}
+	vm := model.Device{
+		Key: ghostVM, Name: "games", Role: model.Ptr(model.DeviceRoleServer), Model: model.Ptr("QEMU/KVM virtual machine"),
+		MACs:       []model.MACAddress{ghostVM},
+		Interfaces: []model.Interface{{Name: "net0", MAC: model.Ptr(model.MACAddress(ghostVM))}},
+		Neighbors: []model.Neighbor{{
+			LocalPort: "net0", Protocol: model.Ptr(model.NeighborProtocolOther), RemoteName: model.Ptr("proxmox"),
+			RemotePort: model.Ptr("vmbr0"), RemoteMAC: model.Ptr(model.MACAddress(hostMAC)), RemotePlatform: model.Ptr("Proxmox VE"),
+		}},
+		CPUCount: model.Ptr(uint64(4)), MemTotalBytes: model.Ptr(uint64(8 << 30)),
+		Stopped: model.Ptr(true),
+	}
+	return []topology.Source{{IntegrationID: 5, Online: true, Devices: []model.Device{host, vm}}}
+}
+
+// A guest its hypervisor reports stopped is one node, under its host and
+// offline, whatever the router remembers of it (an NDP entry, a lease still
+// bound) or the scan says: not a lone client elsewhere.
+func TestStoppedGuestIsOfflineUnderItsHost(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	for name, network := range map[string][]topology.Source{
+		"router's memory counts": ghostNetwork(now, true),
+		"swept":                  ghostNetwork(now, true, "192.168.1.0/24"),
+	} {
+		topo := topology.BuildWith(append(network, stoppedGuest()...), topology.Options{Now: now})
+		var vm *topology.Node
+		for i, n := range topo.Nodes {
+			if n.MAC == ghostVM {
+				if vm != nil {
+					t.Fatalf("%s: two nodes for the VM: %s and %s", name, vm.ID, n.ID)
+				}
+				vm = &topo.Nodes[i]
+			}
+		}
+		if vm == nil || vm.ID != "dev:"+ghostVM || vm.Kind != topology.KindDevice {
+			t.Fatalf("%s: VM node %+v", name, vm)
+		}
+		if vm.Online || !vm.Stopped {
+			t.Errorf("%s: online %v stopped %v, want offline and stopped", name, vm.Online, vm.Stopped)
+		}
+		if vm.IP != "192.168.1.182" {
+			t.Errorf("%s: IP %q, want its lease's", name, vm.IP)
+		}
+		var up []string
+		for _, e := range topo.Edges {
+			if e.Target == vm.ID {
+				up = append(up, e.Source)
+			}
+		}
+		if len(up) != 1 || up[0] != "dev:58:47:ca:00:00:01" {
+			t.Errorf("%s: hangs from %v, want only its host", name, up)
+		}
+	}
+}
+
+// Another integration that answers for the same machine does not make a
+// stopped guest online; a stopped report from a hypervisor that failed is old
+// (the guest may have been started since) and changes nothing.
+func TestStoppedOnlyFromAnAnsweringIntegration(t *testing.T) {
+	own := model.Device{Key: ghostVM, Name: "games", MACs: []model.MACAddress{ghostVM}}
+	for _, tc := range []struct {
+		name                 string
+		hypervisorOnline     bool
+		wantOnline, wantStop bool
+	}{
+		{"hypervisor answers", true, false, true},
+		{"hypervisor failed", false, true, false},
+	} {
+		sources := stoppedGuest()
+		sources[0].Online = tc.hypervisorOnline
+		sources = append(sources, topology.Source{IntegrationID: 6, Online: true, Devices: []model.Device{own}})
+		for _, n := range topology.Build(sources).Nodes {
+			if n.ID == "dev:"+ghostVM && (n.Online != tc.wantOnline || n.Stopped != tc.wantStop) {
+				t.Errorf("%s: online %v stopped %v, want %v %v", tc.name, n.Online, n.Stopped, tc.wantOnline, tc.wantStop)
+			}
+		}
+	}
+}

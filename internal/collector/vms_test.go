@@ -148,3 +148,20 @@ func TestApplyInventoryCarriesTheOwner(t *testing.T) {
 		t.Fatalf("owners: %+v", topo.Nodes)
 	}
 }
+
+// A guest its hypervisor now reports stopped takes the place of the client
+// its MAC was (an old lease, a switch port): that client is not drawn again,
+// offline, beside it.
+func TestStoppedGuestReplacesItsOldClient(t *testing.T) {
+	now := time.Now()
+	const mac = "bc:24:11:a5:5a:a6"
+	topo := topology.Topology{Nodes: []topology.Node{
+		{ID: "dev:" + mac, Kind: topology.KindDevice, MAC: mac, Stopped: true, Device: &model.Device{Stopped: model.Ptr(true)}},
+	}}
+	applyInventory(&topo, []store.InventoryEntry{
+		{ID: "mac:" + mac, Kind: "client", MAC: mac, IP: "192.168.1.182", LastSeen: now.Add(-10 * time.Minute)},
+	}, now, DefaultOfflineVisible)
+	if len(topo.Nodes) != 1 {
+		t.Fatalf("the old client is drawn again: %+v", topo.Nodes)
+	}
+}

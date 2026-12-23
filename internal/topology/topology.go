@@ -139,6 +139,9 @@ type Node struct {
 	Note     string     `json:"note,omitempty"`      // the user's free note about the device
 	OwnerID  int64      `json:"owner_id,omitempty"`  // the person who owns the device (0: nobody)
 	LastSeen *time.Time `json:"last_seen,omitempty"` // offline nodes: when they were last present
+	// Stopped: an integration that answered reports the device switched off
+	// (a stopped VM or container): offline on purpose, not lost.
+	Stopped bool `json:"stopped,omitempty"`
 }
 
 // Report is one integration's report of a device.
@@ -271,6 +274,9 @@ type builder struct {
 	// remote_key); reportedBy is the integration of each device record.
 	byKey      map[deviceRef]string
 	reportedBy map[*model.Device]int64
+	// stopped: device records an answering integration reports switched off
+	// (see switchOffStopped).
+	stopped map[*model.Device]bool
 	// self: the addresses of the machine Omini runs on (Options.Self).
 	self []string
 	// local: the node of the devices integrations reach on a loopback
@@ -339,6 +345,7 @@ func BuildWith(sources []Source, opts Options) Topology {
 		v6:         map[model.MACAddress][]string{},
 		byKey:      map[deviceRef]string{},
 		reportedBy: map[*model.Device]int64{},
+		stopped:    map[*model.Device]bool{},
 		now:        opts.Now,
 		bound:      map[model.MACAddress]bool{},
 	}
@@ -352,6 +359,7 @@ func BuildWith(sources []Source, opts Options) Topology {
 	}
 	b.self = opts.Self
 	b.adoptMACs(sources)
+	b.switchOffStopped()
 	b.followMovedAddresses(sources)
 	b.mergeReports()
 	b.center = b.centers()
@@ -414,8 +422,25 @@ func (b *builder) dropEmptyNetworks() {
 	}
 }
 
+// switchOffStopped takes offline every node an answering integration
+// reports stopped (a VM or container its hypervisor knows is switched off),
+// whatever other sources merged into it say: the hypervisor knows its guest
+// is off, while a router's ARP, a lease or an old report only remember it.
+// A stopped report from an integration that failed is old news and changes
+// nothing (the guest may have been started since).
+func (b *builder) switchOffStopped() {
+	for id, n := range b.nodes {
+		if slices.ContainsFunc(b.sources[id], func(d *model.Device) bool { return b.stopped[d] }) {
+			n.Online, n.Stopped = false, true
+		}
+	}
+}
+
 func (b *builder) addManaged(src Source, d *model.Device) {
 	b.reportedBy[d] = src.IntegrationID
+	if src.Online && model.Deref(d.Stopped) {
+		b.stopped[d] = true
+	}
 	macs := deviceMACs(d)
 	// The same physical device may be reported by two integrations (e.g. SNMP
 	// and a vendor plugin): merge by any shared MAC, keeping the richer data.
