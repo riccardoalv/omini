@@ -44,6 +44,13 @@ phone in standby overnight is not lost); after that they leave the map but
 stay in the device list. Unchecking **Offline devices** in the menu's Devices
 tab removes them at once.
 
+A virtual machine or container that is shut down, when its hypervisor's
+integration reports it (Proxmox VE), stays on the map under the host that
+runs it, dimmed, for as long as the hypervisor knows it: a router that still
+remembers it (an ARP entry, a lease) does not bring it back online, nor draw
+it apart as a client. It raises no "device offline" alert, since it was
+switched off on purpose.
+
 The device list keeps a device until you delete it, or, with **Settings → Map
 → Forget devices offline for more than** (off by default: 1, 7, 30, 90 days
 or a year), until it has been offline for that long. By default only devices

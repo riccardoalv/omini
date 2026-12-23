@@ -290,3 +290,45 @@ func TestOfflineChildAlreadyOpen(t *testing.T) {
 		t.Fatalf("offline alerts for %v, want %v", ids, want)
 	}
 }
+
+// TestStoppedGuestRaisesNoOfflineAlert: a VM its hypervisor reports stopped
+// was shut down on purpose; neither it nor what hangs below it, offline with
+// it (an integration inside the VM that fails now, its container networks and
+// containers), alerts. A guest that is offline without being stopped still
+// does.
+func TestStoppedGuestRaisesNoOfflineAlert(t *testing.T) {
+	dev := func(id string, integration int64) topology.Node {
+		return topology.Node{ID: id, Kind: topology.KindDevice, Label: id, IntegrationID: integration, Device: &model.Device{}}
+	}
+	topo := topology.Topology{
+		Nodes: []topology.Node{
+			dev("dev:pve", 1),
+			dev("dev:games", 2),     // the Docker integration inside the VM leads its report
+			dev("dev:games:net", 2), // linked, not parented, as managed devices are
+			dev("dev:games:app", 2),
+			dev("dev:lost", 1), // offline without being stopped
+		},
+		Edges: []topology.Edge{
+			{ID: "e1", Source: "dev:pve", Target: "dev:games"},
+			{ID: "e2", Source: "dev:games", Target: "dev:games:net"},
+			{ID: "e3", Source: "dev:games:net", Target: "dev:games:app"},
+			{ID: "e4", Source: "dev:pve", Target: "dev:lost"},
+		},
+	}
+	topo.Nodes[0].Online = true
+	topo.Nodes[1].Stopped = true
+	got := byRule(Evaluate(Input{Topology: topo, Integrations: []Integration{
+		{ID: 1, OK: true},
+		{ID: 2, Name: "Docker", Error: "unreachable", Failures: 3},
+	}}))
+	var ids []string
+	for _, a := range got["device_offline"] {
+		ids = append(ids, a.NodeID)
+	}
+	if !slices.Equal(ids, []string{"dev:lost"}) {
+		t.Fatalf("offline alerts for %v, want [dev:lost]", ids)
+	}
+	if f := got["integration_failed"]; len(f) != 0 {
+		t.Fatalf("integration failed: %+v", f)
+	}
+}

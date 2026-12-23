@@ -226,6 +226,21 @@ tested with fixtures). The rules that are easy to break:
   (its source offline) sweeps nothing. A client with no IPv4 address (seen
   only in NDP) is as before. Known cost: a host that misses the one ARP
   request of a round is offline for that round.
+- **A stopped guest stays under its host, offline** (maintainer's request,
+  2026-12-23): a Proxmox VM that was shut down ("games") vanished from its
+  host and showed as a lone offline client elsewhere (an old lease, a
+  remembered switch port). A device may say `stopped: true`: its integration
+  knows it but it is switched off (a stopped VM or container), reported with
+  what its configuration says (MACs, name, model, vCPUs, memory) and its link
+  to its host, no live readings. It merges by MAC as any device (one machine,
+  one node: the old client becomes it), and its node is offline whatever the
+  other sources merged into it say (a router's ARP or NDP entry, a lease, a
+  switch's memory, another integration): the hypervisor knows, the others
+  only remember. Only an integration that answered this round counts; a
+  stopped report from one that failed is old (the guest may have been started
+  since) and changes nothing. A device, not a client, so it is never
+  forgotten nor hidden after the offline period; it stays while the
+  hypervisor reports it.
 - **A client the router sees only in ARP or NDP, on an interface cabled to
   a switch, hangs behind that switch** (decided 2026-12-23): on an unknown
   port, edge inferred, since it is physically beyond it. The interface is
@@ -576,6 +591,14 @@ tested with fixtures). The rules that are easy to break:
   containers alert one by one, and an alert already open is kept when the
   host goes offline after it (resolving it would tell it is back). The rules
   get the keys of the open alerts for that.
+- **A stopped guest raises no offline alert** (decided 2026-12-23): the user
+  shut it down, nothing went wrong. Neither does anything hanging below it
+  through offline devices (an integration inside the VM, Docker, that fails
+  because the VM is off, its container networks and containers), nor that
+  integration's `integration_failed` (its devices are on the map). Kept
+  narrow: only `device_offline` is skipped; presence still records the guest
+  leaving, and a guest that is offline without its hypervisor saying it is
+  stopped alerts as before.
 - **Popups** (maintainer's rule) for open critical and warning alerts, each
   with what to do; closing one hides it until it comes back.
 - **Fast Ethernet** warns about wired end devices at 100 Mbps, but not about
@@ -1150,7 +1173,10 @@ for many devices at once.
   networks map to the ONT's fixed slots (a deleted one goes back to off and
   "SSIDn"). The optical levels are the PON port's transceiver.
 - **Proxmox VE**: a read-only API token (PVEAuditor); clusters are read
-  through any node; VMs report the memory they were given.
+  through any node; VMs report the memory they were given. Stopped guests
+  (not templates) are reported `stopped` from their configuration alone (no
+  guest agent or interfaces call: they would fail); backups, VLAN changes
+  and the link switch stay for running guests.
 
 ## Operation
 

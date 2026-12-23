@@ -213,9 +213,21 @@ func deviceOffline(in Input, idx index) []Insight {
 	for id, m := range in.Moved {
 		moved[m.NodeID] = id
 	}
+	// Where each device hangs: managed devices carry only their link (upstream
+	// first), not a parent.
+	up := map[string]string{}
+	for _, e := range in.Topology.Edges {
+		if _, ok := up[e.Target]; !ok && e.Kind != topology.EdgeVPN {
+			up[e.Target] = e.Source
+		}
+	}
 	var out []Insight
 	for _, n := range devices(in) {
-		if n.Online || waiting[n.IntegrationID] {
+		// A guest its hypervisor reports stopped was switched off on purpose
+		// (the user shut it down): offline on the map, but nothing went wrong;
+		// nor did anything below it (an integration inside the guest, its
+		// containers).
+		if n.Online || waiting[n.IntegrationID] || inStoppedGuest(n, idx, up) {
 			continue
 		}
 		// Below an offline parent of the same integration the parent speaks for
@@ -244,6 +256,22 @@ func underOfflineParent(n *topology.Node, idx index) bool {
 	p := idx.byID[n.ParentID]
 	return p != nil && p.Kind == topology.KindDevice && p.Device != nil &&
 		!p.Online && p.IntegrationID == n.IntegrationID
+}
+
+// inStoppedGuest: the device is a guest reported stopped, or hangs below one
+// through offline devices (a container network and containers in a VM that
+// is shut down).
+func inStoppedGuest(n *topology.Node, idx index, up map[string]string) bool {
+	for range 32 { // deep enough for any real nesting, and no endless loop
+		if n == nil || n.Kind != topology.KindDevice || n.Online {
+			return false
+		}
+		if n.Stopped {
+			return true
+		}
+		n = idx.byID[cmp.Or(n.ParentID, up[n.ID])]
+	}
+	return false
 }
 
 // movedParams tell where a device its integration cannot reach answers now,
