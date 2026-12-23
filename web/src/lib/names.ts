@@ -35,3 +35,11 @@ export function displayName(n: Nameable, t: Translate): string {
   if (hasType) return t(`types.${n.type}`)
   return label || n.ip || n.mac || ''
 }
+
+/**
+ * The port an app answers on, shown next to its host's address as the map's
+ * tables do (":3000"); nothing for a device, whose address is its own.
+ */
+export function appPort(n: { kind?: string; port?: string }): string | undefined {
+  return n.kind === 'app' && n.port ? `:${n.port}` : undefined
+}

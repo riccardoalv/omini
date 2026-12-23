@@ -151,6 +151,11 @@ again as a node of its own.
 | publishes no port, networks drawn | A container node under each network it is on (one node; a link per network) |
 | publishes no port, networks not drawn (or stopped) | A service in its host's panel |
 
+A container that stays a node (a Kubernetes pod under its node, a macvlan
+container, one on a drawn network) is drawn with its image's icon when the
+app catalog knows it (`rancher/mirrored-coredns-coredns` is CoreDNS), unless
+something else already identified it.
+
 A container is one app: when several of its ports are found (Nginx Proxy
 Manager's 80, 81 and 443), the app the scan named is the node and the others
 are listed among its published ports. Matching knows no vendor: any
@@ -485,7 +490,9 @@ printers, smart home, apps and containers), and kinds with a single client
 go in "Other devices". A table stays inside one area. Servers, NAS,
 hypervisors, VMs and anything with devices below it keep their own card.
 Click a row to open that device's panel; the arrow in the title folds the
-table back into a bubble.
+table back into a bubble. The panel of a bubble or a table, and a node's
+list of clients, show an app's port next to its host's address too
+(`192.168.1.52` `:3000`).
 
 You can also fold by hand. **Right-click any node** for its menu:
 

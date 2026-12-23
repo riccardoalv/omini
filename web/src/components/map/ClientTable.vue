@@ -7,7 +7,7 @@ import { useI18n } from 'vue-i18n'
 import DeviceIcon from '@/components/DeviceIcon.vue'
 import { formatSpeed } from '@/lib/format'
 import type { ClientGroup } from '@/lib/graph'
-import { displayName } from '@/lib/names'
+import { appPort, displayName } from '@/lib/names'
 import { TABLE } from '@/lib/sizes'
 import type { Severity, TopoNode } from '@/lib/types'
 
@@ -28,7 +28,10 @@ const bands: Record<string, string> = { '2.4ghz': '2.4 GHz', '5ghz': '5 GHz', '6
 /** Where a client is attached: its port on the parent, or its Wi-Fi band and signal. */
 function where(c: TopoNode): { text: string; weak?: boolean } | undefined {
   const link = props.data.group.links?.[c.id]
-  if (c.kind === 'app') return c.port ? { text: `:${c.port}` } : undefined
+  if (c.kind === 'app') {
+    const port = appPort(c)
+    return port ? { text: port } : undefined
+  }
   if (link?.kind === 'wifi' || c.band) {
     const parts = [c.band ? bands[c.band] : '', c.signal_dbm ? `${c.signal_dbm} dBm` : '']
     const text = parts.filter(Boolean).join(' · ')

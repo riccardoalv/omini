@@ -549,6 +549,45 @@ describe('NodePanel clients', () => {
     expect(w.findAll('.client-list li')).toHaveLength(12)
     expect(w.get('[data-test=tile-clients]').text()).toContain('12')
   })
+
+  it("shows an app's port next to its host's address, as the map's tables do", () => {
+    const host: TopoNode = {
+      id: 'dev:13',
+      kind: 'device',
+      label: 'Containers',
+      online: true,
+      ip: '192.168.1.52',
+    }
+    const grafana: TopoNode = {
+      id: 'app:dev:13:3000',
+      kind: 'app',
+      label: 'Grafana',
+      online: true,
+      ip: '192.168.1.52',
+      port: '3000',
+      parent_id: host.id,
+    }
+    const pod: TopoNode = {
+      id: 'dev:14',
+      kind: 'device',
+      label: 'coredns',
+      online: true,
+      parent_id: host.id,
+    }
+    const w = mount(NodePanel, {
+      props: {
+        group: { id: 'g', parentId: host.id, clients: [grafana, pod], online: 2 },
+        nodes: [host, grafana, pod],
+        edges: [],
+      },
+      global: { plugins: plugins(), stubs: { RouterLink: true } },
+    })
+    const rows = w.findAll('.client-list li')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.get('.mono').text()).toBe('192.168.1.52')
+    expect(rows[0]!.get('.port-chip').text()).toBe(':3000')
+    expect(rows[1]!.find('.port-chip').exists()).toBe(false)
+  })
 })
 
 describe('NodePanel system health', () => {
