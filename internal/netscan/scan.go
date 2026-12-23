@@ -476,6 +476,17 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 		h.src = appendUnique(h.src, source)
 		return h
 	}
+	// This server is on the network too, and gets the deep scan like any
+	// other host (ports, web pages, SSH banner, names): it is only left out
+	// of the sweep, which would just prove it is alive.
+	hostname, _ := os.Hostname()
+	for _, l := range locals {
+		if inScope(l.Self) {
+			h := seen(l.Self, "self")
+			h.mac, h.os = l.MAC, localOS(s.OSRelease)
+			h.ann.merge(announce{Hostnames: []string{hostname}, Services: []string{"omini"}})
+		}
+	}
 
 	// Multicast discovery runs during the sweep.
 	var (
@@ -600,11 +611,9 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 	wg.Wait()
 	for src, res := range map[string]map[netip.Addr]announce{"mdns": mdnsRes, "ssdp": ssdpRes} {
 		for ip, a := range res {
+			// What this server announces describes it too: merged into its host.
 			if inScope(ip) {
-				if _, mine := self[ip]; !mine {
-					h := seen(ip, src)
-					h.ann.merge(a)
-				}
+				seen(ip, src).ann.merge(a)
 			}
 		}
 	}
@@ -678,7 +687,7 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 		}
 		slog.Warn("network scan reached its time limit; reporting the hosts found so far", attrs...)
 	}
-	devices := s.devices(prefixes, locals, hosts)
+	devices := s.devices(prefixes, hosts)
 	attachChecks(devices, prefixes, locals, dhcpRes, dnsRes)
 	return append(devices, managed...), nil
 }
@@ -834,19 +843,8 @@ func (s *Integration) cached(h *hostAcc) deepInfo {
 
 // devices groups hosts under their gateway (the router) or, without one, under
 // a device standing for the scanned network.
-func (s *Integration) devices(prefixes []netip.Prefix, locals []localNet, hosts map[netip.Addr]*hostAcc) []model.Device {
+func (s *Integration) devices(prefixes []netip.Prefix, hosts map[netip.Addr]*hostAcc) []model.Device {
 	gwIP, _, gwErr := defaultGateway(s.RoutePath)
-
-	// This server is on the network too.
-	hostname, _ := os.Hostname()
-	for _, l := range locals {
-		if _, ok := hosts[l.Self]; !ok && containsAny(prefixes, l.Self) {
-			hosts[l.Self] = &hostAcc{
-				ip: l.Self, mac: l.MAC, src: []string{"self"}, os: localOS(s.OSRelease),
-				ann: announce{Hostnames: []string{hostname}, Services: []string{"omini"}},
-			}
-		}
-	}
 
 	byPrefix := map[netip.Prefix][]model.Host{}
 	var gateway *model.Host
@@ -979,15 +977,6 @@ func (s *Integration) toHost(h *hostAcc) model.Host {
 		mh.OS = model.Ptr(h.os)
 	}
 	return mh
-}
-
-func containsAny(prefixes []netip.Prefix, ip netip.Addr) bool {
-	for _, p := range prefixes {
-		if p.Contains(ip) {
-			return true
-		}
-	}
-	return false
 }
 
 // sweep runs fn for every address with bounded concurrency.

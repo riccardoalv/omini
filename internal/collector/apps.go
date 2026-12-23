@@ -70,6 +70,12 @@ func ownBrand(n *topology.Node, app string) bool {
 	return n.Brand != "" && strings.ReplaceAll(app, "-", "") == n.Brand
 }
 
+// ominiPage reports whether a page title is Omini's own (web/index.html): it
+// is not an app, even on a port another app usually has.
+func ominiPage(title string) bool {
+	return strings.EqualFold(strings.TrimSpace(title), "Omini")
+}
+
 func toCatalog(product string) string {
 	if n, ok := catalogName[product]; ok {
 		return n
@@ -92,6 +98,9 @@ func expandApps(topo *topology.Topology) {
 		self := toCatalog(n.Product)
 		for j := range n.Web {
 			w := &n.Web[j]
+			if ominiPage(w.Title) {
+				continue // Omini's own interface (the scan reads the machine it runs on too)
+			}
 			if app, ok := appicons.Match(w.Title); ok {
 				if ownBrand(n, app) {
 					continue // the device's own interface ("APC | Network Management Card" on an APC UPS)

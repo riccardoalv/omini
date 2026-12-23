@@ -150,3 +150,22 @@ func TestExporterOnAnotherPortDoesNotMakeTheHostAnAppliance(t *testing.T) {
 		t.Fatalf("app labels = %v", labels)
 	}
 }
+
+// The scan reads the machine Omini runs on too: Omini's own page is no app,
+// even on a port another app usually has (3001 is Uptime Kuma's), while the
+// apps next to it are.
+func TestOminiOwnPageIsNotAnApp(t *testing.T) {
+	self := classified(topology.Node{
+		ID: "self", Kind: topology.KindClient, Label: "k3s-node", Services: []string{"omini"},
+		OpenPorts: []int{443, 3001}, Titles: []string{"Jellyfin", "Omini"},
+		Web: []topology.WebApp{{Port: 443, Title: "Jellyfin"}, {Port: 3001, Title: "Omini"}},
+	})
+	topo := topology.Topology{Nodes: []topology.Node{self}}
+	expandApps(&topo)
+	if len(topo.Nodes) != 2 || topo.Nodes[1].Product != "jellyfin" {
+		t.Fatalf("want one app (Jellyfin) under the Omini host, got %+v", topo.Nodes)
+	}
+	if topo.Nodes[0].Type != "computer" {
+		t.Fatalf("the Omini host is %q, want computer", topo.Nodes[0].Type)
+	}
+}
