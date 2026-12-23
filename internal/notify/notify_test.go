@@ -401,7 +401,7 @@ func TestComposeGroupsByDevice(t *testing.T) {
 func TestEveryRuleHasAShortName(t *testing.T) {
 	for _, locale := range []string{"en", "pt-BR"} {
 		for rule := range texts["en"] {
-			if strings.HasPrefix(rule, "_") || strings.HasSuffix(rule, "_count") || strings.HasSuffix(rule, "_latest") || strings.HasSuffix(rule, "_auto") || strings.HasSuffix(rule, "_moved") || rule == "new_device" || rule == "new_devices_burst" {
+			if strings.HasPrefix(rule, "_") || strings.HasSuffix(rule, "_count") || strings.HasSuffix(rule, "_latest") || strings.HasSuffix(rule, "_auto") || strings.HasSuffix(rule, "_moved") || strings.HasPrefix(rule, "insecure_service_") || rule == "new_device" || rule == "new_devices_burst" {
 				continue
 			}
 			if short[locale][rule] == "" {
@@ -503,6 +503,37 @@ func TestErrorRateUsesTheDecimalComma(t *testing.T) {
 	}
 	if _, detail := Describe(alert("interface_errors", "warning", p), "en"); detail != "24.5 errors a minute in the last round (49 receive, 0 transmit); the limit is 7.5." {
 		t.Fatalf("en: %q", detail)
+	}
+}
+
+// Each insecure service has its own fix and the detail its kind says, in both
+// languages; an alert from before the services were told apart keeps the
+// general texts.
+func TestInsecureServiceTexts(t *testing.T) {
+	for _, locale := range []string{"en", "pt-BR"} {
+		for _, key := range []string{"ftp", "telnet", "http", "vnc", "docker", "redis", "memcached", "elasticsearch", "mongodb", "ipmi", "tr069"} {
+			if tips[locale]["insecure_service_"+key] == "" {
+				t.Errorf("%s: no tip for %s", locale, key)
+			}
+		}
+	}
+	p := map[string]any{"node": "srv", "service": "Docker API", "port": 2375.0, "key": "docker", "kind": "noauth"}
+	if got := tipOf(tips["en"], movedTips["en"], alert("insecure_service", "critical", p), "en"); !strings.Contains(got, "close port 2375") {
+		t.Fatalf("docker tip: %q", got)
+	}
+	if title, detail := Describe(alert("insecure_service", "critical", p), "en"); title != "Docker API open on srv" || !strings.Contains(detail, "asks for no password") {
+		t.Fatalf("docker: %q %q", title, detail)
+	}
+	p["kind"], p["key"], p["service"], p["port"] = "weak", "tr069", "TR-069", 7547.0
+	if _, detail := Describe(alert("insecure_service", "warning", p), "pt-BR"); detail != "Porta 7547: gerência remota cuja senha muitas vezes é contornada." {
+		t.Fatalf("tr069: %q", detail)
+	}
+	old := map[string]any{"node": "cam", "service": "Telnet", "port": 23.0}
+	if got := tipOf(tips["pt-BR"], movedTips["pt-BR"], alert("insecure_service", "warning", old), "pt-BR"); got != tips["pt-BR"]["insecure_service"] {
+		t.Fatalf("old tip: %q", got)
+	}
+	if _, detail := Describe(alert("insecure_service", "warning", old), "en"); detail != "Port 23: passwords and data travel unencrypted." {
+		t.Fatalf("old detail: %q", detail)
 	}
 }
 

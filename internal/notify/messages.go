@@ -61,6 +61,8 @@ var texts = map[string]map[string][2]string{
 		"service_stopped":            {"{service} stopped on {node}", "The service is enabled but not running."},
 		"firewall_states_full":       {"Firewall state table almost full on {node}", "{current} of {limit} states ({pct}%)."},
 		"insecure_service":           {"{service} open on {node}", "Port {port}: passwords and data travel unencrypted."},
+		"insecure_service_noauth":    {"{service} open on {node}", "Port {port}: by default it asks for no password, so anyone on the network can use it."},
+		"insecure_service_weak":      {"{service} open on {node}", "Port {port}: remote management whose password is often bypassed."},
 		"new_devices_burst":          {"{count} new devices in {minutes} minutes", "{devices}"},
 		"discovery_limited":          {"Network discovery is limited here", "Not available where Omini runs: {limits}. See the README: what the network scan needs."},
 		"dhcp_no_offer":              {"No DHCP server answers on {iface}", "Devices that join the network get no address."},
@@ -124,6 +126,8 @@ var texts = map[string]map[string][2]string{
 		"service_stopped":            {"{service} parou em {node}", "O serviço está habilitado, mas não está rodando."},
 		"firewall_states_full":       {"Tabela de states quase cheia em {node}", "{current} de {limit} states ({pct}%)."},
 		"insecure_service":           {"{service} aberto em {node}", "Porta {port}: senhas e dados trafegam sem criptografia."},
+		"insecure_service_noauth":    {"{service} aberto em {node}", "Porta {port}: por padrão não pede senha, então qualquer um na rede pode usar."},
+		"insecure_service_weak":      {"{service} aberto em {node}", "Porta {port}: gerência remota cuja senha muitas vezes é contornada."},
 		"new_devices_burst":          {"{count} dispositivos novos em {minutes} minutos", "{devices}"},
 		"discovery_limited":          {"A descoberta da rede está limitada aqui", "Indisponível onde o Omini roda: {limits}. Veja no README o que o scan da rede precisa."},
 		"dhcp_no_offer":              {"Nenhum servidor DHCP responde em {iface}", "Quem entra na rede não recebe endereço."},
@@ -245,6 +249,8 @@ func Describe(a store.Alert, locale string) (title, detail string) {
 		rule = "wifi_channel_conflict_auto" // some are left to their controller
 	case rule == "interface_errors" && a.Params["per_min"] == nil:
 		rule = "interface_errors_count" // an alert from before the rate
+	case rule == "insecure_service" && (a.Params["kind"] == "noauth" || a.Params["kind"] == "weak"):
+		rule += "_" + a.Params["kind"].(string) // no password by default, or one often bypassed
 	case (rule == "device_offline" || rule == "integration_failed") && a.Params["moved_to"] != nil:
 		rule += "_moved" // DHCP gave the device another address
 	}
@@ -524,6 +530,10 @@ func tipOf(advice, moved map[string]string, a store.Alert, locale string) string
 	key := a.Rule
 	if a.Rule == "interface_errors" && a.Params["radio"] == true {
 		key = "interface_errors_radio"
+	}
+	// Each insecure service has its own fix (an alert from before keeps the general one).
+	if s, ok := a.Params["key"].(string); ok && a.Rule == "insecure_service" && advice[key+"_"+s] != "" {
+		key += "_" + s
 	}
 	return fill(advice[key], params(a, locale))
 }

@@ -298,7 +298,47 @@ func firewallStatesFull(in Input, _ index) []Insight {
 	return out
 }
 
-// insecureService: Telnet or FTP open (passwords in clear), or a network
+// riskyService is a service that sends passwords in clear text or lets
+// anyone in by default (decided 2026-12-23). Its key picks the tip in the UI
+// and in messages; its kind the detail: "cleartext" (passwords travel
+// unencrypted), "noauth" (no password by default) or "weak" (remote
+// management whose password is often bypassed).
+type riskyService struct {
+	port            int
+	key, name, kind string
+	severity        string
+}
+
+// riskyServices are the ports insecure_service alerts on. SMB, MQTT, RDP and
+// SQL databases are left out: usual in a homelab, and they ask for a password.
+var riskyServices = []riskyService{
+	{21, "ftp", "FTP", "cleartext", Warning},
+	{23, "telnet", "Telnet", "cleartext", Warning},
+	{623, "ipmi", "IPMI", "weak", Warning},
+	// The Docker API without TLS is root on the host to anyone who reaches it.
+	{2375, "docker", "Docker API", "noauth", Critical},
+	{5900, "vnc", "VNC", "cleartext", Warning},
+	{5901, "vnc", "VNC", "cleartext", Warning},
+	// An open port does not prove the data is open (Redis's protected mode,
+	// Elasticsearch 8 and MongoDB's own defaults may still refuse): a warning.
+	{6379, "redis", "Redis", "noauth", Warning},
+	{7547, "tr069", "TR-069", "weak", Warning},
+	{9200, "elasticsearch", "Elasticsearch", "noauth", Warning},
+	{11211, "memcached", "Memcached", "noauth", Warning},
+	{27017, "mongodb", "MongoDB", "noauth", Warning},
+}
+
+// RiskyPorts are the ports of riskyServices (the network scan probes them).
+func RiskyPorts() []int {
+	out := make([]int, len(riskyServices))
+	for i, s := range riskyServices {
+		out[i] = s.port
+	}
+	return out
+}
+
+// insecureService: a service open on a device that sends passwords in clear
+// text or asks for none by default (one alert per port), or a network
 // device's admin page served only over plain HTTP.
 func insecureService(in Input, _ index) []Insight {
 	var out []Insight
@@ -307,10 +347,10 @@ func insecureService(in Input, _ index) []Insight {
 		if !n.Online {
 			continue
 		}
-		for port, name := range map[int]string{23: "Telnet", 21: "FTP"} {
-			if slices.Contains(n.OpenPorts, port) {
-				out = append(out, node("insecure_service", Warning, n, fmt.Sprint(port), map[string]any{
-					"service": name, "port": port,
+		for _, s := range riskyServices {
+			if slices.Contains(n.OpenPorts, s.port) {
+				out = append(out, node("insecure_service", s.severity, n, fmt.Sprint(s.port), map[string]any{
+					"service": s.name, "port": s.port, "key": s.key, "kind": s.kind,
 				}))
 			}
 		}
@@ -321,7 +361,7 @@ func insecureService(in Input, _ index) []Insight {
 			slices.Contains(n.OpenPorts, 443) || slices.Contains(n.OpenPorts, 8443) // HTTPS there, even if its page was not read
 		if !https {
 			out = append(out, node("insecure_service", Warning, n, "http", map[string]any{
-				"service": "HTTP", "port": n.Web[0].Port,
+				"service": "HTTP", "port": n.Web[0].Port, "key": "http", "kind": "cleartext",
 			}))
 		}
 	}

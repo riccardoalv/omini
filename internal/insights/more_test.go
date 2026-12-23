@@ -143,6 +143,55 @@ func TestHTTPSPortMeansNotHTTPOnly(t *testing.T) {
 	}
 }
 
+// One alert per service with no password by default or passwords in clear
+// text; services that ask for a password (SMB, SQL, RDP, MQTT) are left out.
+func TestInsecureServices(t *testing.T) {
+	cases := []struct {
+		port           int
+		service, key   string
+		kind, severity string
+	}{
+		{21, "FTP", "ftp", "cleartext", Warning},
+		{23, "Telnet", "telnet", "cleartext", Warning},
+		{623, "IPMI", "ipmi", "weak", Warning},
+		{2375, "Docker API", "docker", "noauth", Critical},
+		{5900, "VNC", "vnc", "cleartext", Warning},
+		{5901, "VNC", "vnc", "cleartext", Warning},
+		{6379, "Redis", "redis", "noauth", Warning},
+		{7547, "TR-069", "tr069", "weak", Warning},
+		{9200, "Elasticsearch", "elasticsearch", "noauth", Warning},
+		{11211, "Memcached", "memcached", "noauth", Warning},
+		{27017, "MongoDB", "mongodb", "noauth", Warning},
+	}
+	for _, c := range cases {
+		t.Run(c.service+fmt.Sprint(c.port), func(t *testing.T) {
+			n := topology.Node{ID: "mac:srv", Kind: topology.KindClient, Label: "srv", Online: true, OpenPorts: []int{22, c.port}}
+			got := byRule(Evaluate(Input{Topology: topology.Topology{Nodes: []topology.Node{n}}}))["insecure_service"]
+			if len(got) != 1 {
+				t.Fatalf("alerts: %+v", got)
+			}
+			want := map[string]any{"node": "srv", "service": c.service, "port": c.port, "key": c.key, "kind": c.kind}
+			if i := got[0]; i.Key != fmt.Sprintf("insecure_service|mac:srv|%d", c.port) || i.Severity != c.severity || !reflect.DeepEqual(i.Params, want) {
+				t.Fatalf("got %+v", i)
+			}
+			n.Online = false
+			if got := byRule(Evaluate(Input{Topology: topology.Topology{Nodes: []topology.Node{n}}}))["insecure_service"]; len(got) != 0 {
+				t.Fatalf("offline device: %+v", got)
+			}
+		})
+	}
+	// Normal in a homelab, and they ask for a password.
+	n := topology.Node{ID: "mac:nas", Kind: topology.KindClient, Label: "nas", Online: true, OpenPorts: []int{445, 1883, 3306, 3389, 5432, 1433}}
+	if got := byRule(Evaluate(Input{Topology: topology.Topology{Nodes: []topology.Node{n}}}))["insecure_service"]; len(got) != 0 {
+		t.Fatalf("flagged: %+v", got)
+	}
+	// Several on one device: one alert each, keyed by port.
+	n.OpenPorts = []int{23, 6379, 5900, 5901}
+	if got := byRule(Evaluate(Input{Topology: topology.Topology{Nodes: []topology.Node{n}}}))["insecure_service"]; len(got) != 4 {
+		t.Fatalf("alerts: %+v", got)
+	}
+}
+
 func TestDiscoveryLimited(t *testing.T) {
 	if got := byRule(Evaluate(Input{})); len(got["discovery_limited"]) != 0 {
 		t.Fatal("raised with nothing limited")

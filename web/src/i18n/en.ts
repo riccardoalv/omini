@@ -882,6 +882,9 @@ export default {
       insecure_service: {
         title: '{service} open on {node}',
         detail: 'Port {port}: passwords and data travel unencrypted.',
+        detailNoauth:
+          'Port {port}: by default it asks for no password, so anyone on the network can use it.',
+        detailWeak: 'Port {port}: remote management whose password is often bypassed.',
       },
       new_devices_burst: {
         title: '{count} new devices in {minutes} minutes',
@@ -995,6 +998,29 @@ export default {
       dns_slow: 'Check its upstream servers and its load.',
       dns_local: 'Check the DNS server knows the local domain (DHCP host names, local records).',
       vlan_unknown: "Add it to the network's VLANs in Omini, or delete it from the device.",
+      // Each insecure service (the alert's key).
+      insecure_service_ftp:
+        'FTP sends the password in clear text: turn it off on the device, or use SFTP (over SSH) or FTPS instead.',
+      insecure_service_telnet:
+        'Telnet sends the password in clear text: turn it off on the device and use SSH instead.',
+      insecure_service_http:
+        'Its admin page is only on plain HTTP: turn HTTPS on in the device, and turn HTTP off or redirect it.',
+      insecure_service_vnc:
+        'VNC sends the screen, and often a weak password, unencrypted: set a strong password and reach it through SSH or a VPN, or turn it off.',
+      insecure_service_docker:
+        'Anyone who reaches this port controls Docker, and with it the whole host as root: close port 2375, or protect the API with TLS (port 2376, with client certificates); use the local socket or SSH instead.',
+      insecure_service_redis:
+        'Redis asks for no password by default and anyone can read and write all of it: bind it to localhost (or a private Docker network), keep protected mode on or set requirepass, or close the port.',
+      insecure_service_memcached:
+        'Memcached has no password: anyone can read and change what it caches. Bind it to localhost (-l 127.0.0.1) or a private Docker network, or close the port.',
+      insecure_service_elasticsearch:
+        'Before version 8, Elasticsearch asks for no password by default: anyone can read and delete its indices. Turn its security on (xpack.security), bind it to localhost, or close the port.',
+      insecure_service_mongodb:
+        'MongoDB often runs without a password in older or Docker setups: anyone can read and delete its databases. Turn authorization on, bind it to localhost (bindIp), or close the port.',
+      insecure_service_ipmi:
+        'IPMI on the network lets attackers fetch password hashes and, on some boards, log in without one: keep the management port on a network of its own, change the default password, and turn IPMI over LAN off if you do not use it.',
+      insecure_service_tr069:
+        "TR-069 is your provider's remote management of the router; open on the local network it has been the way in of many attacks. Turn TR-069 (CWMP) off on the LAN side, or ask your provider to.",
     },
   },
   traffic: {
