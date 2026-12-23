@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.15.0](https://github.com/riccardoalv/omini/compare/v1.14.0...v1.15.0) (2026-12-23)
+
+
+### Features
+
+* **topology:** keep stopped guests under their host, offline ([#109](https://github.com/riccardoalv/omini/issues/109)) ([2f17f45](https://github.com/riccardoalv/omini/commit/2f17f45f16669c5f5a9034f45200e8c5ded65624))
+
+
+### Bug Fixes
+
+* **map:** container icons from their image, app ports in panel lists ([#107](https://github.com/riccardoalv/omini/issues/107)) ([bdd337e](https://github.com/riccardoalv/omini/commit/bdd337e058fc621208f87011f4d9fc01d5ef0bc7))
+* **topology:** a VM's passed-through card is its cable, not its host ([#106](https://github.com/riccardoalv/omini/issues/106)) ([a260ce5](https://github.com/riccardoalv/omini/commit/a260ce58e142de8f3bbb913449e87ac87ee66a9d))
+
 ## [1.14.0](https://github.com/riccardoalv/omini/compare/v1.13.0...v1.14.0) (2026-12-23)
 
 
