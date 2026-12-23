@@ -103,6 +103,30 @@ func TestAppCarriesTheContainerThatPublishesItsPort(t *testing.T) {
 	}
 }
 
+func TestTheContainerImageNamesAnAppItsPortGuessed(t *testing.T) {
+	// The maintainer's k3s: Gatus on 3001, a page with no useful title, so the
+	// port alone said Uptime Kuma.
+	host := master()
+	host.Web = []topology.WebApp{
+		{Port: 3001, URL: "http://192.168.1.42:3001/", Title: ""},
+		{Port: 9000, URL: "http://192.168.1.42:9000/", Title: "Portainer"},
+	}
+	gatus, e1 := containerNode(host.ID, host.IP, "gatus", "ghcr.io/twin/gatus:latest", "homelab", tcp(3001, 8080))
+	// An nginx image in front of Portainer's page: the title wins.
+	proxy, e2 := containerNode(host.ID, host.IP, "front", "nginx:1.27", "homelab", tcp(9000, 80))
+	topo := topology.Topology{Nodes: []topology.Node{host, gatus, proxy}, Edges: []topology.Edge{e1, e2}}
+	expandApps(&topo)
+	attachContainers(&topo)
+
+	nodes := byID(topo)
+	if a := nodes["app:"+host.ID+":3001"]; a.Product != "gatus" || a.Label != "Gatus" || a.Web[0].App != "gatus" {
+		t.Fatalf("app on 3001 = %q %q %+v, want Gatus", a.Product, a.Label, a.Web)
+	}
+	if a := nodes["app:"+host.ID+":9000"]; a.Product != "portainer" {
+		t.Fatalf("app on 9000 = %q, want Portainer (its page says so)", a.Product)
+	}
+}
+
 func TestContainerWithoutAppBecomesAnAppOfItsImage(t *testing.T) {
 	host := master()
 	npm, e1 := containerNode(host.ID, host.IP, "homelab_nginx-proxy-manager", "jc21/nginx-proxy-manager:latest", "homelab",
