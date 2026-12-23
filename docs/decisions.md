@@ -346,6 +346,32 @@ tested with fixtures). The rules that are easy to break:
   MAC vendor alone only when the network has exactly one Proxmox host. A
   firewall running as a VM is the center of the network, not a branch of its
   host ("Runs on"). A double-NAT router is not the center.
+- **A VM's passed-through card is a cable of its own** (decided
+  2026-12-23): a MAC of a VM that its hypervisor does not list among the
+  VM's network devices (a PCI card passed through to it: OPNsense's LAN on a
+  Mellanox card) learned alone on a switch port where none of the host's
+  MACs is learned is that VM's cable. The VM hangs on that port and names
+  its host ("Runs on"); its declared link to the host is not drawn. Without
+  it, a firewall VM behind the operator's ONT (not the center) hung below its
+  host and the host's own cable to the switch put the switch below the
+  host: internet → firewall → hypervisor → switch. A virtio NIC the
+  hypervisor lists stays on its host's bridge even alone on a port (its
+  host's MAC may have aged out there); a VM with no such card hangs below its
+  host as before. Chosen over "a router or firewall guest never hangs below
+  its host": the cable is what says where it is, whatever its role.
+- **A bridge's MAC nobody reports is inferred only when it cannot be
+  anything else** (decided 2026-12-23): the Proxmox API gives no MAC of the
+  host's cards (only a `hwaddress` set in `/etc/network/interfaces`, which
+  the plugin already reads), and a Linux bridge sends with its port's MAC.
+  For a bridge with exactly one physical port, no MAC and no address of the
+  host's (nor a VLAN on it with one), on a switch port where that bridge's
+  guests' NICs are learned and nothing else but one universally administered
+  MAC no device reports, that MAC is the bridge's: the host's (one machine,
+  one node), not a client of its own. Two unknown MACs there (gear between
+  the switch and the host), a known device's MAC, candidates that disagree,
+  the MAC learned on a port without the guests, or one MAC two bridges could
+  be: nothing is inferred and it stays a client. It only joins the host
+  after the host is placed, so it never moves the host.
 - **The center is the device with the real internet uplink**, whatever its
   role: a firewall whose WAN is an address in another managed device's LAN
   (behind the operator's ONT or router) hangs below that device's LAN port,

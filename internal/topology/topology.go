@@ -93,7 +93,7 @@ type Node struct {
 	Hostname      string                 `json:"hostname,omitempty"`
 	RandomMAC     bool                   `json:"random_mac,omitempty"`
 	ParentID      string                 `json:"parent_id,omitempty"` // where a client/segment is attached
-	RunsOn        string                 `json:"runs_on,omitempty"`   // a router or firewall running as a VM: its host (no link drawn)
+	RunsOn        string                 `json:"runs_on,omitempty"`   // a VM not drawn below its host (a router or firewall at the center, a card passed through to it): its host
 	Port          string                 `json:"port,omitempty"`      // port (or radio) on the parent
 	SSID          string                 `json:"ssid,omitempty"`
 	SignalDBM     *int64                 `json:"signal_dbm,omitempty"`
@@ -356,15 +356,18 @@ func BuildWith(sources []Source, opts Options) Topology {
 	b.mergeReports()
 	b.center = b.centers()
 	managed := b.sortedIDs(KindDevice)
+	// The MAC tables first: a VM's card passed through to it is a cable of
+	// its own (see passedThrough), not a link to its host.
+	b.indexFDB(managed)
 	for _, id := range managed {
 		b.addNeighborEdges(id)
 	}
 	b.lagUplinks()
-	b.indexFDB(managed)
 	b.rememberFDB(opts.LastSeen)
 	b.placeUnlinkedDevices(managed)
 	b.addWANs(managed)
 	b.addVPNLinks(managed)
+	b.bridgeMACs(managed)
 	b.placeClients(managed)
 	b.groupSegments()
 	b.sharedPorts()
@@ -732,11 +735,22 @@ func (b *builder) addNeighborEdgesOf(id string, d *model.Device) {
 				continue
 			}
 		}
-		// A router or firewall running as a virtual machine is the center of the
-		// network, not a branch of its host: no link, its host is named instead.
 		if model.Deref(nb.Protocol) == model.NeighborProtocolOther {
-			// Whichever source declared it (the firewall's own integration, or the
-			// hypervisor's, which sees it as one more VM).
+			// A VM with a card passed through to it hangs where that card is
+			// cabled (a firewall's LAN on a switch port): the tree goes through
+			// that cable, not through its host, which it names instead.
+			if cables := b.passedThrough(id, d, target); len(cables) > 0 {
+				for _, c := range cables {
+					b.addEdge(c.port.node, c.port.port, id, c.iface, EdgeInferred, portSpeed(b.nodes[c.port.node].Device, c.port.port))
+					b.uplinks[c.port] = id
+				}
+				b.nodes[id].RunsOn = target
+				continue
+			}
+			// A router or firewall running as a virtual machine is the center of
+			// the network, not a branch of its host: no link, its host is named
+			// instead. Whichever source declared it (the firewall's own
+			// integration, or the hypervisor's, which sees it as one more VM).
 			if b.center[id] {
 				b.nodes[id].RunsOn = target
 				continue

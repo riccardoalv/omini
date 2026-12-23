@@ -138,7 +138,10 @@ same map, with no I/O, so it is tested with JSON fixtures of real networks.
    one edge with both ports. Unknown neighbors become **unmanaged** nodes.
    Links declared with protocol `other` place only the side that reported
    them. A firewall running as a VM is never linked to its host (its panel
-   says **Runs on**).
+   says **Runs on**); nor is a VM with a card passed through to it (a MAC
+   its hypervisor does not list) learned alone on a switch port that is not
+   its host's: it hangs on that port instead. The MAC tables are indexed
+   before the links for this.
 4. **Uplinks.** Ports with an infrastructure neighbor, and LAGs, are uplinks
    and ignored when locating clients.
 5. **MAC tables.** Where each MAC is learned is indexed. Switches forget idle
@@ -151,7 +154,9 @@ same map, with no I/O, so it is tested with JSON fixtures of real networks.
 7. **WANs.** Each interface flagged WAN becomes a WAN node, parent of its
    router; devices seen on the WAN port (the modem) hang under it.
 8. **VPN links** between two routers of the same network (site-to-site) are
-   drawn as `vpn` edges.
+   drawn as `vpn` edges. Then a hypervisor's bridge with one physical port,
+   no MAC and no address takes the one unknown MAC learned on a switch port
+   with only its guests' NICs (the bridge's own MAC): it is no client.
 9. **Clients.**
    - Access points' client lists come first: the client hangs under the AP.
    - Wired clients go to the **edge-most** port that learned them: not an
