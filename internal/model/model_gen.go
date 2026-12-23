@@ -511,6 +511,11 @@ type Device struct {
 	// Swap in use.
 	SwapPct *float64 `json:"swap_pct,omitempty,omitzero" yaml:"swap_pct,omitempty"`
 
+	// Directly connected IPv4 subnets (CIDR) the network scan swept whole over ARP
+	// this round, the sweep not cut short: an address in them missing from hosts did
+	// not answer.
+	SweptSubnets []string `json:"swept_subnets,omitempty,omitzero" yaml:"swept_subnets,omitempty"`
+
 	// Temperature sensors (CPU cores, disks, board).
 	Temperatures []Temperature `json:"temperatures,omitempty,omitzero" yaml:"temperatures,omitempty"`
 

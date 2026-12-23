@@ -260,3 +260,57 @@ func TestThePhaseRunningAtTheDeadlineIsStopped(t *testing.T) {
 		t.Fatalf("the host found by ARP is missing: %+v", devices)
 	}
 }
+
+// A directly connected subnet swept whole over ARP is listed as swept, so
+// the topology may trust that an address missing from it did not answer; a
+// routed subnet (checked over TCP, in rotation) is not.
+func TestSweptSubnetsAreTheLocalOnes(t *testing.T) {
+	s := budgetScan(func(context.Context, netip.Addr) bool { return false })
+	devices, err := s.Collect(routedCtx(t, 20*time.Second, "10.9.0.0/30"), quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	swept := map[string][]string{}
+	for _, d := range devices {
+		swept[d.Key] = d.SweptSubnets
+	}
+	// The fixture's default route makes 127.0.0.1 the gateway: its device
+	// holds the local subnet's hosts.
+	if got := swept["gw:127.0.0.1"]; !slices.Equal(got, []string{"127.0.0.0/30"}) {
+		t.Errorf("local subnet swept = %v, want [127.0.0.0/30] (devices %v)", got, swept)
+	}
+	if got, ok := swept["net:10.9.0.0/30"]; !ok || len(got) != 0 {
+		t.Errorf("routed subnet: present %v, swept %v (want present, not swept)", ok, got)
+	}
+}
+
+// A scan cut short before its ARP sweep settled, or without ARP, claims no
+// sweep: the silence of an address it may not have asked proves nothing.
+func TestACutShortOrARPlessScanSweptNothing(t *testing.T) {
+	s := budgetScan(func(context.Context, netip.Addr) bool { return false })
+	s.SettleTime = time.Minute // the scan's deadline falls while ARP answers settle
+	devices, err := s.Collect(routedCtx(t, time.Second), quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range devices {
+		if len(d.SweptSubnets) > 0 {
+			t.Errorf("cut short: %s swept %v", d.Key, d.SweptSubnets)
+		}
+	}
+
+	cfg := integration.Config{"arp": false}
+	for k, v := range quiet {
+		cfg[k] = v
+	}
+	devices, err = budgetScan(func(context.Context, netip.Addr) bool { return false }).
+		Collect(routedCtx(t, 20*time.Second), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range devices {
+		if len(d.SweptSubnets) > 0 {
+			t.Errorf("without ARP: %s swept %v", d.Key, d.SweptSubnets)
+		}
+	}
+}
