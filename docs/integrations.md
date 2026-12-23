@@ -42,6 +42,7 @@ permission is missing.
   · [UniFi Network](#unifi-network) · [TP-Link Omada](#tp-link-omada) · [OpenWrt](#openwrt)
   · [Proxmox VE](#proxmox-ve) · [Horaco switch](#horaco-switch) · [Mercusys Halo](#mercusys-halo)
   · [AdGuard Home](#adguard-home) · [Pi-hole](#pi-hole) · [ZTE ONT](#zte-ont)
+  · [Kubernetes](#kubernetes)
 
 ## Adding an integration
 
@@ -168,6 +169,7 @@ hardware; reports from users are welcome.
 | TrueNAS | [omini-plugin-truenas](https://github.com/riccardoalv/omini-plugin-truenas) | NAS |
 | Synology DSM | [omini-plugin-synology](https://github.com/riccardoalv/omini-plugin-synology) | NAS |
 | ZTE ONT | [omini-plugin-zte](https://github.com/riccardoalv/omini-plugin-zte) | Fiber ONT, router, Wi-Fi |
+| Kubernetes | [omini-plugin-kubernetes](https://github.com/riccardoalv/omini-plugin-kubernetes) | Containers |
 
 When the network scan identifies one of these devices and its integration is
 not set up, the **Integration available** alert says so.
@@ -598,6 +600,23 @@ temperatures and Container Manager containers. Read-only.
 **Account:** try a regular user with the DSM application privilege first;
 some data needs the administrators group (the connection test lists what is
 missing). Two-step verification must be off for this account.
+
+## Kubernetes
+
+Reads a Kubernetes cluster (k3s, k8s) through its API server: each node
+merges with the machine it runs on (found by its address), with its
+operating system, CPUs, memory, roles, kubelet version and readiness; every
+pod hangs under the node that runs it (namespace, images, state, restarts,
+pod IP; the kube-system pods can be hidden); and each Service that an Ingress
+or a Traefik IngressRoute publishes is an app under the pods that serve it,
+with its host names. Read-only.
+
+**Account:** a ServiceAccount bound to a ClusterRole that can only `get` and
+`list` nodes, pods, services, endpointslices, ingresses and Traefik
+ingressroutes, and a token Secret for it. The plugin's README has the YAML
+and the command that reads the token. k3s signs the API's certificate with
+the cluster's own CA: give that CA, or leave **Verify the TLS certificate**
+off.
 
 ## Writing your own
 

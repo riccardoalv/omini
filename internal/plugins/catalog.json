@@ -202,5 +202,17 @@
       "router",
       "wifi"
     ]
+  },
+  {
+    "id": "kubernetes",
+    "name": "Kubernetes",
+    "description": "Kubernetes clusters (k3s, k8s) through the API server with a read-only ServiceAccount token: nodes merged with the machines they run on (OS, CPUs, memory, roles, readiness), their pods (namespace, images, state, restarts) and the Services Ingresses and Traefik IngressRoutes publish as apps, with their host names. Read-only.",
+    "url": "https://github.com/riccardoalv/omini-plugin-kubernetes",
+    "icon": "server",
+    "publisher": "official",
+    "trust": "experimental",
+    "categories": [
+      "hypervisor"
+    ]
   }
 ]
