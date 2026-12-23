@@ -49,6 +49,25 @@ func TestCompose(t *testing.T) {
 	}
 }
 
+// A loop is worded by how it was found, and names the cable to unplug.
+func TestDescribeLoop(t *testing.T) {
+	ring := store.Alert{Rule: "loop", Params: map[string]any{
+		"signal": "ring", "node": "sw2", "port": "p2", "peer": "sw3", "peer_port": "p7", "switches": "sw2, sw1, sw3",
+	}}
+	if title, detail := Describe(ring, "en"); title != "Network loop on sw2" ||
+		detail != "sw2, sw1, sw3 are cabled in a ring and spanning tree blocks none of its ports: frames go round it without end. Unplug the cable from sw3 p7 to sw2 p2." {
+		t.Fatalf("ring: %q %q", title, detail)
+	}
+	own := store.Alert{Rule: "loop", Params: map[string]any{"signal": "own_mac", "node": "sw1", "mac": "02:00:00:00:00:01", "ports": "p3", "port": "p3"}}
+	if _, detail := Describe(own, "pt-BR"); detail != "Ele aprende o próprio endereço 02:00:00:00:00:01 em p3: o que ele envia volta para ele. Desconecte o cabo em sw1 p3." {
+		t.Fatalf("own MAC: %q", detail)
+	}
+	client := store.Alert{Rule: "loop", Params: map[string]any{"signal": "client_mac", "node": "sw1", "mac": "aa:bb:cc:00:00:01", "ports": "p3, p4", "port": "p4"}}
+	if _, detail := Describe(client, "en"); detail != "aa:bb:cc:00:00:01 is learned on p3, p4 at once, two rounds in a row: those ports are joined outside the switch. Unplug the cable on sw1 p4." {
+		t.Fatalf("client MAC: %q", detail)
+	}
+}
+
 func TestEveryRuleHasTexts(t *testing.T) {
 	for _, locale := range []string{"en", "pt-BR"} {
 		for _, rule := range []string{
@@ -58,7 +77,7 @@ func TestEveryRuleHasTexts(t *testing.T) {
 			"fast_ethernet", "integration_available", "link_flapping", "half_duplex", "device_rebooted", "sfp_low_rx",
 			"dhcp_pool_full", "firewall_states_full", "insecure_service", "new_devices_burst", "discovery_limited", "infra_dynamic_ip", "iot_with_trusted", "high_swap", "hot_sensor", "wifi_open", "reboot_pending", "vpn_down", "service_stopped", "sfp_hot", "lag_member_down", "stp_root_changed", "config_changed", "dns_bypass", "upload_unusual", "lan_scan",
 			"dhcp_pool_full", "firewall_states_full", "insecure_service", "new_devices_burst", "discovery_limited", "infra_dynamic_ip", "iot_with_trusted", "wifi_channel_conflict", "port_forward", "upnp_forward", "sfp_hot", "lag_member_down", "stp_root_changed", "config_changed", "dns_bypass", "upload_unusual", "lan_scan",
-			"dhcp_no_offer", "dhcp_rogue", "dns_down", "dns_slow", "dns_local", "vlan_unknown",
+			"dhcp_no_offer", "dhcp_rogue", "dns_down", "dns_slow", "dns_local", "vlan_unknown", "loop", "loop_own_mac", "loop_client_mac",
 		} {
 			if _, ok := texts[locale][rule]; !ok {
 				t.Errorf("%s: no text for %s", locale, rule)
@@ -401,7 +420,7 @@ func TestComposeGroupsByDevice(t *testing.T) {
 func TestEveryRuleHasAShortName(t *testing.T) {
 	for _, locale := range []string{"en", "pt-BR"} {
 		for rule := range texts["en"] {
-			if strings.HasPrefix(rule, "_") || strings.HasSuffix(rule, "_count") || strings.HasSuffix(rule, "_latest") || strings.HasSuffix(rule, "_auto") || strings.HasSuffix(rule, "_moved") || strings.HasPrefix(rule, "insecure_service_") || rule == "new_device" || rule == "new_devices_burst" {
+			if strings.HasPrefix(rule, "_") || strings.HasSuffix(rule, "_count") || strings.HasSuffix(rule, "_latest") || strings.HasSuffix(rule, "_auto") || strings.HasSuffix(rule, "_moved") || strings.HasPrefix(rule, "insecure_service_") || strings.HasPrefix(rule, "loop_") || rule == "new_device" || rule == "new_devices_burst" {
 				continue
 			}
 			if short[locale][rule] == "" {

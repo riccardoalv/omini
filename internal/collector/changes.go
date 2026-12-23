@@ -20,6 +20,8 @@ type changeTracker struct {
 	moved   map[string]insights.RootChange
 	vpn     map[string]time.Time // "node|peer" → when it was last seen connected
 	cpu     map[string]time.Time // node → since when its CPU is above the warning threshold
+	// loops: candidates of a client learned on two edge ports, see observeLoops.
+	loops map[string]loopSeen
 	// toggled: "node|iface" → when Omini last enabled or disabled the port; its
 	// ups and downs in the hour after are Omini's, not a flapping link.
 	toggled map[string]time.Time
@@ -164,6 +166,52 @@ func detectors() []insights.Detector {
 		out = append(out, insights.Detector{
 			Type: e.ID, Name: e.Name, Products: e.Detect.Products, Brands: e.Detect.Brands, OS: e.Detect.OS,
 		})
+	}
+	return out
+}
+
+// loopSeen is a candidate of a client learned on two edge ports of a switch
+// (insights.ClientLoops): the switch's collection it was last seen in, and in
+// how many collections in a row.
+type loopSeen struct {
+	at     time.Time
+	rounds int
+}
+
+// observeLoops counts, for each candidate of a client learned on two edge
+// ports of a switch, the collections of that switch in a row that show it.
+// The map is rebuilt more often than devices are read (a change, a refresh):
+// only a new, successful collection of the switch's integration counts.
+func (c *Collector) observeLoops(topo topology.Topology, statuses []Status) map[string]int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	t := &c.changes
+	if t.loops == nil {
+		t.loops = map[string]loopSeen{}
+	}
+	integration := map[string]int64{}
+	for _, n := range topo.Nodes {
+		integration[n.ID] = n.IntegrationID
+	}
+	byID := map[int64]Status{}
+	for _, s := range statuses {
+		byID[s.IntegrationID] = s
+	}
+	now := insights.ClientLoops(topo)
+	for key := range t.loops {
+		if _, ok := now[key]; !ok {
+			delete(t.loops, key) // gone: it starts over
+		}
+	}
+	out := map[string]int{}
+	for key, node := range now {
+		s, ok := byID[integration[node]]
+		seen := t.loops[key]
+		if ok && s.OK && !s.CollectedAt.Equal(seen.at) {
+			seen = loopSeen{at: s.CollectedAt, rounds: seen.rounds + 1}
+		}
+		t.loops[key] = seen
+		out[key] = seen.rounds
 	}
 	return out
 }

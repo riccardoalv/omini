@@ -48,6 +48,7 @@ func (c *Collector) watch(ctx context.Context, topo topology.Topology, inventory
 	// The thresholds first: the CPU is timed against the user's warning level.
 	th := c.AlertThresholds(ctx)
 	in := insights.Input{Topology: topo, Now: now, History: c.observeChanges(topo, now, th), Thresholds: &th, Configured: map[string]bool{}, Core: map[int64]bool{}, Omini: c.opts.Self.NodeIn(topo)}
+	in.History.Loops = c.observeLoops(topo, statuses)
 	names := map[int64]string{}
 	all, err := c.store.ListIntegrations(ctx)
 	if err == nil {

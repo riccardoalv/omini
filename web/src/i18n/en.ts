@@ -809,6 +809,15 @@ export default {
         title: 'The spanning tree root changed for {node}',
         detail: 'It was {from}, now {to}.',
       },
+      loop: {
+        title: 'Network loop on {node}',
+        detail:
+          '{switches} are cabled in a ring and spanning tree blocks none of its ports: frames go round it without end. Unplug the cable from {peer} {peer_port} to {node} {port}.',
+        detailOwnMac:
+          'It learns its own address {mac} on {ports}: what it sends comes back to it. Unplug the cable on {node} {port}.',
+        detailClientMac:
+          '{mac} is learned on {ports} at once, two rounds in a row: those ports are joined outside the switch. Unplug the cable on {node} {port}.',
+      },
       config_changed: {
         title: 'The configuration of {node} changed',
         detail: 'It changed outside Omini: see the differences in its panel, under Configuration.',
@@ -955,6 +964,7 @@ export default {
         'Check the cable and both ends of that port; a LAG member must match on both switches.',
       stp_root_changed:
         'A new switch may have won the election, or the old root or its link went down: set the root priority on your core switch.',
+      loop: 'A loop floods the network with copies of every broadcast until it stops working: unplug the cable named in the alert. To keep a spare cable, turn on spanning tree (RSTP) on your switches or make the cables a LAG.',
       config_changed:
         'If nobody you know made it, compare the versions and check who has access to the device.',
       dns_bypass:

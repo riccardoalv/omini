@@ -915,6 +915,29 @@ for many devices at once.
   are one link whose pill shows its ports and their speed ("2 × 1G"); the
   port keeps its name, so the link's traffic is its counters. Alert
   `lag_member_down` (warning): a member is down while the LAG is up.
+- **A loop without STP** (decided 2026-12-23): `loop` (critical) from data
+  Omini already reads, when any of three signals is there: (a) a switch
+  learns one of its own addresses (chassis or interface MACs) on one of its
+  edge ports (not on that address's own port, a port of another bridge, or
+  an uplink: the loop is beyond the next switch) — at once; (b) links that
+  LLDP or CDP confirm (never `inferred`) form a cycle between network
+  devices with no port on it blocking (or down), in a VLAN every link
+  carries — at once. A LAG between two switches is one link, not a ring; a
+  second cable between the same two switches (drawn as one link) counts; a
+  router or firewall joins a cycle only through the ports of one bridge (its
+  routed ports forward no frames); a port that hears several neighbors (an
+  unmanaged switch forwarding LLDP) is left out; (c) the same client MAC is
+  learned on two edge ports (no link to network gear, no LAG, no radio, not
+  facing another bridge by STP role) of a switch in the same VLAN, in two
+  collections of that switch in a row, so Wi-Fi roaming and migrating VMs are
+  not told (the collector counts them, a refresh is no new round). A MAC in
+  two VLANs, VRRP/CARP addresses and a hypervisor's VMs (on its own port)
+  are no loop. One alert per loop, keyed by the devices of the ring, else by
+  the switch; a switch on a ring raises none of its own. The alert names the
+  switches and ports and the cable to unplug (parameters; texts in the UI
+  and `internal/notify`): on a ring, walked from the routers, the link that
+  closes it (everyone keeps their shortest way to the router), else the
+  last of the switch's ports. No setting.
 
 ### Configuration backups with history
 

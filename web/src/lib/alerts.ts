@@ -65,6 +65,9 @@ export function alertText(a: Alert, t: T, locale: string): { title: string; deta
   // No password by default, or remote management whose password is often bypassed.
   if (a.rule === 'insecure_service' && p.kind === 'noauth') detail = `${base}.detailNoauth`
   if (a.rule === 'insecure_service' && p.kind === 'weak') detail = `${base}.detailWeak`
+  // A loop one switch's MAC table shows, not a ring of links.
+  if (a.rule === 'loop' && p.signal === 'own_mac') detail = `${base}.detailOwnMac`
+  if (a.rule === 'loop' && p.signal === 'client_mac') detail = `${base}.detailClientMac`
   // An alert from before the rate: only the counts.
   if (a.rule === 'interface_errors' && p.per_min == null) detail = `${base}.detailCount`
   if (a.rule === 'discovery_limited' && typeof p.limits === 'string')
