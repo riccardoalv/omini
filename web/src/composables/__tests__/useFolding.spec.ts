@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ref, shallowRef } from 'vue'
 
+import { bubbles } from '@/lib/graph'
 import { prefs } from '@/lib/prefs'
 import type { TopologyResponse } from '@/lib/types'
 
@@ -24,17 +25,17 @@ function setup(clients: number) {
 describe('useFolding', () => {
   it('folds and unfolds a node, keeping it still in the next layout', () => {
     const { g, f } = setup(3)
-    expect(g.view.value.groups).toHaveLength(0)
+    expect(bubbles(g.view.value)).toHaveLength(0)
     f.toggleChildren('dev:ap')
     expect(prefs.collapsed).toEqual(['dev:ap'])
-    expect(g.view.value.groups).toHaveLength(1)
+    expect(bubbles(g.view.value)).toHaveLength(1)
     expect(f.takeAnchor()).toBe('dev:ap')
     expect(f.takeAnchor()).toBeUndefined() // once
     // A click on the bubble unfolds it.
-    f.toggleChildren(g.view.value.groups[0]!.id)
+    f.toggleChildren(bubbles(g.view.value)[0]!.id)
     expect(prefs.collapsed).toEqual([])
     expect(prefs.expanded).toEqual(['dev:ap'])
-    expect(g.view.value.groups).toHaveLength(0)
+    expect(bubbles(g.view.value)).toHaveLength(0)
   })
 
   it('follows the side panel only when the expansion came from it', () => {
@@ -47,7 +48,7 @@ describe('useFolding', () => {
 
   it('offers in the node menu what can be done, a bubble acting for its parent', () => {
     const { g, f, selectedId } = setup(10)
-    const bubble = g.view.value.groups[0]!.id
+    const bubble = bubbles(g.view.value)[0]!.id
     f.menu.value = { x: 0, y: 0, id: bubble }
     expect(f.menuCanExpand.value).toBe(true)
     expect(f.menuCanCollapse.value).toBe(true) // the automatic group can take every client

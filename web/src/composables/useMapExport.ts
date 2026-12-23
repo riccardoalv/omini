@@ -9,7 +9,7 @@ import { globalIPv6 } from '@/lib/ipv6'
 import type { Direction } from '@/lib/layout'
 import { displayName } from '@/lib/names'
 import { applyTheme, prefs } from '@/lib/prefs'
-import { NODE_SIZES } from '@/lib/sizes'
+import { groupSize, NODE_SIZES } from '@/lib/sizes'
 import type { LinkLabel } from '@/lib/traffic'
 import type { MapArea, Point, TopologyResponse } from '@/lib/types'
 
@@ -116,10 +116,19 @@ export function useMapExport(options: {
       })),
       ...v.groups.map((g) => ({
         id: g.id,
-        label: g.area?.name ?? t(groupLabelKey(g.clients), { n: g.clients.length }),
+        label:
+          g.area?.name ??
+          (g.table
+            ? `${t(`map.tables.${g.table}`)} (${g.clients.length})`
+            : t(groupLabelKey(g.clients), { n: g.clients.length })),
         kind: 'group',
+        rows: g.table
+          ? g.clients.map((c) =>
+              [displayName(c, t), c.ip, g.links?.[c.id]?.source_port].filter(Boolean).join(' · '),
+            )
+          : undefined,
         ...(positions.value[g.id] ?? { x: 0, y: 0 }),
-        ...NODE_SIZES.group!,
+        ...groupSize(g),
       })),
     ]
     const edges = v.edges.map((e) => {

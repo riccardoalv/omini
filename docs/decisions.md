@@ -392,9 +392,21 @@ tested with fixtures). The rules that are easy to break:
   the user drew stays there. They are not stored, follow their devices and
   can be turned off in the menu's VLANs tab. The filter still highlights one
   network and zooms the map to it.
-- **Reset layout simplifies** (maintainer's rule): besides forgetting the
-  positions, it folds every node's clients from two of them up, until the
-  threshold is changed in Settings.
+- **Reset layout keeps what is folded** (maintainer's rule, 2026-12-23,
+  replacing "Reset layout simplifies"): it only forgets the positions and lays
+  the map out again; what the user folded or unfolded stays as it is.
+- **Unfolded clients are tables** (maintainer's decision, 2026-12-23, after
+  Meshwork's map): under a node with two or more of them, its clients go in a
+  card with one link and a row per client (name, address, its port and speed
+  or its Wi-Fi band and signal), in port order, instead of a card and a link
+  each, which crossed and piled up. Fewer than six share one table (named
+  after their kind when they are all alike); from six on there is one per kind
+  (computers, phones and tablets, TV and media, cameras, printers, smart home,
+  apps and containers), and kinds with one client share "other devices". A
+  table never crosses an area's border. Leaves with one parent only:
+  infrastructure (servers, NAS, hypervisors, VMs) and anything with children
+  keep their own card and link. A client's dragged position is not kept: it
+  moves with its table.
 - **Wi-Fi networks** are mini nodes between an access point and its clients
   (a click folds them).
 - **Export** to PNG, SVG, draw.io or JSON, always of the whole map expanded,

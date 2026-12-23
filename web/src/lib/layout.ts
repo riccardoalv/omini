@@ -286,6 +286,10 @@ function treeLayout(
   const size = Array.from({ length: levels }, () => 0)
   const extra = Array.from({ length: levels }, () => 0)
   for (const [id, d] of depth) {
+    // A leaf (a client table, a card with nothing below) reserves no level:
+    // nothing comes after it in its band, and a tall table would push the
+    // whole next level of the map away from its parents.
+    if (!children.get(id)?.length && !companions.has(id)) continue
     size[d] = Math.max(size[d]!, main(byId.get(id)!))
     const g = enters(id)
     if (g) extra[d] = Math.max(extra[d]!, right ? g.padding[3] : g.padding[0])

@@ -17,7 +17,7 @@ import {
 } from '@/lib/layout'
 import { displayName } from '@/lib/names'
 import { prefs } from '@/lib/prefs'
-import { NODE_SIZES } from '@/lib/sizes'
+import { groupSize, NODE_SIZES } from '@/lib/sizes'
 import type { MapArea, Point, TopoEdge, TopologyResponse } from '@/lib/types'
 
 /**
@@ -51,11 +51,11 @@ export function useMapLayout(options: {
     () =>
       new Map(
         [
-          ...view.value.nodes.map((n) => ({ id: n.id, kind: n.kind })),
-          ...view.value.groups.map((g) => ({ id: g.id, kind: 'group' })),
+          ...view.value.nodes.map((n) => ({ id: n.id, ...NODE_SIZES[n.kind]! })),
+          ...view.value.groups.map((g) => ({ id: g.id, ...groupSize(g) })),
         ]
           .filter((b) => positions.value[b.id])
-          .map((b) => [b.id, { id: b.id, ...positions.value[b.id]!, ...NODE_SIZES[b.kind]! }]),
+          .map((b) => [b.id, { ...b, ...positions.value[b.id]! }]),
       ),
   )
 
@@ -92,7 +92,7 @@ export function useMapLayout(options: {
     const saved = positionsFor({ ...data.value?.layout, ...draggedPositions }, direction)
     const sized = new Map([
       ...v.nodes.map((n) => [n.id, { id: n.id, ...NODE_SIZES[n.kind]! }] as const),
-      ...v.groups.map((g) => [g.id, { id: g.id, ...NODE_SIZES.group! }] as const),
+      ...v.groups.map((g) => [g.id, { id: g.id, ...groupSize(g) }] as const),
     ])
     const names = new Map(v.nodes.map((n) => [n.id, displayName(n, t)]))
     const order = modelOrder([...sized.keys()], v.edges, (id) => names.get(id) ?? id)

@@ -1,7 +1,13 @@
 import { computed, ref, type Ref } from 'vue'
 
 import { collapseAreas } from '@/lib/areas'
-import { collapseClients, withoutHidden, withoutOffline, withWifiNetworks } from '@/lib/graph'
+import {
+  collapseClients,
+  tabulateClients,
+  withoutHidden,
+  withoutOffline,
+  withWifiNetworks,
+} from '@/lib/graph'
 import type { Direction } from '@/lib/layout'
 import { networkAreas } from '@/lib/networks'
 import { prefs } from '@/lib/prefs'
@@ -86,15 +92,26 @@ export function useMapGraph(
     collapseClients(
       mapGraph.value.nodes,
       mapGraph.value.edges,
-      prefs.foldAll ? 1 : prefs.collapseThreshold,
+      prefs.collapseThreshold,
       expanded.value,
       forced.value,
     ),
   )
+  /** The area each device is in (the first one): a client table never crosses an area's border. */
+  const areaOf = computed(() => {
+    const out = new Map<string, string>()
+    for (const a of liveAreas.value)
+      for (const m of a.members) if (!out.has(m)) out.set(m, String(a.id))
+    return out
+  })
+  // Expanded clients go in tables, one per kind, under their parent.
   const view = computed(() =>
-    expandAll.value
-      ? collapseClients(mapGraph.value.nodes, mapGraph.value.edges, Infinity, new Set())
-      : collapseAreas(clientView.value, collapsedAreaList.value),
+    tabulateClients(
+      expandAll.value
+        ? collapseClients(mapGraph.value.nodes, mapGraph.value.edges, Infinity, new Set())
+        : collapseAreas(clientView.value, collapsedAreaList.value),
+      (id) => areaOf.value.get(id),
+    ),
   )
   const failedIntegrations = computed(
     () => new Set((data.value?.statuses ?? []).filter((s) => !s.ok).map((s) => s.integration_id)),

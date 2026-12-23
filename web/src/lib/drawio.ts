@@ -9,6 +9,8 @@ export interface DrawioNode {
   label: string
   /** Second line: IP, model... */
   sub?: string
+  /** A client table: one line per client under the title. */
+  rows?: string[]
   kind: string
   x: number
   y: number
@@ -104,7 +106,8 @@ export function mapDrawio(
       (n.online === false ? 'opacity=50;' : '')
     // html=1 values are HTML: the label is escaped once for HTML, once for XML.
     const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    const value = n.sub ? `<b>${html(n.label)}</b><br>${html(n.sub)}` : `<b>${html(n.label)}</b>`
+    const lines = [...(n.sub ? [n.sub] : []), ...(n.rows ?? [])]
+    const value = [`<b>${html(n.label)}</b>`, ...lines.map(html)].join('<br>')
     cells.push(
       `<mxCell id="${xmlAttr(n.id)}" value="${xmlAttr(value)}" style="${style}" vertex="1" parent="1">` +
         `<mxGeometry x="${r(n.x)}" y="${r(n.y)}" width="${r(n.width)}" height="${r(n.height)}" as="geometry"/></mxCell>`,

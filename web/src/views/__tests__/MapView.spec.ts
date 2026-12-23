@@ -20,6 +20,7 @@ vi.mock('@/lib/api', async (orig) => {
       integrations: vi.fn<typeof mod.api.integrations>(),
       inventory: vi.fn<typeof mod.api.inventory>().mockResolvedValue([]),
       vlans: vi.fn<typeof mod.api.vlans>().mockResolvedValue([]),
+      resetLayout: vi.fn<typeof mod.api.resetLayout>().mockResolvedValue(undefined),
     },
   }
 })
@@ -339,10 +340,12 @@ describe('MapView', () => {
       areas: [],
     })
     let drawn: string[] = []
+    let rows = 0
     vi.mocked(mapImage).mockImplementation(async (_format, viewport) => {
       drawn = [...viewport.querySelectorAll('.vue-flow__node')].map((n) =>
         n.getAttribute('data-id')!,
       )
+      rows = viewport.querySelectorAll('[data-test=table-row]').length
       return new Blob([], { type: 'image/png' })
     })
     const router = createRouter({
@@ -362,9 +365,44 @@ describe('MapView', () => {
     await vi.waitFor(() => w.get('form#export-form'))
     await w.get('form#export-form').trigger('submit') // PNG by default
     await vi.waitFor(() => expect(vi.mocked(mapImage)).toHaveBeenCalled(), { timeout: 3000 })
-    expect(drawn.filter((id) => id.startsWith('mac:'))).toHaveLength(10)
+    // Every client is drawn: a row each in their table, under the access point.
+    expect(drawn.filter((id) => id.startsWith('tbl:'))).toHaveLength(1)
+    expect(rows).toBe(10)
     await flushPromises()
     await vi.waitFor(() => expect(bubbles()).toBe(1), { timeout: 3000 })
+    w.unmount()
+  })
+})
+
+describe('MapView reset', () => {
+  it('lays the map out again, keeping what is expanded and collapsed', async () => {
+    vi.mocked(api.integrations).mockResolvedValue([])
+    vi.mocked(api.topology).mockResolvedValue({
+      topology: {
+        nodes: [{ id: 'dev:fw', kind: 'device', label: 'fw', online: true }],
+        edges: [],
+      },
+      statuses: [],
+      generated_at: '2026-10-07T00:00:00Z',
+      layout: {},
+      areas: [],
+    })
+    prefs.expanded = ['dev:sw']
+    prefs.collapsed = ['dev:ap']
+    prefs.collapsedAreas = [4]
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: MapView }],
+    })
+    const w = mount(MapView, { global: { plugins: [...plugins(), router] } })
+    await flushPromises()
+    const reset = w.findAll('button').find((b) => b.text() === 'Reset layout')!
+    await reset.trigger('click')
+    await flushPromises()
+    expect(api.resetLayout).toHaveBeenCalledTimes(1)
+    expect(prefs.expanded).toEqual(['dev:sw'])
+    expect(prefs.collapsed).toEqual(['dev:ap'])
+    expect(prefs.collapsedAreas).toEqual([4])
     w.unmount()
   })
 })

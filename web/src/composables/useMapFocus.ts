@@ -51,12 +51,16 @@ export function useMapFocus(options: {
     if (!nodeById.value.has(id)) return
     focused = id
     const node = nodeById.value.get(id)!
-    if (node.parent_id && !options.view.value.nodes.some((n) => n.id === id))
+    const inTable = () =>
+      options.view.value.groups.find((g) => g.table && g.clients.some((c) => c.id === id))
+    if (node.parent_id && !options.view.value.nodes.some((n) => n.id === id) && !inTable())
       options.expand(node.parent_id)
     selectedId.value = id
     void router.replace({ query: { ...route.query, node: undefined } })
     setTimeout(() => {
-      void fitView({ nodes: [id], maxZoom: 1.1, duration: 400, padding: 0.4 })
+      // A client in a table: the map centers on its table.
+      const shown = inTable()?.id ?? id
+      void fitView({ nodes: [shown], maxZoom: 1.1, duration: 400, padding: 0.4 })
     }, 600)
   }
 

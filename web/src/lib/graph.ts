@@ -8,6 +8,169 @@ export interface ClientGroup {
   online: number
   /** A collapsed map area (its devices in one bubble). */
   area?: { id: number; name: string; color: string }
+  /**
+   * Not a bubble: an expanded node's clients of one kind, drawn as a table
+   * card under it (one link, a row per client).
+   */
+  table?: TableKind
+  /** A table's link to each client (its port on the parent), by client id. */
+  links?: Record<string, TopoEdge>
+}
+
+/** The kinds of client a table gathers, in the order tables stand under their parent. */
+export const TABLE_KINDS = [
+  'computers',
+  'phones',
+  'media',
+  'cameras',
+  'printers',
+  'smart_home',
+  'apps',
+  'networks',
+  'other',
+  // A few clients of several kinds, in one table.
+  'mixed',
+] as const
+export type TableKind = (typeof TABLE_KINDS)[number]
+
+const KIND_OF_TYPE: Record<string, TableKind> = {
+  computer: 'computers',
+  phone: 'phones',
+  tablet: 'phones',
+  wearable: 'phones',
+  ip_phone: 'phones',
+  tv: 'media',
+  media_player: 'media',
+  speaker: 'media',
+  game_console: 'media',
+  camera: 'cameras',
+  printer: 'printers',
+  '3d_printer': 'printers',
+  smart_home: 'smart_home',
+  appliance: 'smart_home',
+  air_conditioner: 'smart_home',
+  solar_inverter: 'smart_home',
+  ups: 'smart_home',
+  container: 'apps',
+  virtual_network: 'networks',
+}
+
+/** The table a client goes in. */
+export function tableKind(n: TopoNode): TableKind {
+  if (n.kind === 'app') return 'apps'
+  return KIND_OF_TYPE[n.type ?? ''] ?? 'other'
+}
+
+/** Fewer clients than this under a node stay as cards. */
+export const TABLE_MIN = 2
+/** Fewer clients than this (in an area) share one table, whatever their kinds. */
+export const TABLE_SPLIT = 6
+
+export const isTable = (g: ClientGroup) => g.table !== undefined
+/** The bubbles of a view (folded clients and areas), not its tables. */
+export const bubbles = (v: GraphView) => v.groups.filter((g) => !isTable(g))
+
+const byPort = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+/**
+ * An expanded node's clients as tables: under each node with two or more of
+ * them, its clients go in a card with a single link, a row per client, in port
+ * order. A few clients share one table; from TABLE_SPLIT on, there is one per
+ * kind (computers, phones, cameras...), and kinds with a single client share
+ * "other devices", so a node never hangs many one-row tables. Only leaves with one
+ * parent go in a table (a VM with apps, a container on two networks stay as
+ * nodes), and so does no infrastructure (servers, NAS, hypervisors keep their
+ * own card and link). `areaOf` splits a table at an area's border: a table is
+ * in one area or none.
+ */
+export function tabulateClients(
+  view: GraphView,
+  areaOf: (id: string) => string | undefined = () => undefined,
+): GraphView {
+  const byId = new Map(view.nodes.map((n) => [n.id, n]))
+  const out = new Map<string, number>()
+  const parents = new Map<string, TopoEdge[]>()
+  for (const e of view.edges) {
+    out.set(e.source, (out.get(e.source) ?? 0) + 1)
+    parents.set(e.target, [...(parents.get(e.target) ?? []), e])
+  }
+  const byParent = new Map<string, { node: TopoNode; edge: TopoEdge }[]>()
+  for (const n of view.nodes) {
+    const ps = parents.get(n.id)
+    if (ps?.length !== 1 || out.get(n.id) || !groupable(n) || infrastructure.has(n.type ?? ''))
+      continue
+    const edge = ps[0]!
+    if (edge.kind === 'vpn' || !byId.has(edge.source)) continue
+    byParent.set(edge.source, [...(byParent.get(edge.source) ?? []), { node: n, edge }])
+  }
+  const tables: ClientGroup[] = []
+  const tabled = new Set<string>()
+  for (const [parentId, rows] of byParent) {
+    if (rows.length < TABLE_MIN) continue
+    const byArea = new Map<string, typeof rows>()
+    for (const r of rows) {
+      const area = areaOf(r.node.id) ?? ''
+      byArea.set(area, [...(byArea.get(area) ?? []), r])
+    }
+    const byKey = new Map<string, typeof rows>()
+    for (const [area, inArea] of byArea) {
+      const kinds = new Map<TableKind, typeof rows>()
+      for (const r of inArea) {
+        const k = tableKind(r.node)
+        kinds.set(k, [...(kinds.get(k) ?? []), r])
+      }
+      for (const [k, list] of kinds) {
+        // A few clients make one table (of their kind, or mixed); many are
+        // split by kind, a kind with a single client going with the others.
+        const kind =
+          kinds.size === 1
+            ? k
+            : inArea.length < TABLE_SPLIT
+              ? 'mixed'
+              : list.length > 1
+                ? k
+                : 'other'
+        const key = `${kind}|${area}`
+        byKey.set(key, [...(byKey.get(key) ?? []), ...list])
+      }
+    }
+    for (const [key, list] of byKey) {
+      list.sort(
+        (a, b) =>
+          byPort.compare(a.edge.source_port ?? '', b.edge.source_port ?? '') ||
+          byPort.compare(a.node.label, b.node.label),
+      )
+      for (const r of list) tabled.add(r.node.id)
+      tables.push({
+        id: `tbl:${parentId}|${key}`,
+        parentId,
+        clients: list.map((r) => r.node),
+        online: list.filter((r) => r.node.online).length,
+        table: key.split('|')[0] as TableKind,
+        links: Object.fromEntries(list.map((r) => [r.node.id, r.edge])),
+      })
+    }
+  }
+  if (!tables.length) return view
+  const order = new Map(TABLE_KINDS.map((k, i) => [k, i]))
+  tables.sort((a, b) => order.get(a.table!)! - order.get(b.table!)!)
+  return {
+    nodes: view.nodes.filter((n) => !tabled.has(n.id)),
+    edges: [
+      ...view.edges.filter((e) => !tabled.has(e.target)),
+      ...tables.map((g) => {
+        // The table's link looks like its clients' (Wi-Fi, cable) when they agree.
+        const kinds = new Set(Object.values(g.links!).map((e) => e.kind))
+        return {
+          id: `e:${g.parentId}|${g.id}`,
+          source: g.parentId,
+          target: g.id,
+          kind: kinds.size === 1 ? [...kinds][0]! : ('inferred' as const),
+        }
+      }),
+    ],
+    groups: [...view.groups, ...tables],
+  }
 }
 
 export interface GraphView {

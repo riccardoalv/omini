@@ -1,6 +1,6 @@
 import { computed, ref, type Ref } from 'vue'
 
-import { childrenOf, type GraphView } from '@/lib/graph'
+import { bubbles, childrenOf, type GraphView } from '@/lib/graph'
 import { prefs } from '@/lib/prefs'
 import type { TopoEdge, TopoNode } from '@/lib/types'
 
@@ -52,7 +52,7 @@ export function useFolding(
   function toggleChildren(id: string) {
     if (id.startsWith('area-bubble:')) return expandArea(Number(id.slice(12)))
     const parent = view.value.groups.find((g) => g.id === id)?.parentId ?? id
-    if (view.value.groups.some((g) => g.parentId === parent)) expand(parent)
+    if (bubbles(view.value).some((g) => g.parentId === parent)) expand(parent)
     // Counted on the map's graph: a Wi-Fi network's clients are its children there.
     else if (childrenOf(parent, mapGraph.value.nodes, mapGraph.value.edges).length > 0)
       collapse(parent)
@@ -79,7 +79,7 @@ export function useFolding(
   })
   const menuCanExpand = computed(() => {
     const id = menuParent.value
-    return !!id && view.value.groups.some((g) => g.parentId === id)
+    return !!id && bubbles(view.value).some((g) => g.parentId === id)
   })
 
   function menuAction(action: 'collapse' | 'expand' | 'details') {

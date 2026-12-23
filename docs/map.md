@@ -89,10 +89,8 @@ nodes, link labels and areas they do not belong to.
 
 - **Drag** any node to move it. Positions are saved on the server, separately
   for each orientation.
-- **Reset layout** forgets the dragged positions and lays the map out again,
-  simplified: every node with two or more clients folds them into a bubble
-  (what you had unfolded folds again). Areas are kept. Changing the
-  threshold in **Settings → Map** goes back to folding above it.
+- **Reset layout** forgets the dragged positions and lays the map out again.
+  What you folded or unfolded stays as it is, and so do the areas.
 - When you fold or unfold a group, the node you clicked stays still on screen
   and the map makes room around it. The view only refits on first load, on an
   orientation change, on reset and when the sidebar opens or closes.
@@ -109,6 +107,7 @@ nodes, link labels and areas they do not belong to.
 | Unmanaged | A network device no integration reads: announced by LLDP, or the one switch among an unmanaged segment's devices (by its type, the classifier's or yours), which then takes the segment's place |
 | Unmanaged segment | Several devices behind one switch port with nothing integrated there (or only an end device such as a printer): probably a small switch, a consumer access point or a hypervisor |
 | Bubble | Folded children: "12 clients", or an area's name. Click it to unfold |
+| Table | Unfolded clients under a node: one card, one link, a row per client with its address and its port and speed, or its Wi-Fi band and signal. Click a row for its panel, the arrow to fold the table into a bubble (see [Folding children into bubbles](#folding-children-into-bubbles)) |
 
 **A segment drawn as its switch.** When exactly one online device among an
 unmanaged segment's devices is a switch (by the classifier, or because you
@@ -466,6 +465,17 @@ point on automatic channel), the alert has no button.
 When an access point, a switch port or a segment has more clients than the
 threshold (8 by default, **Settings → Map**), they are folded into a bubble
 ("23 clients", with how many are online). Click the bubble to unfold them.
+
+**Unfolded clients are drawn as tables.** Under a node with two or more
+clients, they go in a card with one link, a row per client in port order:
+name, address, and its port and speed on the parent, or its Wi-Fi band and
+signal (orange when weak). A few clients share one table; from six on there
+is one per kind (computers, phones and tablets, TV and media, cameras,
+printers, smart home, apps and containers), and kinds with a single client
+go in "Other devices". A table stays inside one area. Servers, NAS,
+hypervisors, VMs and anything with devices below it keep their own card.
+Click a row to open that device's panel; the arrow in the title folds the
+table back into a bubble.
 
 You can also fold by hand. **Right-click any node** for its menu:
 

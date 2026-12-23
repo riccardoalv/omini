@@ -6,7 +6,8 @@ import { worstByNode, alertsState } from '@/lib/alerts'
 import { areaNodeId } from '@/lib/areas'
 import { edgeLook, type GraphView } from '@/lib/graph'
 import type { Direction } from '@/lib/layout'
-import { NODE_SIZES } from '@/lib/sizes'
+import type { TableData } from '@/components/map/ClientTable.vue'
+import { groupSize, NODE_SIZES } from '@/lib/sizes'
 import { deviceFlows, linkLabels, nodeFlow } from '@/lib/traffic'
 import { pausedMacs } from '@/lib/paused'
 import type { MapArea, Point, TopoNode } from '@/lib/types'
@@ -98,13 +99,29 @@ export function useFlowElements(options: {
       })
     out.push(...devices)
     for (const g of view.value.groups) {
+      const size = groupSize(g)
       out.push({
         id: g.id,
-        type: 'omini',
+        type: g.table ? 'table' : 'omini',
         position: positions.value[g.id] ?? { x: 0, y: 0 },
-        data: { group: g, direction: direction.value },
-        width: NODE_SIZES.group!.width,
-        height: NODE_SIZES.group!.height,
+        data: g.table
+          ? ({
+              group: g,
+              direction: direction.value,
+              alerts: new Map(
+                g.clients.flatMap((c) => {
+                  const a = alertOf.value.get(c.id)
+                  return a ? [[c.id, a] as const] : []
+                }),
+              ),
+            } satisfies TableData)
+          : { group: g, direction: direction.value },
+        width: size.width,
+        height: size.height,
+        class:
+          g.table && inNet.value && !g.clients.some((c) => inNet.value!.has(c.id))
+            ? 'net-dim'
+            : undefined,
       })
     }
     return out

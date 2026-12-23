@@ -468,3 +468,39 @@ describe('a node with two parents', () => {
     })
   }
 })
+
+describe('levels', () => {
+  it('a tall leaf (a client table) does not push the next level away', async () => {
+    // sw → a tall table, and an AP → its Wi-Fi network → a short table.
+    const nodes = [
+      { id: 'sw', width: 220, height: 60 },
+      { id: 'tall', width: 250, height: 400 },
+      { id: 'ap', width: 220, height: 60 },
+      { id: 'ssid', width: 190, height: 26 },
+      { id: 'short', width: 250, height: 76 },
+    ]
+    const edges = [
+      { id: 'e1', source: 'sw', target: 'tall' },
+      { id: 'e2', source: 'sw', target: 'ap' },
+      { id: 'e3', source: 'ap', target: 'ssid' },
+      { id: 'e4', source: 'ssid', target: 'short' },
+    ]
+    const pos = await layout(nodes, edges, {}, 'DOWN')
+    // The AP's network hangs right under it, not below the tall table beside the AP.
+    expect(pos.ssid!.y - (pos.ap!.y + 60)).toBeLessThan(LAYER_GAP.DOWN + 1)
+    // And still overlaps nothing.
+    const box = new Map(nodes.map((n) => [n.id, n]))
+    const ids = Object.keys(pos)
+    for (const a of ids)
+      for (const b of ids) {
+        if (a >= b) continue
+        const [pa, pb, na, nb] = [pos[a]!, pos[b]!, box.get(a)!, box.get(b)!]
+        const hit =
+          pa.x < pb.x + nb.width &&
+          pa.x + na.width > pb.x &&
+          pa.y < pb.y + nb.height &&
+          pa.y + na.height > pb.y
+        expect(hit, `${a}/${b}`).toBe(false)
+      }
+  })
+})

@@ -588,7 +588,9 @@ async function save(patch: {
               {{
                 group.area
                   ? group.area.name
-                  : t(groupLabelKey(group.clients), { n: group.clients.length })
+                  : group.table
+                    ? t(`map.tables.${group.table}`)
+                    : t(groupLabelKey(group.clients), { n: group.clients.length })
               }}
             </h2>
             <span class="muted">{{ t('map.groupOnline', { n: group.online }) }}</span>
@@ -597,7 +599,9 @@ async function save(patch: {
             <X :size="18" />
           </button>
         </header>
+        <!-- A table is already expanded: only a bubble offers to expand. -->
         <button
+          v-if="!group.table"
           class="btn primary wide"
           @click="emit('expand', group.area ? group.id : group.parentId)"
         >
