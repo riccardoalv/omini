@@ -1329,6 +1329,10 @@ class Device(BaseModel):
     """
     End devices observed by this integration with extra details (network scans, controllers).
     """
+    swept_subnets: list[str] | None = None
+    """
+    Directly connected IPv4 subnets (CIDR) the network scan swept whole over ARP this round, the sweep not cut short: an address in them missing from hosts did not answer.
+    """
     vlans: list[Vlan] | None = None
     """
     VLANs defined on the device.

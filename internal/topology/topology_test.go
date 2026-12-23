@@ -434,8 +434,11 @@ func TestClientKeepsItsLastSwitchPort(t *testing.T) {
 		}
 		return "", ""
 	}
-	if p, _ := parent(topology.Build(sources)); p != "dev:"+fwMAC {
-		t.Fatalf("without memory the phone is where ARP sees it, got %q", p)
+	// Without memory, the phone is where ARP sees it: on the firewall's
+	// interface, which is cabled to the switch, so behind the switch on a
+	// port nobody reports.
+	if p, port := parent(topology.Build(sources)); p != "dev:"+swMAC || port != "" {
+		t.Fatalf("without memory the phone is behind the switch ARP's interface leads to, got %q %q", p, port)
 	}
 	remembered := topology.Options{LastSeen: map[model.MACAddress]topology.PortRef{
 		phone: {Node: "dev:" + swMAC, Port: "Port 2"},
@@ -446,8 +449,8 @@ func TestClientKeepsItsLastSwitchPort(t *testing.T) {
 	gone := topology.Options{LastSeen: map[model.MACAddress]topology.PortRef{
 		phone: {Node: "dev:aa:aa:aa:aa:aa:aa", Port: "Port 2"}, // a switch no longer on the map
 	}}
-	if p, _ := parent(topology.BuildWith(sources, gone)); p != "dev:"+fwMAC {
-		t.Fatalf("a memory of a device that is gone is ignored, got %q", p)
+	if p, port := parent(topology.BuildWith(sources, gone)); p != "dev:"+swMAC || port != "" {
+		t.Fatalf("a memory of a device that is gone is ignored, got %q %q", p, port)
 	}
 }
 

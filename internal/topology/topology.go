@@ -262,6 +262,11 @@ type builder struct {
 	// that has not expired at now, the second source a stale neighbor needs.
 	now   time.Time
 	bound map[model.MACAddress]bool
+	// swept: the directly connected subnets a network scan that answered
+	// this round swept whole over ARP. An address there the scan did not see
+	// did not answer: a router's neighbor entry or a lease does not make it
+	// present.
+	swept []netip.Prefix
 	// byKey finds a device by its integration and key (a neighbor's
 	// remote_key); reportedBy is the integration of each device record.
 	byKey      map[deviceRef]string
@@ -340,6 +345,9 @@ func BuildWith(sources []Source, opts Options) Topology {
 	for _, src := range sources {
 		for i := range src.Devices {
 			b.addManaged(src, &src.Devices[i])
+			if src.Online { // a failed scan's last sweep is old news
+				b.addSwept(src.Devices[i].SweptSubnets)
+			}
 		}
 	}
 	b.self = opts.Self
@@ -1456,13 +1464,28 @@ func (b *builder) placeCollected(
 			present[m] = true
 		}
 	}
+	// The scan's silence outweighs a router's memory: a client whose IPv4
+	// address is in a subnet the scan swept whole this round, and that the
+	// scan did not see, did not answer ARP. A router's ARP or NDP entry (FreeBSD
+	// keeps them long, without a state) or a lease does not bring it back; an
+	// access point's list or a live MAC table still does.
+	silent := func(m model.MACAddress) bool {
+		if _, scanned := hostsByMAC[m]; present[m] || scanned {
+			return false
+		}
+		ip := ownIP(m, leaseIPs, leased, arp[m].ip, leaseIPs[m])
+		if _, seen := hostsByIP[ip]; seen || !b.inSwept(ip) {
+			return false
+		}
+		return true
+	}
 	for m, a := range arp {
-		if !a.weak || b.bound[m] {
+		if (!a.weak || b.bound[m]) && !silent(m) {
 			present[m] = true
 		}
 	}
 	for m, a := range b.ndp {
-		if !a.weak || b.bound[m] {
+		if (!a.weak || b.bound[m]) && !silent(m) {
 			present[m] = true
 		}
 	}
@@ -1559,6 +1582,10 @@ func (b *builder) placeCollected(
 			n.ParentID, n.Port, kind = a.node, a.iface, EdgeInferred
 			if wan := b.wanPorts[portKey{a.node, a.iface}]; wan != "" {
 				n.ParentID, n.Port = wan, "" // e.g. the ISP modem, seen on the WAN port
+			} else if behind := b.beyond(a.node, a.iface); behind != "" {
+				// That interface is cabled to a switch (or other gear): the
+				// client is physically beyond it, on a port nobody reports.
+				n.ParentID, n.Port = behind, ""
 			}
 		} else if scanned {
 			n.ParentID, kind = hs.node, EdgeInferred
@@ -1594,6 +1621,86 @@ func (b *builder) placeCollected(
 		b.nodes[n.ID] = n
 		b.addEdge(hs.node, "", n.ID, "", EdgeInferred, 0)
 	}
+}
+
+// beyond is the one piece of infrastructure (a managed or unmanaged device
+// that may forward traffic) a router's interface is cabled to: a link on that
+// port (LLDP, a MAC table, ARP), or the uplink recorded for it. What the
+// router sees only in ARP or NDP on that interface is beyond that device.
+// "" when there is none, or several (the interface is a bridge or a shared
+// segment: the router cannot tell which), or the interface is a bridge.
+func (b *builder) beyond(node, iface string) string {
+	if iface == "" || b.bridgeIface(node, iface) {
+		return ""
+	}
+	infra := func(id string) bool {
+		n := b.nodes[id]
+		return n != nil && id != node && (n.Kind == KindDevice || n.Kind == KindUnmanaged) && !b.endDevice(n)
+	}
+	found := ""
+	add := func(id string) bool {
+		if !infra(id) {
+			return true
+		}
+		if found != "" && found != id {
+			return false
+		}
+		found = id
+		return true
+	}
+	if id, ok := b.uplinks[portKey{node, iface}]; ok && !add(id) {
+		return ""
+	}
+	for _, e := range b.edges {
+		if e.Kind == EdgeVPN {
+			continue
+		}
+		var other string
+		switch {
+		case e.Source == node && e.SourcePort == iface:
+			other = e.Target
+		case e.Target == node && e.TargetPort == iface:
+			other = e.Source
+		default:
+			continue
+		}
+		if !add(other) {
+			return ""
+		}
+	}
+	return found
+}
+
+// bridgeIface: the device reports that interface as a bridge (several ports
+// in one), so it says nothing about which cable a neighbor is on.
+func (b *builder) bridgeIface(node, iface string) bool {
+	for _, d := range b.sources[node] {
+		for _, i := range d.Interfaces {
+			if i.Name == iface && (model.Deref(i.Type) == model.InterfaceTypeBridge || len(i.Members) > 0 && model.Deref(i.Type) != model.InterfaceTypeLag) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// addSwept records the subnets a scan swept whole (CIDRs; invalid ones and
+// IPv6 ones are ignored: the sweep is ARP's).
+func (b *builder) addSwept(cidrs []string) {
+	for _, c := range cidrs {
+		if p, err := netip.ParsePrefix(c); err == nil && p.Addr().Is4() {
+			b.swept = append(b.swept, p.Masked())
+		}
+	}
+}
+
+// inSwept reports whether an IPv4 address is in a subnet swept this round.
+func (b *builder) inSwept(ip string) bool {
+	a, err := netip.ParseAddr(ip)
+	if err != nil || !a.Is4() {
+		return false
+	}
+	return slices.ContainsFunc(b.swept, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
 // enrich copies what a scan learned about a host into its node.
@@ -1658,10 +1765,12 @@ func (n *Node) Evidence(in *classify.Input, skipPorts map[int]bool) {
 }
 
 // bestHostname prefers real names over reverse-DNS placeholders and machine
-// identifiers (e.g. Home Assistant announces itself as "<uuid>.local").
+// identifiers (e.g. Home Assistant announces itself as "<uuid>.local"), and
+// never takes a Kubernetes cluster name (a DNS server in a pod naming the
+// address after its own service), whichever integration reported it.
 func bestHostname(names []string) string {
 	for _, n := range names {
-		if !strings.HasSuffix(n, ".arpa") && net.ParseIP(n) == nil && !isIdentifier(shortName(n)) {
+		if !strings.HasSuffix(n, ".arpa") && net.ParseIP(n) == nil && !isIdentifier(shortName(n)) && !model.ClusterName(n) {
 			return n
 		}
 	}

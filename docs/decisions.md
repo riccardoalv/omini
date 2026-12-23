@@ -210,6 +210,40 @@ tested with fixtures). The rules that are easy to break:
   plugins may report them as the device does. An entry without a state counts
   as before; a state outside the schema's list (Linux `noarp`, `none`) is
   left out.
+- **The scan's silence outweighs a router's memory** (decided 2026-12-23).
+  OPNsense's NDP table (FreeBSD keeps entries long, and its API gives no
+  state) and a lease still bound kept a VM that was shut down online. The
+  network scan sweeps the subnets it is directly connected to whole over
+  ARP every round; when that sweep ran to the end (ARP on, the ARP table
+  read, the round not cut short) it lists them on its devices
+  (`swept_subnets`). A client whose IPv4 address (as the map gives it: ARP,
+  else its lease) is in such a subnet, and that the scan did not see this
+  round, is not present on a router's ARP or NDP entry (weak or not, with or
+  without a bound lease). An access point's list and a live MAC table still
+  make it present (another VLAN, a host that ignores ARP from Omini...). Only
+  the address's own swept subnet counts: routed subnets are checked over TCP
+  in rotation and prove nothing by silence, and a scan that failed this round
+  (its source offline) sweeps nothing. A client with no IPv4 address (seen
+  only in NDP) is as before. Known cost: a host that misses the one ARP
+  request of a round is offline for that round.
+- **A client the router sees only in ARP or NDP, on an interface cabled to
+  a switch, hangs behind that switch** (decided 2026-12-23): on an unknown
+  port, edge inferred, since it is physically beyond it. The interface is
+  cabled to the device when exactly one piece of infrastructure (a managed or
+  unmanaged device that may forward traffic, not an end device) is linked on
+  it (LLDP, a MAC table, ARP) or recorded as its uplink. A WAN port's client
+  still goes under its WAN; an interface the router reports as a bridge, or
+  one with several devices linked, keeps the client on the router (it cannot
+  tell which cable).
+- **A Kubernetes cluster name never names a device** (decided 2026-12-23).
+  A DNS server in a pod (AdGuard Home) answers reverse lookups of LAN
+  addresses with its cluster's names: OPNsense was labelled
+  `192-168-1-1.adguard.homelab.svc.cluster.local`. A name ending in
+  `cluster.local`, or with a `svc` or `pod` label after a name and a
+  namespace and before the cluster domain, is a pod's or a service's
+  (`model.ClusterName`): the scan's reverse DNS drops it (and asks the
+  gateway's DNS next), and the topology never picks it as a host name,
+  whichever integration reported it (nmap's reverse DNS, a plugin).
 - **One machine, one node** (maintainer's rule): a device seen by several
   integrations, or by MAC in one and by IP in another, is merged; a device
   reported without a MAC takes the one its address has (DHCP, scans, then

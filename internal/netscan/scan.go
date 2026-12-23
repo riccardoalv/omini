@@ -593,6 +593,11 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 	// costs about 2 s there, and several firewalled subnets would not fit.
 	sweepOrdered(ctx, localTCP, 64, probe(ctx))
 	phase("the sweep of the local subnets")
+	// The local subnets were swept whole over ARP only when the sweep and its
+	// settle time ran to the end and the ARP table was read: then an address
+	// missing from the hosts did not answer (the topology trusts that silence
+	// over a router's old neighbor entries).
+	sweptWhole := opts.arp && arpOK && ctx.Err() == nil
 	s.mu.Lock()
 	order, nKnown := s.routed.routedOrder(routedTCP)
 	s.mu.Unlock()
@@ -689,6 +694,9 @@ func (s *Integration) Collect(ctx context.Context, cfg integration.Config) ([]mo
 	}
 	devices := s.devices(prefixes, hosts)
 	attachChecks(devices, prefixes, locals, dhcpRes, dnsRes)
+	if sweptWhole {
+		markSwept(devices, prefixes, locals)
+	}
 	return append(devices, managed...), nil
 }
 
@@ -708,6 +716,24 @@ func attachChecks(devices []model.Device, prefixes []netip.Prefix, locals []loca
 		}
 		if first {
 			devices[i].DnsChecks, first = dns, false
+		}
+	}
+}
+
+// markSwept lists, on each scanned network's device (one per prefix, in
+// order), its subnet when it is directly connected: swept whole over ARP.
+// Routed subnets are checked over TCP, often in rotation: their silence
+// proves nothing.
+func markSwept(devices []model.Device, prefixes []netip.Prefix, locals []localNet) {
+	for i, p := range prefixes {
+		if i >= len(devices) {
+			return
+		}
+		p = p.Masked()
+		if slices.ContainsFunc(locals, func(l localNet) bool {
+			return l.Prefix.Bits() <= p.Bits() && l.Prefix.Contains(p.Addr())
+		}) {
+			devices[i].SweptSubnets = append(devices[i].SweptSubnets, p.String())
 		}
 	}
 }

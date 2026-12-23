@@ -161,6 +161,14 @@ same map, with no I/O, so it is tested with JSON fixtures of real networks.
      port: a segment is drawn with the device and those clients under it.
    - A MAC only a switch table vouches for there (no ARP, no scan) is not
      shown: a stale entry.
+   - A client seen only in a router's ARP or NDP, on an interface cabled to
+     one switch (or other gear that forwards traffic), hangs below that
+     switch on an unknown port (edge `inferred`), not on the router; a WAN
+     port's goes under its WAN, a bridge interface's stays on the router.
+   - Presence: a client whose IPv4 address is in a subnet the network scan
+     swept whole this round (`swept_subnets`), and that the scan did not see,
+     is not present on a router's ARP or NDP entry or a lease alone; an
+     access point's list or a MAC table still makes it present.
    - Hosts found only by the scan hang under the gateway of their network.
 10. **Segments.** A non-uplink port with three or more client MACs becomes an
     **unmanaged segment** (a small switch, a consumer AP, a hypervisor).

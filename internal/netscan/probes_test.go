@@ -93,6 +93,20 @@ func TestParseNBSTAT(t *testing.T) {
 	}
 }
 
+// A DNS server in a Kubernetes pod (AdGuard Home) answers reverse lookups of
+// LAN addresses with its cluster's names: they never name the device.
+func TestPTRNamesSkipClusterNames(t *testing.T) {
+	got := ptrNames([]string{
+		"192-168-1-1.adguard.homelab.svc.cluster.local.", "_gateway", "opnsense.home.arpa.", "",
+	})
+	if !slices.Equal(got, []string{"opnsense.home.arpa"}) {
+		t.Errorf("names = %v", got)
+	}
+	if got := ptrNames([]string{"192-168-1-1.adguard.homelab.svc.cluster.local."}); len(got) != 0 {
+		t.Errorf("only a cluster name: %v, want none (the router's DNS is asked next)", got)
+	}
+}
+
 func TestReverseDNSOfLoopback(t *testing.T) {
 	// The test machine always resolves 127.0.0.1; this checks the trailing dot is removed.
 	for _, n := range reverseDNS(context.Background(), netip.MustParseAddr("127.0.0.1"), netip.Addr{}, 2*time.Second) {
