@@ -21,9 +21,11 @@ import (
 // mesh); the container is then no node of its own. A container whose ports
 // show no app becomes an app of its own under its host, named and drawn
 // after its image. A container with an address of its own (macvlan, ipvlan)
-// stays a device: its apps come from scanning it. Matching is by host and
-// port only: no runtime is known here. The container's other links (the
-// virtual networks it is on) go to its app.
+// stays a device: its apps come from scanning it. A container that stays a
+// device (that one, or one that publishes nothing) is drawn after its image
+// when nothing else named its product. Matching is by host and port only: no
+// runtime is known here. The container's other links (the virtual networks it
+// is on) go to its app.
 func attachContainers(topo *topology.Topology) []string {
 	byID := make(map[string]*topology.Node, len(topo.Nodes))
 	for i := range topo.Nodes {
@@ -58,6 +60,7 @@ func attachContainers(topo *topology.Topology) []string {
 	for i := range topo.Nodes {
 		c := &topo.Nodes[i]
 		if !publishedContainer(*c) {
+			productFromImage(c)
 			continue
 		}
 		host := containerHost(topo, byID, c)
@@ -116,6 +119,18 @@ func attachContainers(topo *topology.Topology) []string {
 	}
 	slices.Sort(ids)
 	return ids
+}
+
+// productFromImage gives a container device without a product the app its
+// image is (a pod of cert-manager, CoreDNS, Loki), so it is drawn with that
+// app's icon as the container apps are.
+func productFromImage(n *topology.Node) {
+	if n.Kind == topology.KindApp || n.Product != "" || n.Device == nil || n.Device.Container == nil {
+		return
+	}
+	if app, ok := appicons.FromImage(model.Deref(n.Device.Container.Image)); ok {
+		n.Product = app
+	}
 }
 
 // appendNew adds the edges not there yet: two containers can stand for one

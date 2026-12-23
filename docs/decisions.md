@@ -262,6 +262,8 @@ tested with fixtures). The rules that are easy to break:
   container with published ports and no app found on them becomes an app
   node of its own, with the icon of its image when the catalog knows it. A
   container with an address of its own (macvlan, ipvlan) stays a device.
+  A container that stays a device (that one, a pod, one on a drawn network)
+  has its image's icon too when nothing else identified it (2026-12-23).
   Containers without published ports stay a list in the host's panel. A
   Swarm service publishes its ports on every node (the routing mesh): the
   plugin reads the services from a manager, so the app on any node finds

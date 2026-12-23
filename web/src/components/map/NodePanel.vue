@@ -39,7 +39,7 @@ import type { ClientGroup } from '@/lib/graph'
 import { childrenOf, groupLabelKey, linkOnPort } from '@/lib/graph'
 import { deviceTypes, logos, productSlugs, slugName } from '@/lib/icons'
 import { compactIPv6, globalIPv6, isLinkLocal6 } from '@/lib/ipv6'
-import { displayName } from '@/lib/names'
+import { appPort, displayName } from '@/lib/names'
 import { parseReasons } from '@/lib/reasons'
 import { formatRate, nodeFlow } from '@/lib/traffic'
 import type {
@@ -613,6 +613,7 @@ async function save(patch: {
             <DeviceIcon :device="c" :size="15" />
             <span class="grow">{{ displayName(c, t) }}</span>
             <span class="muted mono">{{ c.ip }}</span>
+            <span v-if="appPort(c)" class="port-chip">{{ appPort(c) }}</span>
           </li>
         </ul>
       </template>
@@ -820,6 +821,7 @@ async function save(patch: {
               <DeviceIcon :device="c" :size="15" />
               <span class="grow">{{ displayName(c, t) }}</span>
               <span class="muted mono">{{ c.ip }}</span>
+              <span v-if="appPort(c)" class="port-chip">{{ appPort(c) }}</span>
             </li>
           </ul>
           <button
@@ -1611,6 +1613,17 @@ h3 {
 }
 .client-list li:hover {
   background: var(--surface-hover);
+}
+/* An app's port, as the map's tables show it. */
+.port-chip {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  white-space: nowrap;
 }
 .btn.wide {
   width: 100%;

@@ -607,9 +607,11 @@ Reads a Kubernetes cluster (k3s, k8s) through its API server: each node
 merges with the machine it runs on (found by its address), with its
 operating system, CPUs, memory, roles, kubelet version and readiness; every
 pod hangs under the node that runs it (namespace, images, state, restarts,
-pod IP; the kube-system pods can be hidden); and each Service that an Ingress
-or a Traefik IngressRoute publishes is an app under the pods that serve it,
-with its host names. Read-only.
+pod IP; the kube-system pods can be hidden), one entry in its node's apps
+and containers, with the URLs an Ingress or a Traefik IngressRoute
+publishes to it listed among its services. A pod that publishes ports on its
+node (hostPort, host network, LoadBalancer) is the app the scan finds there.
+Read-only.
 
 **Account:** a ServiceAccount bound to a ClusterRole that can only `get` and
 `list` nodes, pods, services, endpointslices, ingresses and Traefik
