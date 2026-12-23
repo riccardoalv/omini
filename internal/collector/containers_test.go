@@ -220,6 +220,34 @@ func TestContainerWithItsOwnAddressStaysADevice(t *testing.T) {
 	}
 }
 
+func TestAContainerThatStaysADeviceIsDrawnAfterItsImage(t *testing.T) {
+	host := master()
+	// Pods that publish nothing on their node: containers under it.
+	cm, e1 := containerNode(host.ID, host.IP, "cert-manager", "quay.io/jetstack/cert-manager-controller:v1.16.2", "cert-manager")
+	dns, e2 := containerNode(host.ID, host.IP, "coredns", "rancher/mirrored-coredns-coredns:1.12.0", "kube-system")
+	plain, e3 := containerNode(host.ID, host.IP, "worker", "busybox", "")
+	// A macvlan container the classifier already named keeps its product.
+	pihole, e4 := containerNode(host.ID, host.IP, "dns", "pihole/pihole", "", tcp(80, 80))
+	pihole.Device.IPs = []string{"192.168.1.80"}
+	pihole.Product = "adguard-home"
+	topo := topology.Topology{Nodes: []topology.Node{host, cm, dns, plain, pihole}, Edges: []topology.Edge{e1, e2, e3, e4}}
+	attachContainers(&topo)
+
+	nodes := byID(topo)
+	for id, want := range map[string]string{cm.ID: "cert-manager", dns.ID: "coredns", plain.ID: "", pihole.ID: "adguard-home"} {
+		n, ok := nodes[id]
+		if !ok || n.Kind != topology.KindDevice {
+			t.Fatalf("%s stays a device, got %+v", id, n)
+		}
+		if n.Product != want {
+			t.Errorf("%s: product %q, want %q", id, n.Product, want)
+		}
+	}
+	if len(topo.Nodes) != 5 {
+		t.Fatalf("nothing added, got %+v", topo.Nodes)
+	}
+}
+
 func TestStoppedServiceAppIsOffline(t *testing.T) {
 	host := master()
 	c, e := containerNode(host.ID, host.IP, "homelab_tool", "registry.local/tool", "homelab", tcp(7000, 7000))
