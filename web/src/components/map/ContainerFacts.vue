@@ -3,14 +3,16 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PanelSection from '@/components/map/PanelSection.vue'
+import { formatAgo } from '@/lib/format'
 import type { Container } from '@/lib/types'
 
 /**
  * The container or Swarm service that serves an app (or that a device is):
- * its name, image, state, replicas, stack and the ports it publishes.
+ * its name (and instance), image, state and health, replicas, restarts, stack,
+ * internal address and the ports it publishes.
  */
 const props = defineProps<{ container: Container; fixed?: boolean }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const state = computed(() => {
   const c = props.container
@@ -18,7 +20,7 @@ const state = computed(() => {
     c.replicas !== undefined
       ? t('panel.containerReplicas', { running: c.running ?? 0, replicas: c.replicas })
       : ''
-  return [c.state, replicas].filter(Boolean).join(' · ')
+  return [c.state, c.health, replicas].filter(Boolean).join(' · ')
 })
 const ports = computed(() =>
   (props.container.ports ?? []).map((p) => {
@@ -55,6 +57,10 @@ const summary = computed(() => {
         <dt>{{ t('panel.containerName') }}</dt>
         <dd class="mono" data-test="container-name">{{ container.name }}</dd>
       </template>
+      <template v-if="container.instance">
+        <dt>{{ t('panel.containerInstance') }}</dt>
+        <dd class="mono" data-test="container-instance">{{ container.instance }}</dd>
+      </template>
       <template v-if="container.image">
         <dt>{{ t('panel.containerImage') }}</dt>
         <dd class="mono" data-test="container-image">{{ container.image }}</dd>
@@ -63,9 +69,21 @@ const summary = computed(() => {
         <dt>{{ t('panel.containerState') }}</dt>
         <dd data-test="container-state">{{ state }}</dd>
       </template>
+      <template v-if="container.restarts !== undefined">
+        <dt>{{ t('panel.containerRestarts') }}</dt>
+        <dd data-test="container-restarts">{{ container.restarts }}</dd>
+      </template>
+      <template v-if="container.started_at">
+        <dt>{{ t('panel.containerStarted') }}</dt>
+        <dd data-test="container-started">{{ formatAgo(container.started_at, locale) }}</dd>
+      </template>
       <template v-if="container.stack">
         <dt>{{ t('panel.containerStack') }}</dt>
         <dd data-test="container-stack">{{ container.stack }}</dd>
+      </template>
+      <template v-if="container.ip">
+        <dt>{{ t('panel.containerIP') }}</dt>
+        <dd class="mono" data-test="container-ip">{{ container.ip }}</dd>
       </template>
       <template v-if="ports.length">
         <dt>{{ t('panel.containerPorts') }}</dt>

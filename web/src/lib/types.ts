@@ -262,6 +262,15 @@ export interface Container {
   /** A service: the replicas it should run, and those running now. */
   replicas?: number
   running?: number
+  /** The running instance's own name when name is its service's (a pod). */
+  instance?: string
+  /** Its address inside the runtime's network (a pod IP). */
+  ip?: string
+  /** ready, not ready, healthy, unhealthy, starting... */
+  health?: string
+  restarts?: number
+  /** When it last started (ISO 8601). */
+  started_at?: string
   /** The ports it publishes on its host. */
   ports?: { port: number; protocol?: 'tcp' | 'udp' | 'sctp'; target_port?: number }[]
   /** Other addresses its ports answer on (a Swarm routing mesh: every node). */

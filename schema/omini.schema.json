@@ -1968,6 +1968,28 @@
           "minimum": 0,
           "description": "A service: the replicas running now."
         },
+        "instance": {
+          "type": "string",
+          "description": "The running instance's own name when name is its service's (a Kubernetes pod, e.g. \"grafana-6d8f7b9c5d-q4r7t\")."
+        },
+        "ip": {
+          "type": "string",
+          "description": "Its address inside the runtime's own network (a pod IP, a container's bridge address)."
+        },
+        "health": {
+          "type": "string",
+          "description": "Its health as the runtime reports it (ready, not ready, healthy, unhealthy, starting)."
+        },
+        "restarts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many times the runtime restarted it."
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it last started."
+        },
         "ports": {
           "type": "array",
           "items": {

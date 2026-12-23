@@ -1163,6 +1163,26 @@ class Container(BaseModel):
     """
     A service: the replicas running now.
     """
+    instance: str | None = None
+    """
+    The running instance's own name when name is its service's (a Kubernetes pod, e.g. "grafana-6d8f7b9c5d-q4r7t").
+    """
+    ip: str | None = None
+    """
+    Its address inside the runtime's own network (a pod IP, a container's bridge address).
+    """
+    health: str | None = None
+    """
+    Its health as the runtime reports it (ready, not ready, healthy, unhealthy, starting).
+    """
+    restarts: Annotated[int | None, Field(ge=0)] = None
+    """
+    How many times the runtime restarted it.
+    """
+    started_at: AwareDatetime | None = None
+    """
+    When it last started.
+    """
     ports: list[ContainerPort] | None = None
     """
     The ports it publishes on its host.

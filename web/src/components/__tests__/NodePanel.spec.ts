@@ -211,6 +211,44 @@ describe('NodePanel app node', () => {
     expect(c.get('[data-test=container-ports]').text()).toBe('8096/tcp, 8920/tcp → 443')
     // Open for an app: no fold to click.
     expect(c.find('[data-test=fold-container]').exists()).toBe(false)
+    // Docker reports no pod facts: none shown.
+    expect(c.find('[data-test=container-instance]').exists()).toBe(false)
+    expect(c.find('[data-test=container-restarts]').exists()).toBe(false)
+  })
+
+  it("shows a pod's instance, health, restarts and address", async () => {
+    const host: TopoNode = { id: 'dev:vm2', kind: 'device', label: 'vm2', online: true }
+    const app: TopoNode = {
+      id: 'app:dev:vm2:3000',
+      kind: 'app',
+      label: 'Grafana',
+      online: true,
+      parent_id: 'dev:vm2',
+      port: '3000',
+      product: 'grafana',
+      container: {
+        name: 'grafana',
+        instance: 'grafana-7f6fc969b6-pmwfq',
+        image: 'grafana/grafana-oss:latest',
+        stack: 'homelab',
+        state: 'running',
+        health: 'ready',
+        restarts: 24,
+        ip: '10.42.0.159',
+        started_at: new Date(Date.now() - 3 * 3600_000).toISOString(),
+      },
+    }
+    const w = mount(NodePanel, {
+      props: { node: app, nodes: [host, app], edges: [] },
+      global: { plugins: plugins(), stubs: { RouterLink: true } },
+    })
+    await flushPromises()
+    const c = w.get('[data-test=container]')
+    expect(c.get('[data-test=container-instance]').text()).toBe('grafana-7f6fc969b6-pmwfq')
+    expect(c.get('[data-test=container-state]').text()).toBe('running · ready')
+    expect(c.get('[data-test=container-restarts]').text()).toBe('24')
+    expect(c.get('[data-test=container-ip]').text()).toBe('10.42.0.159')
+    expect(c.get('[data-test=container-started]').text()).toBe('3 hours ago')
   })
 
   it('folds the container of a device to one line', async () => {
