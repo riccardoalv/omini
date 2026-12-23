@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.13.0](https://github.com/riccardoalv/omini/compare/v1.12.1...v1.13.0) (2026-12-23)
+
+
+### Features
+
+* **insights:** alert on a switching loop without STP ([#99](https://github.com/riccardoalv/omini/issues/99)) ([3c6fad3](https://github.com/riccardoalv/omini/commit/3c6fad3596f094d85e0aa744a1cf467ad9ec13f1))
+* **insights:** flag services with no authentication by default ([#97](https://github.com/riccardoalv/omini/issues/97)) ([e49863e](https://github.com/riccardoalv/omini/commit/e49863e051acd335e8ae8fee24d9c1cc2c88605e))
+* **netscan:** identify cameras over ONVIF and devices by their TLS certificate ([#100](https://github.com/riccardoalv/omini/issues/100)) ([8ea29a6](https://github.com/riccardoalv/omini/commit/8ea29a625507633def8ac21c6f0e5caf522b1795))
+* **web:** draw unfolded clients as tables, and keep folds on reset ([#96](https://github.com/riccardoalv/omini/issues/96)) ([7f2ba6f](https://github.com/riccardoalv/omini/commit/7f2ba6fb06dfa02d543e756c0ae6f3feadba7cb9))
+
+
+### Bug Fixes
+
+* **netscan:** scan the ports and web pages of the machine Omini runs on ([#101](https://github.com/riccardoalv/omini/issues/101)) ([f8f5061](https://github.com/riccardoalv/omini/commit/f8f5061c677403e00e565bb5bb869dcc63047796))
+
 ## [1.12.1](https://github.com/riccardoalv/omini/compare/v1.12.0...v1.12.1) (2026-12-22)
 
 
