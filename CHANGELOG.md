@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.14.0](https://github.com/riccardoalv/omini/compare/v1.13.0...v1.14.0) (2026-12-23)
+
+
+### Features
+
+* **map:** pod details on apps, apps named by their image ([#104](https://github.com/riccardoalv/omini/issues/104)) ([d4fc837](https://github.com/riccardoalv/omini/commit/d4fc83767e73090c6798470d8bfecdaf8412ccb6))
+* **plugins:** add the Kubernetes plugin to the store ([#102](https://github.com/riccardoalv/omini/issues/102)) ([7776981](https://github.com/riccardoalv/omini/commit/7776981bbaca1966309c5106ba0ceb1294a38d36))
+
+
+### Bug Fixes
+
+* **topology:** ghosts, router-side placement and cluster names ([#105](https://github.com/riccardoalv/omini/issues/105)) ([006789e](https://github.com/riccardoalv/omini/commit/006789ee78524f2d1c0703755c2115325f7501a3))
+
 ## [1.13.0](https://github.com/riccardoalv/omini/compare/v1.12.1...v1.13.0) (2026-12-23)
 
 
