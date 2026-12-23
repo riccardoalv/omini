@@ -80,6 +80,7 @@ func attachContainers(topo *topology.Topology) []string {
 			for _, a := range apps {
 				if a.Container == nil {
 					a.Container = ct
+					byImage(a, ct)
 				}
 				if first == nil {
 					first = a
@@ -280,6 +281,27 @@ func containerApp(c *topology.Node, host *topology.Node) topology.Node {
 		Role: "app", Type: "app", Online: host.Online && containerUp(ct), ParentID: host.ID, Port: port,
 		IP: host.IP, Product: app, Web: web, Container: ct,
 	}
+}
+
+// byImage names an app the scan found after the image its container runs
+// when only its usual port named it: Gatus on 3001 is not Uptime Kuma. A
+// page whose title names the app keeps that name (an nginx image in front of
+// an app's page is not the app).
+func byImage(a *topology.Node, ct *model.Container) {
+	app, ok := appicons.FromImage(model.Deref(ct.Image))
+	if !ok || app == a.Product {
+		return
+	}
+	title := ""
+	for i := range a.Web {
+		if fromTitle, ok := appicons.Match(a.Web[i].Title); ok && fromTitle == a.Product {
+			return
+		}
+		if strconv.Itoa(a.Web[i].Port) == a.Port {
+			a.Web[i].App, title = app, a.Web[i].Title
+		}
+	}
+	a.Product, a.Label = app, appicons.DisplayName(app, title)
 }
 
 // portRank orders a container's ports for its app: a web page found by the

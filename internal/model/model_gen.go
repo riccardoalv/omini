@@ -265,8 +265,20 @@ type Container struct {
 	// service published through the routing mesh answers on every node of the swarm).
 	Addresses []string `json:"addresses,omitempty,omitzero" yaml:"addresses,omitempty"`
 
+	// Its health as the runtime reports it (ready, not ready, healthy, unhealthy,
+	// starting).
+	Health *string `json:"health,omitempty,omitzero" yaml:"health,omitempty"`
+
 	// The image it runs (e.g. "lscr.io/linuxserver/jellyfin:latest").
 	Image *string `json:"image,omitempty,omitzero" yaml:"image,omitempty"`
+
+	// The running instance's own name when name is its service's (a Kubernetes pod,
+	// e.g. "grafana-6d8f7b9c5d-q4r7t").
+	Instance *string `json:"instance,omitempty,omitzero" yaml:"instance,omitempty"`
+
+	// Its address inside the runtime's own network (a pod IP, a container's bridge
+	// address).
+	IP *string `json:"ip,omitempty,omitzero" yaml:"ip,omitempty"`
 
 	// The container's or the service's name (e.g. "homelab_jellyfin").
 	Name *string `json:"name,omitempty,omitzero" yaml:"name,omitempty"`
@@ -278,11 +290,17 @@ type Container struct {
 	// on).
 	Replicas *uint64 `json:"replicas,omitempty,omitzero" yaml:"replicas,omitempty"`
 
+	// How many times the runtime restarted it.
+	Restarts *uint64 `json:"restarts,omitempty,omitzero" yaml:"restarts,omitempty"`
+
 	// A service: the replicas running now.
 	Running *uint64 `json:"running,omitempty,omitzero" yaml:"running,omitempty"`
 
 	// The stack or project it belongs to (a Swarm stack, a Compose project).
 	Stack *string `json:"stack,omitempty,omitzero" yaml:"stack,omitempty"`
+
+	// When it last started.
+	StartedAt *time.Time `json:"started_at,omitempty,omitzero" yaml:"started_at,omitempty"`
 
 	// Its state as the runtime names it (running, exited, paused...).
 	State *string `json:"state,omitempty,omitzero" yaml:"state,omitempty"`
