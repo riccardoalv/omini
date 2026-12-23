@@ -36,7 +36,10 @@ beforeEach(() => {
 
 function setup(areaList: MapArea[]) {
   const areas = ref(areaList)
-  const g = useMapGraph(shallowRef<TopologyResponse>(star('dev:fw', 2)), areas)
+  // Servers keep their own card on the map (clients would go in a table).
+  const topo = star('dev:fw', 2)
+  for (const n of topo.topology.nodes.slice(1)) n.type = 'server'
+  const g = useMapGraph(shallowRef<TopologyResponse>(topo), areas)
   const positions = ref<Record<string, Point>>({
     'dev:fw': { x: 0, y: 0 },
     'mac:0': { x: 300, y: 0 },

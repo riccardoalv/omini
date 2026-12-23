@@ -27,6 +27,7 @@ import NetFrame from '@/components/map/NetFrame.vue'
 import NodeMenu from '@/components/map/NodeMenu.vue'
 import NodePanel from '@/components/map/NodePanel.vue'
 import TopologyNode from '@/components/map/TopologyNode.vue'
+import ClientTable from '@/components/map/ClientTable.vue'
 import { useFlowElements } from '@/composables/useFlowElements'
 import { useFolding } from '@/composables/useFolding'
 import { useMapAreas } from '@/composables/useMapAreas'
@@ -296,12 +297,10 @@ async function refresh() {
 }
 
 /**
- * A fresh layout, simplified: every node with two or more clients folds them
- * into a bubble (what the user expanded folds again).
+ * A fresh layout: the positions the user dragged are dropped and the map is
+ * laid out again. What is expanded or collapsed stays as it is.
  */
 async function resetLayout() {
-  prefs.foldAll = true
-  prefs.expanded = []
   await api.resetLayout()
   forget()
   if (data.value) data.value = { ...data.value, layout: {} }
@@ -422,6 +421,14 @@ onBeforeUnmount(() => {
           :data="nodeProps.data"
           :selected="nodeProps.id === selectedId"
           @toggle="toggleChildren(nodeProps.id)"
+        />
+      </template>
+      <template #node-table="nodeProps">
+        <ClientTable
+          :data="nodeProps.data"
+          :selected-id="selectedId"
+          @pick="(id: string) => (selectedId = id)"
+          @fold="toggleChildren(nodeProps.id)"
         />
       </template>
       <template #edge-link="edgeProps">

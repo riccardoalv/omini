@@ -22,8 +22,6 @@ export interface Prefs {
   openSections: string[]
   /** Every VLAN and subnet drawn as an area on the map. */
   networkAreas: boolean
-  /** "Reset layout" folds every group of two or more clients (until the threshold is changed). */
-  foldAll: boolean
 }
 
 const KEY = 'omini.prefs'
@@ -48,7 +46,6 @@ function load(): Prefs {
     collapsedAreas: [],
     openSections: [],
     networkAreas: true,
-    foldAll: false,
   }
   try {
     const raw = localStorage.getItem(KEY)

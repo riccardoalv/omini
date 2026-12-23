@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref, shallowRef } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { bubbles } from '@/lib/graph'
 import { prefs } from '@/lib/prefs'
 import type { TopologyResponse } from '@/lib/types'
 
@@ -49,11 +50,11 @@ describe('useMapFocus', () => {
 
   it('opens ?node=, unfolding the bubble it is in, once', async () => {
     const { focus, router, selectedId, g } = await setup('/?node=mac:3')
-    expect(g.view.value.groups).toHaveLength(1)
+    expect(bubbles(g.view.value)).toHaveLength(1)
     focus.focusRequested()
     expect(selectedId.value).toBe('mac:3')
     expect(prefs.expanded).toEqual(['dev:ap'])
-    expect(g.view.value.groups).toHaveLength(0)
+    expect(bubbles(g.view.value)).toHaveLength(0)
     await flushPromises()
     expect(router.currentRoute.value.query.node).toBeUndefined()
   })

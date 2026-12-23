@@ -8,7 +8,7 @@ import { useFlowElements } from '../useFlowElements'
 import { useMapGraph } from '../useMapGraph'
 import { useNetworkFilter } from '../useNetworkFilter'
 
-/** A firewall with two subnets, a device in each. */
+/** A firewall with two subnets, a server in each (servers keep their own card). */
 const twoSubnets = (): TopologyResponse => ({
   topology: {
     nodes: [
@@ -26,8 +26,8 @@ const twoSubnets = (): TopologyResponse => ({
           ],
         },
       },
-      { id: 'pc', kind: 'client', label: 'pc', online: true, ip: '192.168.1.20' },
-      { id: 'srv', kind: 'client', label: 'srv', online: true, ip: '10.0.5.9' },
+      { id: 'pc', kind: 'client', label: 'pc', online: true, ip: '192.168.1.20', type: 'server' },
+      { id: 'srv', kind: 'client', label: 'srv', online: true, ip: '10.0.5.9', type: 'server' },
     ],
     edges: [
       { id: 'e1', source: 'dev:fw', target: 'pc', kind: 'inferred' },

@@ -13,7 +13,6 @@ beforeEach(() => {
   prefs.collapsedAreas = []
   prefs.hideOffline = false
   prefs.collapseThreshold = 8
-  prefs.foldAll = false
 })
 
 describe('useMapGraph', () => {
@@ -37,8 +36,17 @@ describe('useMapGraph', () => {
     // A member folded into the bubble is the bubble on the map.
     expect(g.onMap(['mac:3', 'dev:ap'])).toEqual([g.view.value.groups[0]!.id, 'dev:ap'])
     g.expandAll.value = true
-    expect(g.view.value.groups).toHaveLength(0)
-    expect(g.onMap(['mac:3'])).toEqual(['mac:3'])
+    // Unfolded: the clients in a table under their access point, one link.
+    expect(g.view.value.groups.map((x) => [x.table, x.clients.length])).toEqual([['other', 10]])
+    expect(g.onMap(['mac:3'])).toEqual([g.view.value.groups[0]!.id])
+  })
+
+  it('puts an expanded node’s clients in tables, split at an area’s border', () => {
+    const areas = ref<MapArea[]>([area(1, ['mac:0', 'mac:1'])])
+    prefs.expanded = ['dev:ap']
+    const g = useMapGraph(shallowRef<TopologyResponse>(star('dev:ap', 10)), areas)
+    expect(g.view.value.groups.map((x) => x.clients.length).sort()).toEqual([2, 8])
+    expect(g.view.value.nodes.map((n) => n.id)).toEqual(['dev:ap'])
   })
 
   it('leaves offline devices out when asked, and orients the export its own way', () => {
@@ -55,15 +63,5 @@ describe('useMapGraph', () => {
     expect(g.direction.value).toBe('DOWN')
     g.exportDirection.value = undefined
     expect(g.direction.value).toBe('RIGHT')
-  })
-
-  it('folds every group of two or more clients after "Reset layout"', () => {
-    const g = useMapGraph(shallowRef<TopologyResponse>(star('dev:ap', 2)), ref([]))
-    expect(g.view.value.groups).toHaveLength(0) // under the threshold
-    prefs.foldAll = true
-    expect(g.view.value.groups).toHaveLength(1)
-    // A group the user opens stays open.
-    prefs.expanded = ['dev:ap']
-    expect(g.view.value.groups).toHaveLength(0)
   })
 })

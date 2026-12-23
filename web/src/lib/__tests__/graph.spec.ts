@@ -9,6 +9,8 @@ import {
   groupLabelKey,
   isWifiNetwork,
   linkOnPort,
+  tabulateClients,
+  tableKind,
   withoutHidden,
   withoutOffline,
   withWifiNetworks,
@@ -465,5 +467,116 @@ describe('folding any node', () => {
     expect(all.groups[0]!.clients.map((c) => c.id)).toEqual(['sw'])
     // Not folded by the user: nothing of this is grouped automatically.
     expect(collapseClients([fw, sw, seg, pc], edges, 0, new Set()).nodes).toHaveLength(4)
+  })
+})
+
+describe('tabulateClients', () => {
+  const view = (nodes: TopoNode[], edges: TopoEdge[]) => ({ nodes, edges, groups: [] })
+
+  it('puts a few clients in one table with a single link, in port order', () => {
+    const nodes = [
+      device('sw'),
+      client('pc2', { type: 'computer' }),
+      client('pc1', { type: 'computer' }),
+      client('cam', { type: 'camera' }),
+    ]
+    const edges = [
+      edge('sw', 'pc2', { source_port: 'Gi1/0/10' }),
+      edge('sw', 'pc1', { source_port: 'Gi1/0/2' }),
+      edge('sw', 'cam', { source_port: 'Gi1/0/7' }),
+    ]
+    const v = tabulateClients(view(nodes, edges))
+    expect(v.nodes.map((n) => n.id)).toEqual(['sw'])
+    // Gi1/0/2 before Gi1/0/7 before Gi1/0/10.
+    expect(v.groups.map((g) => [g.table, g.clients.map((c) => c.id)])).toEqual([
+      ['mixed', ['pc1', 'cam', 'pc2']],
+    ])
+    expect(v.edges.map((e) => [e.source, e.target, e.kind])).toEqual([
+      ['sw', 'tbl:sw|mixed|', 'fdb'],
+    ])
+    expect(v.groups[0]!.links!.pc1!.source_port).toBe('Gi1/0/2')
+    // Of one kind: the table is named after it.
+    const pcs = tabulateClients(view(nodes.slice(0, 3), edges.slice(0, 2)))
+    expect(pcs.groups.map((g) => g.table)).toEqual(['computers'])
+  })
+
+  it('splits many clients by kind, a kind with a single client going in other devices', () => {
+    const nodes = [
+      device('sw'),
+      ...['pc1', 'pc2', 'pc3'].map((id) => client(id, { type: 'computer' })),
+      ...['cam1', 'cam2'].map((id) => client(id, { type: 'camera' })),
+      client('tv', { type: 'tv' }),
+      client('x'),
+    ]
+    const edges = nodes.slice(1).map((n) => edge('sw', n.id))
+    const v = tabulateClients(view(nodes, edges))
+    expect(v.groups.map((g) => [g.table, g.clients.map((c) => c.id)])).toEqual([
+      ['computers', ['pc1', 'pc2', 'pc3']],
+      ['cameras', ['cam1', 'cam2']],
+      ['other', ['tv', 'x']],
+    ])
+  })
+
+  it('leaves a lone client, infrastructure and nodes with children as they are', () => {
+    const nodes = [
+      device('sw'),
+      client('pc', { type: 'computer' }),
+      client('nas', { type: 'nas' }),
+      client('vm', { type: 'computer' }),
+      { ...client('app'), kind: 'app' as const },
+      device('ap', 'ap'),
+      client('phone', { type: 'phone' }),
+    ]
+    const edges = [
+      edge('sw', 'pc'),
+      edge('sw', 'nas'),
+      edge('sw', 'vm'),
+      edge('vm', 'app'),
+      edge('sw', 'ap'),
+      edge('ap', 'phone', { kind: 'wifi' }),
+    ]
+    const v = tabulateClients(view(nodes, edges))
+    // The switch has one leaf client (pc): no table. The AP has one too.
+    expect(v.groups).toEqual([])
+    expect(v.nodes).toHaveLength(nodes.length)
+  })
+
+  it('keeps a client with two parents out, and splits a table at an area border', () => {
+    const nodes = [device('sw'), device('sw2'), ...['a', 'b', 'c', 'd'].map((id) => client(id))]
+    const edges = [
+      edge('sw', 'a'),
+      edge('sw', 'b'),
+      edge('sw', 'c'),
+      edge('sw', 'd'),
+      edge('sw2', 'd'),
+    ]
+    const v = tabulateClients(view(nodes, edges), (id) => (id === 'c' ? '7' : undefined))
+    expect(v.groups.map((g) => [g.id, g.clients.map((c) => c.id)])).toEqual([
+      ['tbl:sw|other|', ['a', 'b']],
+      ['tbl:sw|other|7', ['c']],
+    ])
+    expect(v.nodes.map((n) => n.id)).toContain('d')
+  })
+
+  it('draws a Wi-Fi network’s clients as one table under it', () => {
+    const g = withWifiNetworks(
+      [device('ap', 'ap'), client('p1', { type: 'phone' }), client('p2', { type: 'tablet' })],
+      [
+        edge('ap', 'p1', { kind: 'wifi', source_port: 'Home' }),
+        edge('ap', 'p2', { kind: 'wifi', source_port: 'Home' }),
+      ],
+    )
+    const v = tabulateClients(view(g.nodes, g.edges))
+    expect(v.groups.map((x) => [x.parentId, x.table, x.clients.length])).toEqual([
+      ['wifi:ap:Home', 'phones', 2],
+    ])
+    expect(v.edges.find((e) => e.target === v.groups[0]!.id)?.kind).toBe('wifi')
+  })
+
+  it('names the kind of each client', () => {
+    expect(tableKind(client('x', { type: 'tv' }))).toBe('media')
+    expect(tableKind(client('x', { type: 'container' }))).toBe('apps')
+    expect(tableKind({ ...client('x'), kind: 'app' })).toBe('apps')
+    expect(tableKind(client('x', { type: 'unknown' }))).toBe('other')
   })
 })

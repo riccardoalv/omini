@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, shallowRef } from 'vue'
 
+import { bubbles } from '@/lib/graph'
 import { download } from '@/lib/export'
 import { prefs } from '@/lib/prefs'
 import type { TopologyResponse } from '@/lib/types'
@@ -31,7 +32,7 @@ function setup() {
   const seen: { groups: number; direction: string }[] = []
   const untilLaidOut = vi.fn<(change: () => void) => Promise<void>>(async (change) => {
     change()
-    seen.push({ groups: g.view.value.groups.length, direction: g.direction.value })
+    seen.push({ groups: bubbles(g.view.value).length, direction: g.direction.value })
   })
   const { result } = withSetup(() =>
     useMapExport({

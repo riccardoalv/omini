@@ -41,7 +41,10 @@ function setup(areas: MapArea[] = []) {
 describe('useMapLayout', () => {
   it('lays the map out when the graph arrives, using the positions saved', async () => {
     const { l, data } = setup()
-    data.value = { ...star('dev:fw', 2), layout: { 'mac:1': { x: 900, y: 900 } } }
+    // Servers keep their own card (clients would go in a table).
+    const topo = star('dev:fw', 2)
+    for (const n of topo.topology.nodes.slice(1)) n.type = 'server'
+    data.value = { ...topo, layout: { 'mac:1': { x: 900, y: 900 } } }
     await vi.waitFor(() => expect(Object.keys(l.positions.value)).toHaveLength(3))
     expect(l.positions.value['mac:1']).toEqual({ x: 900, y: 900 })
     expect(l.nodeBoxes.value.get('dev:fw')).toMatchObject({ width: 220, height: 60 })
