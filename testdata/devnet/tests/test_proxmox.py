@@ -18,7 +18,8 @@ pytestmark = pytest.mark.skipif(plugin_dir("proxmox") is None, reason="omini-plu
 
 WED = at_local(2, 10, 0)  # Wednesday 10:00, an ordinary working day
 NODES = ("pve01", "pve02", "pve03")
-STOPPED = {"tpl-debian12", "old-erp", "ct-test"}
+STOPPED = {"old-erp": "pve02", "ct-test": "pve03"}  # shut down: reported stopped
+TEMPLATES = {"tpl-debian12"}  # never reported
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +46,12 @@ def wed(emu):
 
 
 def guests_under(devices: dict[str, dict], node: str) -> set[str]:
-    return {n for n, d in devices.items() if any(nb.get("remote_name") == node for nb in d.get("neighbors") or [])}
+    """The running guests under a node (stopped ones are reported too, marked)."""
+    return {
+        n
+        for n, d in devices.items()
+        if not d.get("stopped") and any(nb.get("remote_name") == node for nb in d.get("neighbors") or [])
+    }
 
 
 def iface(dev: dict, name: str) -> dict:
@@ -119,8 +125,12 @@ def test_every_running_guest_under_its_node(wed, world):
         want = {g.name for g in snap.guests(node)}
         assert guests_under(wed, node) == want
     assert [len(guests_under(wed, n)) for n in NODES] == [7, 10, 4]
-    assert len(wed) == 3 + 21
-    assert not STOPPED & set(wed)  # stopped guests and templates are left out
+    assert len(wed) == 3 + 21 + len(STOPPED)
+    assert not TEMPLATES & set(wed)  # templates are left out
+    for name, node in STOPPED.items():
+        d = wed[name]
+        assert d["stopped"] is True and d["neighbors"][0]["remote_name"] == node, name
+        assert d.get("uptime_s") is None and d.get("cpu_pct") is None, name  # nothing live
     for node in NODES:
         for g in guests_under(wed, node):
             [nb] = wed[g]["neighbors"]
