@@ -1282,7 +1282,10 @@ for many devices at once.
      the integration are masked in everything shown or logged.
   2. **Every run is kept**: the last 50 runs of each integration (when, how
      long, the outcome, the kind of error, the plugin's log from INFO up,
-     the traceback), shown under the integration's details.
+     the traceback), shown under the integration's details. Collections,
+     changes and backups all count; connection tests do not (they belong to
+     the form). Each log keeps its last 32 KB, where the traceback is, and
+     goes with the integration when it is deleted.
   3. **Omini's own log in the UI**: the last ~2000 lines in memory, filtered
      by level and component, and included, anonymized, in the diagnostics
      file. Gone on restart.

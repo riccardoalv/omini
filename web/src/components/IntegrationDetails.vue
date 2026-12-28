@@ -8,6 +8,7 @@ import { formatAgo, formatDateTime } from '@/lib/format'
 import type { Integration, IntegrationType } from '@/lib/types'
 
 import IntegrationFields from './IntegrationFields.vue'
+import IntegrationRuns from './IntegrationRuns.vue'
 import ScanCapabilities from './ScanCapabilities.vue'
 
 const props = defineProps<{ integration: Integration; type: IntegrationType }>()
@@ -115,6 +116,12 @@ const status = computed(() => props.integration.status)
         </button>
       </div>
     </form>
+
+    <IntegrationRuns
+      class="history"
+      :integration-id="integration.id"
+      :stamp="status?.collected_at"
+    />
   </div>
 </template>
 
@@ -159,6 +166,9 @@ h3 {
 }
 .alert {
   margin: 0 0 10px;
+}
+.history {
+  grid-column: 1 / -1;
 }
 @media (max-width: 760px) {
   .details {

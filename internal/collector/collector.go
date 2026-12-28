@@ -381,7 +381,9 @@ func (c *Collector) collectOne(ctx context.Context, in store.Integration) store.
 	busy := c.lockIntegration(in.ID)
 	defer busy.Unlock()
 	start := c.opts.Now()
-	devices, err := c.runIntegration(ctx, in)
+	runLog := &integration.RunLog{}
+	devices, err := c.runIntegration(integration.WithRunLog(ctx, runLog), in)
+	c.saveRun(ctx, in.ID, "collect", start, countDevices(devices), err, runLog)
 	snap := store.Snapshot{
 		IntegrationID: in.ID,
 		CollectedAt:   start,
@@ -426,6 +428,7 @@ func (c *Collector) runIntegration(ctx context.Context, in store.Integration) (d
 	defer func() {
 		// A buggy integration must never take the whole collector down.
 		if r := recover(); r != nil {
+			integration.RunLogFrom(ctx).Fail(integration.FailurePanicked)
 			devices, err = nil, fmt.Errorf("integration panicked: %v", r)
 		}
 	}()
@@ -716,6 +719,21 @@ func applyOverrides(n *topology.Node, e store.InventoryEntry) {
 // countDevices counts devices and the hosts they report (a network scan
 // reports a single gateway with every host under it), without counting a
 // device twice when it also appears among the hosts.
+// saveRun records one run in the integration's history. A run that could
+// not be saved is only logged: the history must never stop a round.
+func (c *Collector) saveRun(ctx context.Context, id int64, action string, start time.Time, devices int, err error, l *integration.RunLog) {
+	r := store.Run{
+		IntegrationID: id, Action: action, StartedAt: start, DurationMs: c.opts.Now().Sub(start).Milliseconds(),
+		OK: err == nil, Devices: devices, Log: l.String(),
+	}
+	if err != nil {
+		r.Error, r.Failure = err.Error(), string(l.Failure())
+	}
+	if err := c.store.AddRun(context.WithoutCancel(ctx), r); err != nil {
+		slog.Warn("could not save an integration run", "integration", id, "err", err)
+	}
+}
+
 func countDevices(devices []model.Device) int {
 	n := len(devices)
 	own := map[string]bool{}

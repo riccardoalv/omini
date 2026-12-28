@@ -362,6 +362,29 @@ func (s *Server) runIntegration(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// integrationRuns lists an integration's last runs, newest first, with what
+// it logged: the place to see why it failed.
+func (s *Server) integrationRuns(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if _, err := s.Store.GetIntegration(r.Context(), id); err != nil {
+		if isNotFound(err) {
+			writeError(w, http.StatusNotFound, "integration not found")
+		} else {
+			internalError(w, err)
+		}
+		return
+	}
+	runs, err := s.Store.ListRuns(r.Context(), id)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, runs)
+}
+
 type testInput struct {
 	ID     int64              `json:"id"` // optional: test an existing integration with edited values
 	Type   string             `json:"type"`

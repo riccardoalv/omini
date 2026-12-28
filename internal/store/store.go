@@ -399,6 +399,23 @@ var migrations = []string{
 		muted_at INTEGER NOT NULL
 	);
 	`,
+	// 32: each integration's last runs (collections, changes, backups): how
+	// they ended and what the integration logged, to see why one failed.
+	`
+	CREATE TABLE integration_runs (
+		id             INTEGER PRIMARY KEY,
+		integration_id INTEGER NOT NULL REFERENCES integrations(id) ON DELETE CASCADE,
+		action         TEXT    NOT NULL, -- collect | apply | backup
+		started_at     INTEGER NOT NULL, -- unix milliseconds
+		duration_ms    INTEGER NOT NULL,
+		ok             INTEGER NOT NULL,
+		error          TEXT    NOT NULL DEFAULT '',
+		failure        TEXT    NOT NULL DEFAULT '', -- integration.Failure
+		devices        INTEGER NOT NULL DEFAULT 0,
+		log            TEXT    NOT NULL DEFAULT ''  -- already free of credentials
+	);
+	CREATE INDEX integration_runs_by_integration ON integration_runs (integration_id, id);
+	`,
 }
 
 // Open opens (creating if needed) the database at path and applies migrations.

@@ -135,10 +135,15 @@ Traffic is computed from interface counters, between two collections:
 
 1. Open the integration and press **Test connection**: plugins say what is
    wrong (address, credentials, missing permissions).
-2. Check the error under the integration's name. "did not answer within ..."
-   means it ran past its time limit (the device is slow or unreachable).
-3. Turn on `OMINI_LOG_LEVEL=debug` and look at the log: the plugin's own
-   output (stderr) and tracebacks are there.
+2. Open the integration's details and look at **Recent runs**: its last 50
+   collections, changes and backups, each with how it ended. Click a failed
+   one for the error and everything the plugin logged during that run (its
+   messages from INFO up and the traceback), with the integration's secrets
+   masked. **Copy** puts both in the clipboard, ready for an issue.
+   "Did not answer in time" means it ran past its time limit (the device is
+   slow or unreachable); "Invalid answer" quotes where the answer broke.
+3. For more, turn on `OMINI_LOG_LEVEL=debug`: Omini's own log has the same
+   plugin output too.
 
 Common causes:
 

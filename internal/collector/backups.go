@@ -92,7 +92,7 @@ func (c *Collector) BackupNow(ctx context.Context, integrationID int64) error {
 	return c.backupIntegration(ctx, in, b)
 }
 
-func (c *Collector) backupIntegration(ctx context.Context, in store.Integration, b integration.Backuper) error {
+func (c *Collector) backupIntegration(ctx context.Context, in store.Integration, b integration.Backuper) (err error) {
 	impl, err := c.reg.Get(in.Type)
 	if err != nil {
 		return err
@@ -105,9 +105,12 @@ func (c *Collector) backupIntegration(ctx context.Context, in store.Integration,
 	if t, ok := b.(interface{ Timeout() time.Duration }); ok && t.Timeout() > limit {
 		limit = t.Timeout()
 	}
-	ctx2, cancel := context.WithTimeout(integration.WithInstance(ctx, in.ID), limit)
+	start, runLog := c.opts.Now(), &integration.RunLog{}
+	var backups []model.ConfigBackup
+	defer func() { c.saveRun(ctx, in.ID, "backup", start, len(backups), err, runLog) }()
+	ctx2, cancel := context.WithTimeout(integration.WithRunLog(integration.WithInstance(ctx, in.ID), runLog), limit)
 	defer cancel()
-	backups, err := b.Backup(ctx2, cfg)
+	backups, err = b.Backup(ctx2, cfg)
 	if err != nil {
 		return err
 	}

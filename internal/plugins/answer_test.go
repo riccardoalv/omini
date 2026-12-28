@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/riccardoalv/omini/internal/integration"
 	"github.com/riccardoalv/omini/internal/model"
@@ -67,4 +68,50 @@ func TestExcerptNeverCutsASecretInHalf(t *testing.T) {
 func jsonErr(out []byte) error {
 	var v any
 	return json.Unmarshal(out, &v)
+}
+
+// TestARunRecordsWhatThePluginLogged: the run log gets the plugin's stderr
+// with its secrets masked, and the kind of failure that ended the run.
+func TestARunRecordsWhatThePluginLogged(t *testing.T) {
+	dev := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dev, "plugin.yaml"), []byte(`id: chatty
+name: Chatty
+version: 1.0.0
+protocol: 1
+entrypoint: main.sh
+timeout_s: 5
+fields:
+  - {key: host, type: host, required: true}
+  - {key: token, type: secret}
+`), 0o644)
+	_ = os.WriteFile(filepath.Join(dev, "main.sh"), []byte(`cat > /dev/null
+echo "INFO omini.plugin: logging in with s3cr3t-t0ken" >&2
+case "$(cat "$0.mode")" in
+  error) echo '{"error":"invalid API key"}'; exit 1 ;;
+  slow) exec sleep 5 ;;
+  *) echo '{"devices":[]}' ;;
+esac
+`), 0o644)
+	m := &Manager{Dir: t.TempDir(), DevDirs: []string{dev}, Interpreter: "/bin/sh"}
+	list, errs := m.Load()
+	if len(errs) != 0 || len(list) != 1 {
+		t.Fatalf("load: %v", errs)
+	}
+	cfg := integration.Config{"host": "x", "token": "s3cr3t-t0ken"}
+	for _, c := range []struct {
+		mode string
+		want integration.Failure
+	}{{"ok", ""}, {"error", integration.FailureReported}, {"slow", integration.FailureTimeout}} {
+		_ = os.WriteFile(filepath.Join(dev, "main.sh.mode"), []byte(c.mode), 0o644)
+		l := &integration.RunLog{}
+		ctx, cancel := context.WithTimeout(integration.WithRunLog(context.Background(), l), 2*time.Second)
+		_, _ = m.Integration(list[0]).Collect(ctx, cfg)
+		cancel()
+		if l.Failure() != c.want {
+			t.Errorf("%s: failure = %q, want %q", c.mode, l.Failure(), c.want)
+		}
+		if got := l.String(); !strings.Contains(got, "logging in with ***") || strings.Contains(got, "s3cr3t") {
+			t.Errorf("%s: log = %q", c.mode, got)
+		}
+	}
 }

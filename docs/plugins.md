@@ -247,7 +247,7 @@ if __name__ == "__main__":
 | `omini_sdk.http` | `Client` (HTTP with timeouts, retries and those errors), `Session`, `LoginBackoff`, `settings(cfg)` |
 | `omini_sdk.changes` | `apply_verify(apply, verify, undo)`: apply, check, undo when it does not take |
 | `Config` | The `cfg` argument: a dict of the form values, with `cfg.str(key, default)`, `cfg.bool(key, default)`, `cfg.int(key, default)` and `cfg.state_dir` |
-| `log` | A `logging` logger that writes to stderr (shown in Omini's log at debug level) |
+| `log` | A `logging` logger that writes to stderr: INFO and up is kept with the run, in the integration's **Recent runs** |
 | Models | `Change`, `ConfigBackup`, `Device`, `Interface`, `Neighbor`, `FdbEntry`, `ArpEntry`, `DhcpLease`, `DhcpReservation`, `DnsRecord`, `WirelessClient`, `WifiNetwork`, `Gateway`, `Firmware`, `Storage`, `Temperature`, `Transceiver`, `PortStp`, `PortVlans`, `Vlan`, `Network`, `NetworkDhcp`, `PausedDevice`, `Service`, `VpnPeer`, `DhcpPool`, `FirewallStates`, `Host` |
 
 The models are pydantic classes generated from Omini's JSON Schema
@@ -523,9 +523,13 @@ run:
    {"error": "wrong username or password"}
    ```
 
-4. Logs go to stderr. Omini shows them at debug level, and the end of the
-   log in the error when the plugin fails. With the SDK, stdout carries only
-   the answer: a `print()` (yours or a library's) goes to the log.
+4. Logs go to stderr. Omini keeps them with each run (the integration's
+   **Recent runs**, the last 50, up to the last 32 KB of each, secrets
+   masked), shows them at debug level in its own log, and puts the end of
+   the log in the error when the plugin fails without an answer. With the
+   SDK, stdout carries only the answer: a `print()` (yours or a library's)
+   goes to the log. Log what helps someone else see why a run failed (which
+   API call, which device), never the credentials.
 
 The SDK checks the answer before writing it: a number JSON cannot carry
 (`float("nan")`, an API that answers `NaN`) is left out with a warning
