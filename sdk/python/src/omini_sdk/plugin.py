@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import sys
 import traceback
 from collections.abc import Callable, Iterable
@@ -83,15 +84,51 @@ BackupFn = Callable[[Config], Iterable[ConfigBackup | dict[str, Any]]]
 
 
 def _devices(items: Iterable[Device | dict[str, Any]]) -> dict[str, Any]:
-    devices = [d if isinstance(d, Device) else Device.model_validate(d) for d in items]
-    return {
-        "devices": [d.model_dump(mode="json", exclude_none=True, by_alias=True) for d in devices]
-    }
+    devices = [_valid(Device, d, f"devices[{i}]") for i, d in enumerate(items)]
+    dumped = [d.model_dump(mode="json", exclude_none=True, by_alias=True) for d in devices]
+    return {"devices": _finite(dumped, "devices")}
 
 
 def _backups(items: Iterable[ConfigBackup | dict[str, Any]]) -> dict[str, Any]:
-    backups = [b if isinstance(b, ConfigBackup) else ConfigBackup.model_validate(b) for b in items]
-    return {"backups": [b.model_dump(mode="json", exclude_none=True) for b in backups]}
+    backups = [_valid(ConfigBackup, b, f"backups[{i}]") for i, b in enumerate(items)]
+    dumped = [b.model_dump(mode="json", exclude_none=True) for b in backups]
+    return {"backups": _finite(dumped, "backups")}
+
+
+class _InvalidData(Exception):
+    """What the plugin returned does not fit the schema; the message names the field."""
+
+
+def _valid(model: Any, item: Any, path: str) -> Any:
+    """Validates one returned item, naming the field that does not fit
+    ("devices[2].interfaces[0].speed_mbps") so the error says where to look."""
+    if isinstance(item, model):
+        return item
+    try:
+        return model.model_validate(_finite(item, path) if isinstance(item, dict) else item)
+    except ValidationError as e:
+        err = e.errors()[0]
+        where = path + "".join(f"[{p}]" if isinstance(p, int) else f".{p}" for p in err["loc"])
+        raise _InvalidData(f"the plugin returned invalid data at {where}: {err['msg']}") from e
+
+
+def _finite(value: Any, path: str) -> Any:
+    """Drops the numbers JSON cannot carry (NaN, Infinity: a device that
+    answers "NaN" for a reading), each with a warning naming its field, so one
+    odd reading costs that value and not the whole answer."""
+    if isinstance(value, float) and not math.isfinite(value):
+        log.warning("left out %s: %s is not a number JSON can carry", path, value)
+        return None
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            v = _finite(v, f"{path}.{k}")
+            if v is not None:
+                out[k] = v
+        return out
+    if isinstance(value, list):
+        return [_finite(v, f"{path}[{i}]") for i, v in enumerate(value)]
+    return value
 
 
 class Plugin:
@@ -160,6 +197,9 @@ class Plugin:
             return {"message": str(self._test(cfg))}, 0
         except PluginError as e:
             return {"error": str(e)}, 1
+        except _InvalidData as e:
+            traceback.print_exc(file=sys.stderr)
+            return {"error": str(e)}, 1
         except ValidationError as e:
             traceback.print_exc(file=sys.stderr)
             return {"error": f"the plugin returned invalid data: {e.errors()[0]['msg']}"}, 1
@@ -172,9 +212,15 @@ class Plugin:
         logging.basicConfig(
             stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(name)s: %(message)s"
         )
-        response, code = self.handle((stdin or sys.stdin).read())
         out = stdout or sys.stdout
-        out.write(json.dumps(response, separators=(",", ":")) + "\n")
+        # stdout carries only the answer: anything the plugin or a library
+        # prints while it runs goes to the log instead of breaking the JSON.
+        real, sys.stdout = sys.stdout, sys.stderr
+        try:
+            response, code = self.handle((stdin or sys.stdin).read())
+        finally:
+            sys.stdout = real
+        out.write(json.dumps(response, separators=(",", ":"), allow_nan=False) + "\n")
         out.flush()
         sys.exit(code)
 

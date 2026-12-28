@@ -1227,3 +1227,20 @@ for many devices at once.
     `grafana/grafana`) stays; any other registry's repository becomes
     `image-N` (the tag stays), also inside `os_version`; stacks become
     `stack-N`.
+- **Errors say why** (maintainer, 2026-12-28): a tester got "plugin omada
+  gave an invalid answer: invalid character 'N'" and nothing else; the
+  plugin's log only reached the container at debug level and the answer was
+  thrown away. Agreed, delivered in three steps:
+  1. **The answer is always readable**: the SDK keeps stdout for the answer
+     (what a plugin or a library prints goes to the log), leaves out a
+     number JSON cannot carry (NaN, Infinity) with a warning naming its
+     field, and names the field of invalid data
+     (`devices[0].interfaces[1].speed_mbps`). When the core still cannot
+     read an answer, the error quotes it around where it broke. Secrets of
+     the integration are masked in everything shown or logged.
+  2. **Every run is kept**: the last 50 runs of each integration (when, how
+     long, the outcome, the kind of error, the plugin's log from INFO up,
+     the traceback), shown under the integration's details.
+  3. **Omini's own log in the UI**: the last ~2000 lines in memory, filtered
+     by level and component, and included, anonymized, in the diagnostics
+     file. Gone on restart.

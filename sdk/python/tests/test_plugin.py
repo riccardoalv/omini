@@ -161,3 +161,48 @@ def test_backup(plugin):
             {"device": "sw", "format": "json", "content": "{}"},
         ]
     }
+
+
+def test_a_number_json_cannot_carry_is_left_out(caplog):
+    p = Plugin()
+
+    @p.collect
+    def collect(cfg):
+        return [{"key": "ap", "name": "ap", "cpu_pct": float("nan"), "mem_pct": 40.0}]
+
+    out = io.StringIO()
+    with pytest.raises(SystemExit) as e:
+        p.run(stdin=io.StringIO(request()), stdout=out)
+    assert e.value.code == 0
+    assert json.loads(out.getvalue()) == {"devices": [{"key": "ap", "name": "ap", "mem_pct": 40.0}]}
+    assert "left out devices[0].cpu_pct: nan" in caplog.text
+
+
+def test_what_the_plugin_prints_goes_to_the_log(capsys):
+    p = Plugin()
+
+    @p.collect
+    def collect(cfg):
+        print("No VLANs on this site")
+        return [{"key": "ap", "name": "ap"}]
+
+    out = io.StringIO()
+    with pytest.raises(SystemExit):
+        p.run(stdin=io.StringIO(request()), stdout=out)
+    assert json.loads(out.getvalue()) == {"devices": [{"key": "ap", "name": "ap"}]}
+    assert "No VLANs on this site" in capsys.readouterr().err
+
+
+def test_invalid_data_names_its_field():
+    p = Plugin()
+
+    @p.collect
+    def collect(cfg):
+        ports = [{"name": "1"}, {"name": "2", "speed_mbps": -5}]
+        return [{"key": "sw", "name": "sw", "interfaces": ports}]
+
+    resp, code = p.handle(request())
+    assert code == 1
+    assert resp["error"].startswith(
+        "the plugin returned invalid data at devices[0].interfaces[1].speed_mbps:"
+    )
