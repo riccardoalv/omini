@@ -17,6 +17,7 @@ var nodeColumns = []struct{ table, column string }{
 	{"traffic_hours", "node_id"},
 	{"presence_events", "node_id"},
 	{"alerts", "node_id"},
+	{"alert_mutes", "node_id"},
 	{"attachments", "node_id"},
 	{"config_changes", "node_id"},
 	{"config_changes", "target_id"},
@@ -28,7 +29,8 @@ var nodeColumns = []struct{ table, column string }{
 
 // RenameNode moves everything kept for the node from to the node to: its
 // inventory entry (with the user's alias, type and icon), position, port
-// labels, traffic and presence history, alerts, changes, backups and areas.
+// labels, traffic and presence history, alerts and their mute, changes,
+// backups and areas.
 // A device whose key changed (a plugin that picks its MAC differently) keeps
 // its history this way. Rows the new node already has win over the old ones.
 func (s *Store) RenameNode(ctx context.Context, from, to string) error {

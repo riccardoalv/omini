@@ -37,6 +37,7 @@ import { useMapGraph } from '@/composables/useMapGraph'
 import { useMapLayout } from '@/composables/useMapLayout'
 import { useNetworkFilter } from '@/composables/useNetworkFilter'
 import { alertsState, attentionCount } from '@/lib/alerts'
+import { mutesState } from '@/lib/mutes'
 import { pauseOf, pausedMacs } from '@/lib/paused'
 import { api } from '@/lib/api'
 import { areaIdOf, densest } from '@/lib/areas'
@@ -235,6 +236,7 @@ async function load() {
       alertsState.list = topo.alerts
       alertsState.loaded = true
     }
+    if (topo.mutes) mutesState.list = topo.mutes
     focusRequested()
     // Never overwrite an area while the user is moving, resizing or renaming it.
     if (!areaBusy.value && editingArea.value === undefined) areas.value = topo.areas ?? []

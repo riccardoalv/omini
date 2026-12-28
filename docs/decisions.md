@@ -690,6 +690,26 @@ tested with fixtures). The rules that are easy to break:
     forwarder's parameter, a function literal's results). A name missing
     from `Kinds()`, a type no rule raises, or a form the test cannot follow
     fails it.
+- **Muting a device** (maintainer, 2026-12-28): **Mute** in the device panel
+  silences every alert of the device (no per-type-per-device) for 1 h, 8 h,
+  24 h, 7 days or until unmuted, and ends by itself. The effect is a
+  disabled type's: not raised, not notified, open alerts resolve silently on
+  the next round; after the mute, alerts that come back are new and notified
+  (cooldown applies). Stored in the `alert_mutes` table by map node id (the
+  alerts' `node_id`), moved with the node when its id changes, read each
+  round (mutes that ended are deleted); a muted client is never forgotten.
+  The rules stay pure: `insights.Input.Muted` and `EvaluateSplit`, which
+  answers what it silenced so the collector drops those changes from the
+  notifications. "The device" is the alert's node, plus: a link alert whose
+  port is the upstream device's (`slow_uplink`, `fast_ethernet` carry it in
+  `Insight.Involves`, not stored) is muted by either end; an app (`app`
+  node) is muted with the device it runs on. Clients, virtual machines and
+  containers, and segments behind a port are devices of their own (muting
+  an access point does not silence its clients' weak signal), and alerts
+  with no node (a failing integration, channel plans, bursts) are never
+  muted by a device. The map's muted mark comes with `/api/topology`
+  (`mutes`, read live, so a mute shows at once); Settings → Alerts lists the
+  muted devices.
 - **Notifications**: Telegram, e-mail, Slack, Discord, ntfy and webhooks; one
   message per channel per round, a **card per device** with its details, what
   to do and a link to it (maintainer's rule: informative, and no emoji — the

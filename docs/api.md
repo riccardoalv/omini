@@ -219,6 +219,8 @@ optional `color` (`#rrggbb`); a device has at most one owner
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/alerts` | Open alerts; `?resolved_hours=N` (1 to 2160) adds those resolved in the last N hours. Each has `id`, `key`, `rule`, `severity`, `node_id`, `params`, `opened_at`, `updated_at`, `resolved_at`, `dismissed` |
+| `GET` | `/api/mutes` | The devices whose alerts are [muted](alerts.md#muting-a-device) now: `node_id`, `until` (left out: until unmuted), `muted_at`. `GET /api/topology` answers them too, as `mutes` |
+| `PUT`, `DELETE` | `/api/nodes/{id}/mute` | `PUT` body `{duration}` (`1h`, `8h`, `24h`, `7d` or `forever`) mutes every alert of the node, replacing a mute it had, and answers the mute; another duration answers 400, a node neither on the map nor in the device list 404. `DELETE` unmutes it (204; 404 when not muted). Both ask for a round, from which they apply |
 | `POST` | `/api/alerts/dismiss` | Body `{severity}` (`critical`, `warning`, `info`; empty or left out: all) dismisses every open alert of that severity not dismissed yet, in one call; answers `{dismissed: N}`. Another severity answers 400 |
 | `POST` | `/api/alerts/{id}/dismiss` | Body `{dismissed: true}` hides the alert until it resolves; `false` shows it again |
 | `GET` | `/api/presence` | The presence timeline, newest first: `id`, `node_id`, `kind` (`join`, `leave`), `at`, `first`, `label`, `mac`, `ip`. Query: `node` (one device), `first=1` (first sightings only), `before` (an event id, for the next page), `limit` (1 to 500) |

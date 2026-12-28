@@ -690,6 +690,21 @@ export default {
     namesHint:
       "Destinations are named from the lookups your AdGuard Home or Pi-hole saw (kept for a day); without one, they show as addresses. Export the router's LAN interfaces: traffic on the WAN, after NAT, cannot be told apart by device.",
   },
+  mute: {
+    mute: 'Mute',
+    hint: 'Raise and notify no alert of this device (its ports and apps too) for a while; its open alerts resolve.',
+    durations: {
+      '1h': 'For 1 hour',
+      '8h': 'For 8 hours',
+      '24h': 'For 24 hours',
+      '7d': 'For 7 days',
+      forever: 'Until I unmute it',
+    },
+    muted: 'Alerts muted',
+    until: 'Muted until {when}',
+    forever: 'Muted',
+    unmute: 'Unmute',
+  },
   insights: {
     title: 'Alerts',
     subtitle: 'What needs attention on your network, and who came and went.',
@@ -1439,7 +1454,7 @@ export default {
       changes: { title: 'Changes', hint: 'What Omini may change on your devices' },
       alerts: {
         title: 'Alerts',
-        hint: 'When errors, signal, disk, CPU and uplinks alert, and which alerts are on',
+        hint: 'When errors, signal, disk, CPU and uplinks alert, which alerts are on, and muted devices',
       },
       notifications: {
         title: 'Notifications',
@@ -1458,6 +1473,11 @@ export default {
     map: 'Map',
     collapseThreshold: 'Group clients when there are more than',
     collapseHint: 'Applies per access point, switch or segment.',
+    mutes: {
+      title: 'Muted devices',
+      hint: 'Their alerts are neither raised nor notified. Mute a device from its panel on the map.',
+      none: 'No device is muted.',
+    },
     alertTypes: {
       title: 'Alert types',
       hint: 'Turn off the alerts you do not want. A type turned off is never raised nor notified; its open alerts resolve on the next round.',
@@ -1506,7 +1526,7 @@ export default {
       days: '{n} day | {n} days',
       forget: 'Forget devices offline for more than',
       forgetHint:
-        'They leave the device list for good; one that comes back is a new device. Only time Omini was running counts, and a device is kept while the integration that saw it fails. Devices you named, noted, gave an owner, hid, changed the type or icon of, placed on the map or in an area, reserved an address for, paused or gave a local name are always kept, and so are network gear and the virtual machines and containers Omini recognizes by their MAC.',
+        'They leave the device list for good; one that comes back is a new device. Only time Omini was running counts, and a device is kept while the integration that saw it fails. Devices you named, noted, gave an owner, hid, changed the type or icon of, placed on the map or in an area, reserved an address for, paused, muted or gave a local name are always kept, and so are network gear and the virtual machines and containers Omini recognizes by their MAC.',
       never: 'Never',
       randomOnly: 'Only devices with a private or locally administered MAC',
       randomOnlyHint:

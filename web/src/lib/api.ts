@@ -29,6 +29,8 @@ import type {
   ChannelResult,
   ChangeSettings,
   AlertSettings,
+  Mute,
+  MuteDuration,
   Severity,
   AlertThresholdSettings,
   MapSettings,
@@ -282,6 +284,13 @@ export const api = {
     ),
   dismissAlert: (id: number, dismissed: boolean) =>
     request<void>('POST', `/api/alerts/${id}/dismiss`, { dismissed }),
+  /** Devices whose alerts are muted now. */
+  mutes: () => request<Mute[]>('GET', '/api/mutes'),
+  /** Mutes every alert of a node for a while. */
+  muteNode: (nodeId: string, duration: MuteDuration) =>
+    request<Mute>('PUT', `/api/nodes/${encodeURIComponent(nodeId)}/mute`, { duration }),
+  unmuteNode: (nodeId: string) =>
+    request<void>('DELETE', `/api/nodes/${encodeURIComponent(nodeId)}/mute`),
   /** Dismisses every open alert (of one severity, when given) in one call. */
   dismissAlerts: (severity?: Severity) =>
     request<{ dismissed: number }>('POST', '/api/alerts/dismiss', severity ? { severity } : {}),

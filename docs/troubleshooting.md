@@ -233,7 +233,7 @@ set `OMINI_NMAP=install`.
 3. An alert that opens again within 30 minutes of its last notification is
    not sent again, and the resolution of a dismissed alert is not sent.
    Nothing is sent about an alert type turned off in Settings → Alerts →
-   Alert types.
+   Alert types, nor about a muted device (Settings → Alerts → Muted devices).
 4. Messages are sent at the end of a collection round, when an alert opens or
    resolves, not for alerts that were already open when the channel was
    added.

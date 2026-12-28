@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Handle, Position } from '@vue-flow/core'
-import { AlertTriangle, Pause, SignalLow, StickyNote, Wifi } from 'lucide-vue-next'
+import { AlertTriangle, BellOff, Pause, SignalLow, StickyNote, Wifi } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -23,6 +23,8 @@ export interface NodeData {
   alert?: Severity
   /** A router pauses its internet. */
   paused?: boolean
+  /** Its alerts are muted. */
+  muted?: boolean
 }
 
 const props = defineProps<{ data: NodeData; selected?: boolean }>()
@@ -97,6 +99,9 @@ const weak = computed(() => (n.value?.signal_dbm ?? 0) < -75)
     <span v-if="n?.note" class="note-mark" data-test="node-note" :title="n.note">
       <StickyNote :size="10" :stroke-width="2.5" />
     </span>
+    <span v-if="data.muted" class="muted-mark" data-test="node-muted" :title="t('mute.muted')">
+      <BellOff :size="10" :stroke-width="2.5" />
+    </span>
     <span v-if="data.paused" class="paused-mark" data-test="node-paused" :title="t('host.paused')">
       <Pause :size="10" :stroke-width="3" />
     </span>
@@ -169,6 +174,22 @@ const weak = computed(() => (n.value?.signal_dbm ?? 0) < -75)
   border: 2px solid var(--bg);
   border-radius: 50%;
   color: #fff;
+  pointer-events: none;
+}
+.muted-mark {
+  position: absolute;
+  bottom: -7px;
+  left: -7px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-muted);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
   pointer-events: none;
 }
 .paused-mark {

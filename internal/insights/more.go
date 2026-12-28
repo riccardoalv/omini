@@ -108,9 +108,11 @@ func fastEthernet(in Input, idx index) []Insight {
 		if slices.Contains(fastEthernetKinds, dst.Type) {
 			continue // made with a 100 Mbps port: nothing to fix
 		}
-		out = append(out, node("fast_ethernet", Warning, dst, e.Source+"|"+e.SourcePort, map[string]any{
+		f := node("fast_ethernet", Warning, dst, e.Source+"|"+e.SourcePort, map[string]any{
 			"speed_mbps": e.SpeedMbps, "from": src.Label, "port": e.SourcePort,
-		}))
+		})
+		f.Involves = []string{src.ID} // the port is the upstream device's
+		out = append(out, f)
 	}
 	return out
 }

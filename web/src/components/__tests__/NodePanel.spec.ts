@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { alertsState } from '@/lib/alerts'
+import { mutesState } from '@/lib/mutes'
 import { api } from '@/lib/api'
 import { prefs } from '@/lib/prefs'
 import type { TopoNode } from '@/lib/types'
@@ -21,6 +22,8 @@ vi.mock('@/lib/api', async (orig) => {
       setPortLabel: vi.fn<typeof mod.api.setPortLabel>(),
       scanNode: vi.fn<typeof mod.api.scanNode>(),
       wifiChannelPlan: vi.fn<typeof mod.api.wifiChannelPlan>(),
+      muteNode: vi.fn<typeof mod.api.muteNode>(),
+      unmuteNode: vi.fn<typeof mod.api.unmuteNode>(),
     },
   }
 })
@@ -765,5 +768,56 @@ describe('NodePanel IPv6', () => {
 
   it('has no IPv6 line without IPv6', () => {
     expect(mountPanel(firewall).find('[data-test=ipv6]').exists()).toBe(false)
+  })
+})
+
+describe('NodePanel mute', () => {
+  beforeEach(() => {
+    mutesState.list = []
+    vi.mocked(api.muteNode).mockReset()
+    vi.mocked(api.unmuteNode).mockReset().mockResolvedValue()
+  })
+
+  it('mutes the device for the time chosen, then says until when', async () => {
+    const until = new Date(Date.now() + 8 * 3600_000).toISOString()
+    vi.mocked(api.muteNode).mockResolvedValue({
+      node_id: firewall.id,
+      until,
+      muted_at: new Date().toISOString(),
+    })
+    const w = mountPanel(firewall)
+    expect(w.find('[data-test=mute-menu]').exists()).toBe(false)
+    await w.get('[data-test=mute]').trigger('click')
+    expect(w.findAll('[data-test=mute-menu] [role=menuitem]').map((b) => b.text())).toEqual([
+      'For 1 hour',
+      'For 8 hours',
+      'For 24 hours',
+      'For 7 days',
+      'Until I unmute it',
+    ])
+    await w.get('[data-test=mute-8h]').trigger('click')
+    await flushPromises()
+    expect(api.muteNode).toHaveBeenCalledWith(firewall.id, '8h')
+    expect(w.get('[data-test=muted]').text()).toContain('Muted until')
+    expect(w.find('[data-test=mute]').exists()).toBe(false)
+  })
+
+  it('shows a mute with no end, and unmutes', async () => {
+    mutesState.list = [{ node_id: firewall.id, muted_at: new Date().toISOString() }]
+    const w = mountPanel(firewall)
+    expect(w.get('[data-test=muted]').text()).toContain('Muted')
+    expect(w.get('[data-test=muted]').text()).not.toContain('until')
+    await w.get('[data-test=unmute]').trigger('click')
+    await flushPromises()
+    expect(api.unmuteNode).toHaveBeenCalledWith(firewall.id)
+    expect(mutesState.list).toEqual([])
+    expect(w.find('[data-test=mute]').exists()).toBe(true)
+  })
+
+  it('takes a mute that ended for none', () => {
+    mutesState.list = [
+      { node_id: firewall.id, until: new Date(Date.now() - 1000).toISOString(), muted_at: '' },
+    ]
+    expect(mountPanel(firewall).find('[data-test=mute]').exists()).toBe(true)
   })
 })

@@ -8,6 +8,7 @@ be sent to Telegram, e-mail, Slack, Discord, ntfy or any webhook.
 - [Alert rules](#alert-rules)
 - [Alert thresholds](#alert-thresholds)
 - [Turning alert types off](#turning-alert-types-off)
+- [Muting a device](#muting-a-device)
 - [How an alert lives](#how-an-alert-lives)
 - [The Alerts screen](#the-alerts-screen)
 - [Popups and marks](#popups-and-marks)
@@ -138,6 +139,39 @@ is a new one, and notified as such. The types are the alert rules above,
 except that the internet check is two types (`wan_down`, `wan_degraded`) and
 a forward opened by UPnP (`upnp_forward`) is a type apart from
 `port_forward`.
+
+## Muting a device
+
+**Mute** in a device's panel on the map silences **every alert of that
+device** for 1 hour, 8 hours, 24 hours, 7 days or until you unmute it. While
+muted, as for a [type turned off](#turning-alert-types-off):
+
+- none of its alerts is raised, and its open ones resolve on the next round;
+- nothing about it is notified (neither those resolutions);
+- the device has a small muted mark on the map, and its panel says "Muted
+  until ..." (or "Muted") with **Unmute**.
+
+When the time is over it unmutes by itself, from the next round: alerts that
+come back are new ones, notified as usual (the 30-minute cooldown applies).
+**Settings → Alerts → Muted devices** lists every muted device, to unmute it
+from one place. A mute is kept across restarts, follows the device when its
+id changes, and keeps a client from being
+[forgotten](map.md#reading-the-map).
+
+What counts as the device's alerts:
+
+- every alert about the device itself, including those about its own ports
+  and interfaces (errors, half duplex, a link going down, its optical
+  modules...);
+- an alert about a **link** names the device at its lower end but the port
+  of the device above it (`slow_uplink`, `fast_ethernet`): it is muted when
+  either of the two is;
+- an **app** found on it (Jellyfin, Grafana...) is part of it;
+- **not** its clients, nor the virtual machines and containers it runs, nor
+  an unmanaged segment behind one of its ports: they are devices of their
+  own, muted on their own;
+- alerts about no device (a failing integration, a Wi-Fi channel plan, a
+  burst of new devices) are not muted by any device.
 
 ## How an alert lives
 

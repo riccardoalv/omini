@@ -94,3 +94,15 @@ describe('TopologyNode note', () => {
     expect(withNote().find('[data-test=node-note]').exists()).toBe(false)
   })
 })
+
+describe('TopologyNode muted', () => {
+  it('has a small muted mark when its alerts are muted', () => {
+    const at = (muted: boolean) =>
+      mount(TopologyNode, {
+        props: { data: { node: { id: 'x', kind: 'device', label: 'NAS', online: true }, muted } },
+        global: { plugins: plugins(), stubs: { Handle: true } },
+      })
+    expect(at(true).get('[data-test=node-muted]').attributes('title')).toBe('Alerts muted')
+    expect(at(false).find('[data-test=node-muted]').exists()).toBe(false)
+  })
+})

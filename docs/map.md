@@ -68,7 +68,7 @@ the whole period, and a device is kept while the integration that saw it (the
 access point or switch it hung from) is failing. It never forgets network
 gear (managed and unmanaged devices, segments), nor a client you named, gave a
 note or an owner, hid, changed the type or icon of, dragged on the map or put
-in an area, reserved an address for, paused, or gave a local DNS name.
+in an area, reserved an address for, paused, muted, or gave a local DNS name.
 
 A forgotten device that comes back is a new device: its history and first
 seen start over, and it may raise a **new device** alert. A device off for
@@ -374,6 +374,11 @@ own it cannot, and then only the way to the internet is protected.
   it turns that rule off, unless the rule blocks other devices as well. A paused device has
   a pause mark on the map and is listed at the top of the device list. To
   pause all of someone's devices at once, see [People](#people).
+- **Mute** (any node with a panel): none of its alerts is raised nor
+  notified for 1 hour, 8 hours, 24 hours, 7 days or until you unmute it; its
+  open alerts resolve on the next round. A muted node has a small muted mark
+  on the map, and the panel says until when, with **Unmute**. See [Muting a
+  device](alerts.md#muting-a-device).
 
 **Network**, for a device a managed router serves: **Reserve this IP** (a
 DHCP reservation on the router, keeping its address; a router that refuses

@@ -118,14 +118,29 @@ func (c *Collector) watch(ctx context.Context, topo topology.Topology, inventory
 			in.Open[a.Key] = true
 		}
 	}
-	found := insights.Evaluate(in)
+	if mutes, err := c.store.ListMutes(ctx, now); err != nil {
+		slog.Warn("could not read the muted devices", "err", err)
+	} else if len(mutes) > 0 {
+		in.Muted = make(map[string]bool, len(mutes))
+		for _, m := range mutes {
+			in.Muted[m.NodeID] = true
+		}
+	}
+	found, silenced := insights.EvaluateSplit(in)
+	quiet := make(map[string]bool, len(silenced))
+	for _, f := range silenced {
+		quiet[f.Key] = true
+	}
 	current := make([]store.Alert, 0, len(found))
 	for _, f := range found {
 		current = append(current, store.Alert{Key: f.Key, Rule: f.Rule, Severity: f.Severity, NodeID: f.NodeID, Params: f.Params})
 	}
 	changes, err := c.store.SyncAlerts(ctx, current, now)
-	// The alerts of a type just turned off resolve now: no news to send.
-	changes = slices.DeleteFunc(changes, func(ch store.AlertChange) bool { return th.Disabled(ch.Alert.Rule) })
+	// The alerts of a type just turned off, or of a device just muted, resolve
+	// now: no news to send.
+	changes = slices.DeleteFunc(changes, func(ch store.AlertChange) bool {
+		return quiet[ch.Alert.Key] || in.Silenced(ch.Alert.Rule, ch.Alert.NodeID)
+	})
 	if err != nil {
 		slog.Warn("could not update alerts", "err", err)
 	} else if len(changes) > 0 && c.opts.OnAlerts != nil {

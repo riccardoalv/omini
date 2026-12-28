@@ -703,6 +703,21 @@ const ptBR: typeof en = {
     namesHint:
       'Os destinos ganham nome pelas consultas que seu AdGuard Home ou Pi-hole viu (guardadas por um dia); sem eles, aparecem como endereços. Exporte as interfaces LAN do roteador: na WAN, depois do NAT, não dá para separar o tráfego por dispositivo.',
   },
+  mute: {
+    mute: 'Silenciar',
+    hint: 'Não gera nem notifica nenhum alerta deste dispositivo (nem de suas portas e apps) por um tempo; seus alertas abertos se resolvem.',
+    durations: {
+      '1h': 'Por 1 hora',
+      '8h': 'Por 8 horas',
+      '24h': 'Por 24 horas',
+      '7d': 'Por 7 dias',
+      forever: 'Até eu reativar',
+    },
+    muted: 'Alertas silenciados',
+    until: 'Silenciado até {when}',
+    forever: 'Silenciado',
+    unmute: 'Reativar',
+  },
   insights: {
     title: 'Alertas',
     subtitle: 'O que precisa de atenção na sua rede, e quem entrou e saiu.',
@@ -1620,7 +1635,7 @@ const ptBR: typeof en = {
       changes: { title: 'Alterações', hint: 'O que o Omini pode mudar nos seus equipamentos' },
       alerts: {
         title: 'Alertas',
-        hint: 'Quando erros, sinal, disco, CPU e uplinks geram alerta, e quais alertas estão ligados',
+        hint: 'Quando erros, sinal, disco, CPU e uplinks geram alerta, quais alertas estão ligados e dispositivos silenciados',
       },
       notifications: {
         title: 'Notificações',
@@ -1642,6 +1657,11 @@ const ptBR: typeof en = {
     map: 'Mapa',
     collapseThreshold: 'Agrupar clientes quando houver mais de',
     collapseHint: 'Vale para cada access point, switch ou segmento.',
+    mutes: {
+      title: 'Dispositivos silenciados',
+      hint: 'Seus alertas não são gerados nem notificados. Silencie um dispositivo pelo painel dele no mapa.',
+      none: 'Nenhum dispositivo silenciado.',
+    },
     alertTypes: {
       title: 'Tipos de alerta',
       hint: 'Desligue os alertas que você não quer. Um tipo desligado nunca é gerado nem notificado; seus alertas abertos se resolvem na próxima rodada.',
@@ -1691,7 +1711,7 @@ const ptBR: typeof en = {
       days: '{n} dia | {n} dias',
       forget: 'Esquecer dispositivos offline há mais de',
       forgetHint:
-        'Eles saem da lista de dispositivos de vez; um que voltar é um dispositivo novo. Só conta o tempo em que o Omini estava rodando, e um dispositivo é mantido enquanto a integração que o viu falha. Dispositivos aos quais você deu nome, nota, dono, que ocultou, cujo tipo ou ícone você mudou, que posicionou no mapa ou numa área, com endereço reservado, internet pausada ou nome local são sempre mantidos, assim como equipamentos de rede e as máquinas virtuais e contêineres que o Omini reconhece pelo MAC.',
+        'Eles saem da lista de dispositivos de vez; um que voltar é um dispositivo novo. Só conta o tempo em que o Omini estava rodando, e um dispositivo é mantido enquanto a integração que o viu falha. Dispositivos aos quais você deu nome, nota, dono, que ocultou, cujo tipo ou ícone você mudou, que posicionou no mapa ou numa área, com endereço reservado, internet pausada, alertas silenciados ou nome local são sempre mantidos, assim como equipamentos de rede e as máquinas virtuais e contêineres que o Omini reconhece pelo MAC.',
       never: 'Nunca',
       randomOnly: 'Só dispositivos com MAC privado ou administrado localmente',
       randomOnlyHint:

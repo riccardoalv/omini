@@ -420,11 +420,18 @@ func (s *Server) topology(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	// The muted devices are read now, not at the round: a mute shows at once.
+	mutes, err := s.Store.ListMutes(r.Context(), time.Now())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, struct {
 		collector.State
 		Layout map[string]store.Point `json:"layout"`
 		Areas  []store.Area           `json:"areas"`
-	}{s.Collector.State(), layout, areas})
+		Mutes  []store.Mute           `json:"mutes"`
+	}{s.Collector.State(), layout, areas, mutes})
 }
 
 // runRound starts a collection round now, skipping the integrations' caches
