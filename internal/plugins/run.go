@@ -124,7 +124,7 @@ func (m *Manager) runRequest(ctx context.Context, p *Plugin, action model.Plugin
 	runErr := cmd.Run()
 	log := slog.With("plugin", p.Manifest.ID, "action", action, "duration", time.Since(start).Round(time.Millisecond))
 	if s := stderr.String(); s != "" {
-		log.Debug("plugin log", "stderr", tail(s, 4000))
+		log.Debug("plugin log", "stderr", tail(masked(s, p.Manifest.Fields, cfg), 4000))
 	}
 	if ctx.Err() != nil {
 		return resp, fmt.Errorf("plugin %s did not answer within %s", p.Manifest.ID, timeout(p.Manifest))
@@ -135,12 +135,13 @@ func (m *Manager) runRequest(ctx context.Context, p *Plugin, action model.Plugin
 	out := bytes.TrimSpace(stdout.Bytes())
 	if len(out) == 0 {
 		if runErr != nil {
-			return resp, fmt.Errorf("plugin %s failed: %w: %s", p.Manifest.ID, runErr, tail(stderr.String(), 500))
+			return resp, fmt.Errorf("plugin %s failed: %w: %s", p.Manifest.ID, runErr, tail(masked(stderr.String(), p.Manifest.Fields, cfg), 500))
 		}
 		return resp, errNoOutput
 	}
 	if err := json.Unmarshal(out, &resp); err != nil {
-		return resp, fmt.Errorf("plugin %s gave an invalid answer: %w", p.Manifest.ID, err)
+		log.Warn("plugin gave an invalid answer", "err", err, "stderr", tail(masked(stderr.String(), p.Manifest.Fields, cfg), 4000))
+		return resp, fmt.Errorf("plugin %s gave an invalid answer: %w%s", p.Manifest.ID, err, excerpt(out, err, p.Manifest.Fields, cfg))
 	}
 	if resp.Error != nil {
 		return resp, errors.New(*resp.Error)

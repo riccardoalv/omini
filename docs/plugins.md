@@ -523,7 +523,16 @@ run:
    {"error": "wrong username or password"}
    ```
 
-4. Logs go to stderr. Omini shows them at debug level.
+4. Logs go to stderr. Omini shows them at debug level, and the end of the
+   log in the error when the plugin fails. With the SDK, stdout carries only
+   the answer: a `print()` (yours or a library's) goes to the log.
+
+The SDK checks the answer before writing it: a number JSON cannot carry
+(`float("nan")`, an API that answers `NaN`) is left out with a warning
+naming its field, and data that does not fit the schema fails with its field
+(`the plugin returned invalid data at devices[0].interfaces[1].speed_mbps:
+...`). When Omini cannot read an answer, the error quotes it around where it
+broke; the integration's secret fields are masked there and in the log.
 
 Limits: the manifest's `timeout_s` (60 seconds by default, at most 300) and
 32 MB of output. A plugin that runs past its time is stopped and the
