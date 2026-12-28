@@ -683,6 +683,13 @@ tested with fixtures). The rules that are easy to break:
   (`POST /api/alerts/dismiss`, by severity), every open alert the list
   shows; dismissing is undone one by one ("Show again"), so it asks no
   confirmation.
+  - **The list of types is checked against the source**: running the rules
+    over a fixture only sees what the fixture triggers, so a test
+    (`internal/insights/emitted_test.go`) reads the package's code and
+    follows every rule name given to an insight (literals, variables, a
+    forwarder's parameter, a function literal's results). A name missing
+    from `Kinds()`, a type no rule raises, or a form the test cannot follow
+    fails it.
 - **Notifications**: Telegram, e-mail, Slack, Discord, ntfy and webhooks; one
   message per channel per round, a **card per device** with its details, what
   to do and a link to it (maintainer's rule: informative, and no emoji — the
