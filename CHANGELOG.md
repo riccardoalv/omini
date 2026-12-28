@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.16.0](https://github.com/riccardoalv/omini/compare/v1.15.0...v1.16.0) (2026-12-28)
+
+
+### Features
+
+* **insights:** dismiss all, turn alert types off, mute a device ([#113](https://github.com/riccardoalv/omini/issues/113)) ([96cf3d7](https://github.com/riccardoalv/omini/commit/96cf3d7eeb7eb95671f1f248c522fc57c001dc09))
+
+
+### Bug Fixes
+
+* **plugins:** say why a plugin's answer could not be read ([#111](https://github.com/riccardoalv/omini/issues/111)) ([b622cf5](https://github.com/riccardoalv/omini/commit/b622cf59dcc16c1b679edd72b07fd31890918252))
+
 ## [1.15.0](https://github.com/riccardoalv/omini/compare/v1.14.0...v1.15.0) (2026-12-23)
 
 
