@@ -207,7 +207,7 @@ func boolSetting(on bool) string {
 // Kept is what the user set on devices outside their inventory entry; a
 // device holding any of it is never forgotten on its own.
 type Kept struct {
-	// IDs: in an area, or at a position the user dragged it to.
+	// IDs: in an area, at a position the user dragged it to, or muted.
 	IDs map[string]bool
 	// MACs: a DHCP reservation, a paused internet, a local DNS name.
 	MACs map[string]bool
@@ -351,6 +351,13 @@ func (c *Collector) kept(ctx context.Context, topo topology.Topology) (Kept, err
 		// Positions are kept per map direction: "<id>" or "DOWN:<id>".
 		k.IDs[key] = true
 		k.IDs[strings.TrimPrefix(key, "DOWN:")] = true
+	}
+	mutes, err := c.store.ListMutes(ctx, c.opts.Now())
+	if err != nil {
+		return k, err
+	}
+	for _, m := range mutes {
+		k.IDs[m.NodeID] = true
 	}
 	names, err := c.store.SettingsWithPrefix(ctx, dnsNameSetting)
 	if err != nil {

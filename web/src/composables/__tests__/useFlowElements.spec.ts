@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ref, shallowRef } from 'vue'
 
+import { mutesState } from '@/lib/mutes'
 import type { TopologyResponse } from '@/lib/types'
 
 import { useFlowElements } from '../useFlowElements'
@@ -67,5 +68,14 @@ describe('useFlowElements', () => {
     expect(vpn.data.atSource).toBe(true)
     expect(tree.data.inset).toBe(24)
     expect((vpn.class as Record<string, boolean>).vpn).toBe(true)
+  })
+
+  it('marks the muted devices', () => {
+    mutesState.list = [{ node_id: 'dev:fw', muted_at: '' }]
+    const { flowNodes } = setup(star('dev:fw', 1))
+    expect(flowNodes.value.find((n) => n.id === 'dev:fw')!.data.muted).toBe(true)
+    expect(flowNodes.value.find((n) => n.id === 'mac:0')!.data.muted).toBe(false)
+    mutesState.list = []
+    expect(flowNodes.value.find((n) => n.id === 'dev:fw')!.data.muted).toBe(false)
   })
 })

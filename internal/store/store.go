@@ -391,6 +391,14 @@ var migrations = []string{
 	ALTER TABLE traffic_hours ADD COLUMN rx_power_dbm REAL;
 	ALTER TABLE traffic_hours ADD COLUMN temp_c REAL;
 	`,
+	// 31: devices whose alerts the user muted, for a while or until unmuted.
+	`
+	CREATE TABLE alert_mutes (
+		node_id  TEXT PRIMARY KEY, -- the map node (the alerts' node_id)
+		until    INTEGER,          -- unix seconds; NULL: until unmuted
+		muted_at INTEGER NOT NULL
+	);
+	`,
 }
 
 // Open opens (creating if needed) the database at path and applies migrations.

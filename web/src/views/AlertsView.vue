@@ -72,6 +72,25 @@ const counts = computed(() => {
   return out
 })
 const dismissedCount = computed(() => alertsState.list.filter((a) => a.dismissed).length)
+// What "Dismiss all" hides: the open alerts the list shows that are not dismissed yet.
+const dismissable = computed(() => shown.value.filter((a) => !a.resolved_at && !a.dismissed))
+const dismissingAll = ref(false)
+
+// Dismissing is undone one by one (Show dismissed, Show again): no confirmation.
+async function dismissAll() {
+  dismissingAll.value = true
+  try {
+    await api.dismissAlerts(severity.value === 'all' ? undefined : severity.value)
+    const hidden = new Set(dismissable.value.map((a) => a.id))
+    alertsState.list = alertsState.list.map((x) =>
+      hidden.has(x.id) ? { ...x, dismissed: true } : x,
+    )
+    // Others may have opened meanwhile: the server dismissed them too.
+    await refreshAlerts()
+  } finally {
+    dismissingAll.value = false
+  }
+}
 
 const icons = { critical: AlertOctagon, warning: AlertTriangle, info: Info }
 
@@ -234,6 +253,17 @@ onBeforeUnmount(() => clearInterval(timer))
             t('insights.showResolved')
           }}
         </label>
+        <button
+          v-if="dismissable.length > 1"
+          class="btn small dismiss-all"
+          type="button"
+          :title="t('insights.dismissAllHint')"
+          :disabled="dismissingAll"
+          data-test="dismiss-all"
+          @click="dismissAll"
+        >
+          <EyeOff :size="14" />{{ t('insights.dismissAll', { n: dismissable.length }) }}
+        </button>
       </div>
 
       <p v-if="alertsState.loaded && !shown.length" class="card empty muted" data-test="no-alerts">
@@ -392,6 +422,12 @@ onBeforeUnmount(() => clearInterval(timer))
 }
 .segmented {
   display: flex;
+}
+.dismiss-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 .segmented .btn {
   border-radius: 0;

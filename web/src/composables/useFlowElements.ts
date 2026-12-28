@@ -9,6 +9,7 @@ import type { Direction } from '@/lib/layout'
 import type { TableData } from '@/components/map/ClientTable.vue'
 import { groupSize, NODE_SIZES } from '@/lib/sizes'
 import { deviceFlows, linkLabels, nodeFlow } from '@/lib/traffic'
+import { muteOf } from '@/lib/mutes'
 import { pausedMacs } from '@/lib/paused'
 import type { MapArea, Point, TopoNode } from '@/lib/types'
 
@@ -75,6 +76,7 @@ export function useFlowElements(options: {
         flow: nodeFlow(n, nodeById.value) ?? linkInfo.value.flows.get(n.id),
         alert: alertOf.value.get(n.id),
         paused: !!n.mac && paused.value.has(n.mac.toLowerCase()),
+        muted: !!muteOf(n.id),
       },
       width: NODE_SIZES[n.kind]!.width,
       height: NODE_SIZES[n.kind]!.height,

@@ -668,6 +668,48 @@ tested with fixtures). The rules that are easy to break:
   answers a field and a code the UI words; changes are saved one at a time.
   Left out: memory, swap, saturation and the rest (fixed until someone needs
   them), and per-device or per-interface overrides.
+- **Alert types turned off, and Dismiss all** (2026-12-28, a user with 50
+  alerts): every alert type (an alert's `rule`, as raised: `wan_down` and
+  `wan_degraded` rather than `wan_status`, `upnp_forward` apart from
+  `port_forward`) can be turned off in Settings → Alerts → Alert types. The
+  list is `disabled_rules` in the same `alert_thresholds` setting and
+  endpoint (types no rule raises any more are dropped when read, unknown ones
+  refused when saved; **Reset to defaults** of the thresholds leaves it).
+  `insights.Evaluate` drops those types, so, as when a threshold is raised,
+  their open alerts resolve on the next round; the collector sends nothing
+  about a type turned off, neither openings nor those resolutions (the user
+  asked for silence). Whole types only: per-device or per-port muting stays
+  out. **Dismiss all** in the Alerts list dismisses, in one call
+  (`POST /api/alerts/dismiss`, by severity), every open alert the list
+  shows; dismissing is undone one by one ("Show again"), so it asks no
+  confirmation.
+  - **The list of types is checked against the source**: running the rules
+    over a fixture only sees what the fixture triggers, so a test
+    (`internal/insights/emitted_test.go`) reads the package's code and
+    follows every rule name given to an insight (literals, variables, a
+    forwarder's parameter, a function literal's results). A name missing
+    from `Kinds()`, a type no rule raises, or a form the test cannot follow
+    fails it.
+- **Muting a device** (maintainer, 2026-12-28): **Mute** in the device panel
+  silences every alert of the device (no per-type-per-device) for 1 h, 8 h,
+  24 h, 7 days or until unmuted, and ends by itself. The effect is a
+  disabled type's: not raised, not notified, open alerts resolve silently on
+  the next round; after the mute, alerts that come back are new and notified
+  (cooldown applies). Stored in the `alert_mutes` table by map node id (the
+  alerts' `node_id`), moved with the node when its id changes, read each
+  round (mutes that ended are deleted); a muted client is never forgotten.
+  The rules stay pure: `insights.Input.Muted` and `EvaluateSplit`, which
+  answers what it silenced so the collector drops those changes from the
+  notifications. "The device" is the alert's node, plus: a link alert whose
+  port is the upstream device's (`slow_uplink`, `fast_ethernet` carry it in
+  `Insight.Involves`, not stored) is muted by either end; an app (`app`
+  node) is muted with the device it runs on. Clients, virtual machines and
+  containers, and segments behind a port are devices of their own (muting
+  an access point does not silence its clients' weak signal), and alerts
+  with no node (a failing integration, channel plans, bursts) are never
+  muted by a device. The map's muted mark comes with `/api/topology`
+  (`mutes`, read live, so a mute shows at once); Settings → Alerts lists the
+  muted devices.
 - **Notifications**: Telegram, e-mail, Slack, Discord, ntfy and webhooks; one
   message per channel per round, a **card per device** with its details, what
   to do and a link to it (maintainer's rule: informative, and no emoji — the

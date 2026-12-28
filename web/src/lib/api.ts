@@ -28,7 +28,10 @@ import type {
   ChannelPlan,
   ChannelResult,
   ChangeSettings,
-  AlertThresholds,
+  AlertSettings,
+  Mute,
+  MuteDuration,
+  Severity,
   AlertThresholdSettings,
   MapSettings,
   MapSettingsPreview,
@@ -231,7 +234,7 @@ export const api = {
   setChangeSettings: (input: Partial<ChangeSettings>) =>
     request<ChangeSettings>('PUT', '/api/change-settings', input),
   alertThresholds: () => request<AlertThresholdSettings>('GET', '/api/alert-thresholds'),
-  setAlertThresholds: (input: Partial<AlertThresholds>) =>
+  setAlertThresholds: (input: Partial<AlertSettings>) =>
     request<AlertThresholdSettings>('PUT', '/api/alert-thresholds', input),
   mapSettings: () => request<MapSettings>('GET', '/api/map-settings'),
   setMapSettings: (input: Partial<MapSettings>) =>
@@ -281,6 +284,16 @@ export const api = {
     ),
   dismissAlert: (id: number, dismissed: boolean) =>
     request<void>('POST', `/api/alerts/${id}/dismiss`, { dismissed }),
+  /** Devices whose alerts are muted now. */
+  mutes: () => request<Mute[]>('GET', '/api/mutes'),
+  /** Mutes every alert of a node for a while. */
+  muteNode: (nodeId: string, duration: MuteDuration) =>
+    request<Mute>('PUT', `/api/nodes/${encodeURIComponent(nodeId)}/mute`, { duration }),
+  unmuteNode: (nodeId: string) =>
+    request<void>('DELETE', `/api/nodes/${encodeURIComponent(nodeId)}/mute`),
+  /** Dismisses every open alert (of one severity, when given) in one call. */
+  dismissAlerts: (severity?: Severity) =>
+    request<{ dismissed: number }>('POST', '/api/alerts/dismiss', severity ? { severity } : {}),
   presence: (q: { node?: string; before?: number; limit?: number; first?: boolean } = {}) => {
     const params = new URLSearchParams()
     if (q.node) params.set('node', q.node)

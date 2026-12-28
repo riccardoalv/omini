@@ -4,12 +4,13 @@ import { useI18n } from 'vue-i18n'
 
 import { bandwidth } from '@/lib/alerts'
 import { api, ApiError } from '@/lib/api'
-import type { AlertThresholds } from '@/lib/types'
+import type { AlertSettings, AlertThresholds } from '@/lib/types'
 
 /**
- * Settings → Alert thresholds: when the interface error, weak Wi-Fi, disk,
+ * Settings → Alerts, thresholds: when the interface error, weak Wi-Fi, disk,
  * CPU, temperature and slow uplink alerts open. Saved for every user; the
- * rules use them from the next round.
+ * rules use them from the next round. The alert types turned off are another
+ * section's (AlertTypesSection): never sent from here.
  */
 const { t } = useI18n()
 
@@ -108,12 +109,19 @@ function refusal(e: unknown): string {
   return t('settings.thresholds.errors.invalid')
 }
 
+/** The thresholds alone, without the alert types turned off. */
+function numbers(v: AlertSettings): AlertThresholds {
+  const out: Partial<AlertSettings> = { ...v }
+  delete out.disabled_rules
+  return out as AlertThresholds
+}
+
 async function load() {
   try {
     const r = await api.alertThresholds()
-    values.value = r.values
-    defaults.value = r.defaults
-    draft.value = { ...r.values }
+    values.value = numbers(r.values)
+    defaults.value = numbers(r.defaults)
+    draft.value = numbers(r.values)
   } catch {
     error.value = t('common.error')
   }
@@ -126,9 +134,9 @@ async function save(input: AlertThresholds) {
   busy.value = true
   try {
     const r = await api.setAlertThresholds(input)
-    values.value = r.values
-    defaults.value = r.defaults
-    draft.value = { ...r.values }
+    values.value = numbers(r.values)
+    defaults.value = numbers(r.defaults)
+    draft.value = numbers(r.values)
     saved.value = true
   } catch (e) {
     error.value = refusal(e)

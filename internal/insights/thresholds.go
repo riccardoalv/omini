@@ -55,6 +55,10 @@ type Thresholds struct {
 	CPUTempCritC float64 `json:"cpu_temp_crit_c"`
 	// SlowUplinkMbps: slow_uplink below this speed (one of SlowUplinkChoices).
 	SlowUplinkMbps int `json:"slow_uplink_mbps"`
+	// DisabledRules are the alert types (an insight's Rule, one of Kinds) the
+	// user turned off: never raised, so their open alerts resolve on the next
+	// round and nothing about them is notified.
+	DisabledRules []string `json:"disabled_rules"`
 }
 
 // DefaultThresholds are the thresholds when the user set none.
@@ -70,13 +74,15 @@ func DefaultThresholds() Thresholds {
 		CPUTempWarnC:      CPUTempWarnC,
 		CPUTempCritC:      CPUTempCritC,
 		SlowUplinkMbps:    SlowUplinkMbps,
+		DisabledRules:     []string{},
 	}
 }
 
 // ThresholdError is a threshold the rules cannot use. Field is its JSON
 // name; Code says what is wrong, for the UI to word it: "range" (out of its
 // range), "order" (a warning level at or above its critical one, Field being
-// the warning) or "choice" (a slow uplink speed not in SlowUplinkChoices).
+// the warning) or "choice" (a slow uplink speed not in SlowUplinkChoices, or
+// a disabled alert type that is none of Kinds).
 type ThresholdError struct {
 	Field string
 	Code  string
@@ -89,7 +95,8 @@ func (e *ThresholdError) Error() string { return ErrInvalidThresholds.Error() + 
 func (e *ThresholdError) Unwrap() error { return ErrInvalidThresholds }
 
 // Validate reports the first threshold out of its range, or a warning level
-// at or above its critical one, as a *ThresholdError.
+// at or above its critical one, or an unknown disabled alert type, as a
+// *ThresholdError.
 func (t Thresholds) Validate() error {
 	ranges := []struct {
 		field  string
@@ -132,6 +139,11 @@ func (t Thresholds) Validate() error {
 		return &ThresholdError{
 			Field: "slow_uplink_mbps", Code: "choice",
 			msg: fmt.Sprintf("slow_uplink_mbps: a slow uplink is below one of %v Mbps", SlowUplinkChoices),
+		}
+	}
+	for _, k := range t.DisabledRules {
+		if !IsKind(k) {
+			return &ThresholdError{Field: "disabled_rules", Code: "choice", msg: fmt.Sprintf("disabled_rules: %q is no alert type", k)}
 		}
 	}
 	return nil

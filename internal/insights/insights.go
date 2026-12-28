@@ -50,6 +50,10 @@ type Insight struct {
 	Severity string         `json:"severity"`
 	NodeID   string         `json:"node_id,omitempty"`
 	Params   map[string]any `json:"params"`
+	// Involves are other nodes the insight is about besides NodeID: the
+	// device whose port a link alert names (the link's upstream end). Muting
+	// any of them silences it. Not stored.
+	Involves []string `json:"-"`
 }
 
 // Integration is the outcome of an integration's last collection.
@@ -110,6 +114,9 @@ type Input struct {
 	Thresholds *Thresholds
 	// Open are the keys of the alerts already open before this evaluation.
 	Open map[string]bool
+	// Muted are the nodes the user muted (only those muted now): their
+	// alerts are not raised (see Silenced).
+	Muted map[string]bool
 }
 
 // Moved is a device its integration cannot reach at the configured address
@@ -159,21 +166,75 @@ func (x index) label(id string) string {
 	return id
 }
 
-// Evaluate runs every rule. The result is sorted by severity, then key.
+// Evaluate runs every rule, leaving out the alert types the user turned off
+// (Thresholds.DisabledRules) and the alerts of muted devices (Input.Muted).
+// The result is sorted by severity, then key.
 func Evaluate(in Input) []Insight {
-	idx := index{byID: map[string]*topology.Node{}}
-	for i := range in.Topology.Nodes {
-		idx.byID[in.Topology.Nodes[i].ID] = &in.Topology.Nodes[i]
-	}
-	out := []Insight{}
+	out, _ := EvaluateSplit(in)
+	return out
+}
+
+// EvaluateSplit runs every rule and splits what they found: the insights to
+// raise, sorted by severity then key, and those silenced (a type turned off,
+// a muted device; see Silenced), which are neither raised nor notified.
+func EvaluateSplit(in Input) (raised, silenced []Insight) {
+	idx := newIndex(in.Topology)
+	raised = []Insight{}
 	for _, r := range Rules {
-		out = append(out, r(in, idx)...)
+		for _, f := range r(in, idx) {
+			if in.silenced(f, idx) {
+				silenced = append(silenced, f)
+			} else {
+				raised = append(raised, f)
+			}
+		}
 	}
 	rank := map[string]int{Critical: 0, Warning: 1, Info: 2}
-	slices.SortFunc(out, func(a, b Insight) int {
+	slices.SortFunc(raised, func(a, b Insight) int {
 		return cmp.Or(cmp.Compare(rank[a.Severity], rank[b.Severity]), strings.Compare(a.Key, b.Key))
 	})
-	return out
+	return raised, silenced
+}
+
+func newIndex(topo topology.Topology) index {
+	idx := index{byID: map[string]*topology.Node{}}
+	for i := range topo.Nodes {
+		idx.byID[topo.Nodes[i].ID] = &topo.Nodes[i]
+	}
+	return idx
+}
+
+// Silenced reports whether an alert of this rule about this node is not to
+// be raised nor notified: its type is turned off, or the node is muted (an
+// app is muted with the device it runs on).
+func (in Input) Silenced(rule, nodeID string) bool {
+	return in.silencedAbout(rule, []string{nodeID}, newIndex(in.Topology))
+}
+
+func (in Input) silenced(f Insight, idx index) bool {
+	return in.silencedAbout(f.Rule, append([]string{f.NodeID}, f.Involves...), idx)
+}
+
+func (in Input) silencedAbout(rule string, nodes []string, idx index) bool {
+	if in.thresholds().Disabled(rule) {
+		return true
+	}
+	if len(in.Muted) == 0 {
+		return false
+	}
+	for _, id := range nodes {
+		if id == "" {
+			continue
+		}
+		if in.Muted[id] {
+			return true
+		}
+		// A web app on a device is part of it.
+		if n := idx.byID[id]; n != nil && n.Kind == topology.KindApp && in.Muted[n.ParentID] {
+			return true
+		}
+	}
+	return false
 }
 
 func node(rule, severity string, n *topology.Node, subject string, params map[string]any) Insight {
@@ -540,9 +601,11 @@ func slowUplink(in Input, idx index) []Insight {
 		if !infrastructure(src) || !infrastructure(dst) || dst.Kind == topology.KindSegment {
 			continue
 		}
-		out = append(out, node("slow_uplink", Warning, dst, e.Source+"|"+e.SourcePort, map[string]any{
+		f := node("slow_uplink", Warning, dst, e.Source+"|"+e.SourcePort, map[string]any{
 			"speed_mbps": e.SpeedMbps, "from": src.Label, "port": cmp.Or(e.SourcePort, e.TargetPort), "limit_mbps": limit,
-		}))
+		})
+		f.Involves = []string{src.ID} // the port is the upstream device's
+		out = append(out, f)
 	}
 	return out
 }

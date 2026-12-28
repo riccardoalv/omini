@@ -22,6 +22,7 @@ import DeviceExtras from '@/components/map/DeviceExtras.vue'
 import ConfigBackups from '@/components/map/ConfigBackups.vue'
 import ContainerFacts from '@/components/map/ContainerFacts.vue'
 import HostActions from '@/components/map/HostActions.vue'
+import MuteControl from '@/components/map/MuteControl.vue'
 import NoteField from '@/components/map/NoteField.vue'
 import OwnerField from '@/components/map/OwnerField.vue'
 import NetworkPlace from '@/components/map/NetworkPlace.vue'
@@ -733,6 +734,7 @@ async function save(patch: {
             @error="(m) => (error = m)"
             @done="(m) => ((scanResult = ''), (hostDone = m))"
           />
+          <MuteControl v-if="n.kind !== 'ssid'" :node-id="n.id" @error="(m) => (error = m)" />
         </div>
         <p v-if="hostDone" class="alert ok" role="status" data-test="host-done">{{ hostDone }}</p>
         <p v-if="error" class="alert error">{{ error }}</p>

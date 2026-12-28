@@ -11,10 +11,16 @@ import (
 )
 
 // alertThresholds is what GET and PUT /api/alert-thresholds answer: the
-// thresholds in use and their defaults (for "Reset to defaults").
+// thresholds in use, their defaults (for "Reset to defaults") and every
+// alert type the user may turn off (disabled_rules).
 type alertThresholds struct {
 	Values   insights.Thresholds `json:"values"`
 	Defaults insights.Thresholds `json:"defaults"`
+	Rules    []string            `json:"rules"`
+}
+
+func thresholdsAnswer(values insights.Thresholds) alertThresholds {
+	return alertThresholds{values, insights.DefaultThresholds(), insights.Kinds()}
 }
 
 // thresholdRefused is the 400 answer to a value the rules cannot use: the
@@ -31,7 +37,7 @@ type thresholdRefused struct {
 var errBadBody = errors.New("invalid JSON body")
 
 func (s *Server) alertThresholds(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, alertThresholds{s.Collector.AlertThresholds(r.Context()), insights.DefaultThresholds()})
+	writeJSON(w, http.StatusOK, thresholdsAnswer(s.Collector.AlertThresholds(r.Context())))
 }
 
 // setAlertThresholds changes the fields given, over the current values; a
@@ -67,6 +73,6 @@ func (s *Server) setAlertThresholds(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		internalError(w, err)
 	default:
-		writeJSON(w, http.StatusOK, alertThresholds{out, insights.DefaultThresholds()})
+		writeJSON(w, http.StatusOK, thresholdsAnswer(out))
 	}
 }

@@ -442,6 +442,8 @@ export interface TopologyResponse {
   statuses: CollectionStatus[]
   /** Open alerts. */
   alerts?: Alert[]
+  /** Devices whose alerts are muted now. */
+  mutes?: Mute[]
   generated_at: string
   layout: Record<string, Point>
   areas?: MapArea[]
@@ -951,10 +953,27 @@ export interface AlertThresholds {
   slow_uplink_mbps: number
 }
 
-/** The thresholds in use and their defaults. */
+/** How long a device's alerts are muted for ('forever': until unmuted). */
+export type MuteDuration = '1h' | '8h' | '24h' | '7d' | 'forever'
+
+/** A device whose alerts are muted: none is raised nor notified until `until` (none: until unmuted). */
+export interface Mute {
+  node_id: string
+  until?: string
+  muted_at: string
+}
+
+/** The stored alert settings: the thresholds and the alert types turned off. */
+export interface AlertSettings extends AlertThresholds {
+  /** Alert types (an alert's rule) never raised nor notified. */
+  disabled_rules: string[]
+}
+
+/** The settings in use, their defaults and every alert type that may be turned off. */
 export interface AlertThresholdSettings {
-  values: AlertThresholds
-  defaults: AlertThresholds
+  values: AlertSettings
+  defaults: AlertSettings
+  rules: string[]
 }
 
 /**
