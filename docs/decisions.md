@@ -668,6 +668,21 @@ tested with fixtures). The rules that are easy to break:
   answers a field and a code the UI words; changes are saved one at a time.
   Left out: memory, swap, saturation and the rest (fixed until someone needs
   them), and per-device or per-interface overrides.
+- **Alert types turned off, and Dismiss all** (2026-12-28, a user with 50
+  alerts): every alert type (an alert's `rule`, as raised: `wan_down` and
+  `wan_degraded` rather than `wan_status`, `upnp_forward` apart from
+  `port_forward`) can be turned off in Settings → Alerts → Alert types. The
+  list is `disabled_rules` in the same `alert_thresholds` setting and
+  endpoint (types no rule raises any more are dropped when read, unknown ones
+  refused when saved; **Reset to defaults** of the thresholds leaves it).
+  `insights.Evaluate` drops those types, so, as when a threshold is raised,
+  their open alerts resolve on the next round; the collector sends nothing
+  about a type turned off, neither openings nor those resolutions (the user
+  asked for silence). Whole types only: per-device or per-port muting stays
+  out. **Dismiss all** in the Alerts list dismisses, in one call
+  (`POST /api/alerts/dismiss`, by severity), every open alert the list
+  shows; dismissing is undone one by one ("Show again"), so it asks no
+  confirmation.
 - **Notifications**: Telegram, e-mail, Slack, Discord, ntfy and webhooks; one
   message per channel per round, a **card per device** with its details, what
   to do and a link to it (maintainer's rule: informative, and no emoji — the

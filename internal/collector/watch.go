@@ -3,6 +3,7 @@ package collector
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/riccardoalv/omini/internal/insights"
@@ -123,6 +124,8 @@ func (c *Collector) watch(ctx context.Context, topo topology.Topology, inventory
 		current = append(current, store.Alert{Key: f.Key, Rule: f.Rule, Severity: f.Severity, NodeID: f.NodeID, Params: f.Params})
 	}
 	changes, err := c.store.SyncAlerts(ctx, current, now)
+	// The alerts of a type just turned off resolve now: no news to send.
+	changes = slices.DeleteFunc(changes, func(ch store.AlertChange) bool { return th.Disabled(ch.Alert.Rule) })
 	if err != nil {
 		slog.Warn("could not update alerts", "err", err)
 	} else if len(changes) > 0 && c.opts.OnAlerts != nil {

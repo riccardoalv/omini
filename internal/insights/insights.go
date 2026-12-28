@@ -159,15 +159,22 @@ func (x index) label(id string) string {
 	return id
 }
 
-// Evaluate runs every rule. The result is sorted by severity, then key.
+// Evaluate runs every rule, leaving out the alert types the user turned off
+// (Thresholds.DisabledRules). The result is sorted by severity, then key.
 func Evaluate(in Input) []Insight {
 	idx := index{byID: map[string]*topology.Node{}}
 	for i := range in.Topology.Nodes {
 		idx.byID[in.Topology.Nodes[i].ID] = &in.Topology.Nodes[i]
 	}
+	th := in.thresholds()
 	out := []Insight{}
 	for _, r := range Rules {
-		out = append(out, r(in, idx)...)
+		for _, f := range r(in, idx) {
+			// A type the user turned off is never raised.
+			if !th.Disabled(f.Rule) {
+				out = append(out, f)
+			}
+		}
 	}
 	rank := map[string]int{Critical: 0, Warning: 1, Info: 2}
 	slices.SortFunc(out, func(a, b Insight) int {

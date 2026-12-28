@@ -10,6 +10,64 @@ import (
 	"github.com/riccardoalv/omini/internal/store"
 )
 
+func TestDismissAllAlerts(t *testing.T) {
+	h := newHarness(t, nil)
+	h.login()
+	ctx := context.Background()
+	now := time.Now()
+	if _, err := h.store.SyncAlerts(ctx, []store.Alert{
+		{Key: "weak_wifi|a", Rule: "weak_wifi", Severity: "warning", Params: map[string]any{}},
+		{Key: "weak_wifi|b", Rule: "weak_wifi", Severity: "warning", Params: map[string]any{}},
+		{Key: "fast_ethernet|c", Rule: "fast_ethernet", Severity: "info", Params: map[string]any{}},
+		{Key: "device_offline|d", Rule: "device_offline", Severity: "critical", Params: map[string]any{}},
+		{Key: "gone|e", Rule: "update_pending", Severity: "info", Params: map[string]any{}},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+	// One is resolved: it stays as it was.
+	if _, err := h.store.SyncAlerts(ctx, []store.Alert{
+		{Key: "weak_wifi|a", Rule: "weak_wifi", Severity: "warning", Params: map[string]any{}},
+		{Key: "weak_wifi|b", Rule: "weak_wifi", Severity: "warning", Params: map[string]any{}},
+		{Key: "fast_ethernet|c", Rule: "fast_ethernet", Severity: "info", Params: map[string]any{}},
+		{Key: "device_offline|d", Rule: "device_offline", Severity: "critical", Params: map[string]any{}},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+	dismissed := func() map[string]bool {
+		var list []store.Alert
+		h.do("GET", "/api/alerts?resolved_hours=1", nil, &list)
+		out := map[string]bool{}
+		for _, a := range list {
+			out[a.Key] = a.Dismissed
+		}
+		return out
+	}
+	var n struct{ Dismissed int }
+	// The list filtered to warnings: only those.
+	if code := h.do("POST", "/api/alerts/dismiss", map[string]string{"severity": "warning"}, &n); code != http.StatusOK || n.Dismissed != 2 {
+		t.Fatalf("warnings: %d %+v", code, n)
+	}
+	if d := dismissed(); !d["weak_wifi|a"] || !d["weak_wifi|b"] || d["fast_ethernet|c"] || d["device_offline|d"] {
+		t.Fatalf("after warnings: %+v", d)
+	}
+	// No filter: every open alert not dismissed yet.
+	if code := h.do("POST", "/api/alerts/dismiss", map[string]string{}, &n); code != http.StatusOK || n.Dismissed != 2 {
+		t.Fatalf("all: %d %+v", code, n)
+	}
+	if d := dismissed(); !d["fast_ethernet|c"] || !d["device_offline|d"] || d["gone|e"] {
+		t.Fatalf("after all: %+v", d)
+	}
+	if code := h.do("POST", "/api/alerts/dismiss", map[string]string{"severity": "urgent"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("bad severity: %d", code)
+	}
+	// Reversible one by one, as before.
+	var list []store.Alert
+	h.do("GET", "/api/alerts", nil, &list)
+	if code := h.do("POST", fmt.Sprintf("/api/alerts/%d/dismiss", list[0].ID), map[string]bool{"dismissed": false}, nil); code != http.StatusNoContent {
+		t.Fatalf("undismiss: %d", code)
+	}
+}
+
 func TestAlertsPresenceAndHistory(t *testing.T) {
 	h := newHarness(t, nil)
 	h.login()

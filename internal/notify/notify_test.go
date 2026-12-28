@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/riccardoalv/omini/internal/insights"
 	"github.com/riccardoalv/omini/internal/integration"
 	"github.com/riccardoalv/omini/internal/secret"
 	"github.com/riccardoalv/omini/internal/store"
@@ -65,6 +66,17 @@ func TestDescribeLoop(t *testing.T) {
 	client := store.Alert{Rule: "loop", Params: map[string]any{"signal": "client_mac", "node": "sw1", "mac": "aa:bb:cc:00:00:01", "ports": "p3, p4", "port": "p4"}}
 	if _, detail := Describe(client, "en"); detail != "aa:bb:cc:00:00:01 is learned on p3, p4 at once, two rounds in a row: those ports are joined outside the switch. Unplug the cable on sw1 p4." {
 		t.Fatalf("client MAC: %q", detail)
+	}
+}
+
+// Every alert type the rules raise (those the user may turn off) has texts.
+func TestEveryAlertTypeHasTexts(t *testing.T) {
+	for _, locale := range []string{"en", "pt-BR"} {
+		for _, kind := range insights.Kinds() {
+			if _, ok := texts[locale][kind]; !ok {
+				t.Errorf("%s: no text for %s", locale, kind)
+			}
+		}
 	}
 }
 

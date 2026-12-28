@@ -13,7 +13,8 @@ import (
 const ThresholdsSetting = "alert_thresholds"
 
 // AlertThresholds are the thresholds the rules use: the user's, over the
-// defaults. A stored value that no longer validates is ignored (logged).
+// defaults. A stored value that no longer validates is ignored (logged);
+// disabled alert types no rule raises any more are dropped.
 func (c *Collector) AlertThresholds(ctx context.Context) insights.Thresholds {
 	def := insights.DefaultThresholds()
 	v, ok, err := c.store.GetSetting(ctx, ThresholdsSetting)
@@ -29,6 +30,8 @@ func (c *Collector) AlertThresholds(ctx context.Context) insights.Thresholds {
 		slog.Warn("ignoring unreadable alert thresholds", "err", err)
 		return def
 	}
+	// An alert type an older version raised is no reason to drop the rest.
+	t.CleanDisabled()
 	if err := t.Validate(); err != nil {
 		slog.Warn("ignoring invalid alert thresholds", "err", err)
 		return def
@@ -63,6 +66,7 @@ func (c *Collector) saveThresholds(ctx context.Context, t insights.Thresholds) (
 	if err := t.Validate(); err != nil {
 		return insights.Thresholds{}, err
 	}
+	t.CleanDisabled()
 	raw, err := json.Marshal(t)
 	if err != nil {
 		return insights.Thresholds{}, err

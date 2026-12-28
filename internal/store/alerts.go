@@ -118,6 +118,21 @@ func (s *Store) DismissAlert(ctx context.Context, id int64, dismissed bool) erro
 	return nil
 }
 
+// DismissOpenAlerts hides every open alert not dismissed yet, of one
+// severity ("" for all), and returns how many it hid.
+func (s *Store) DismissOpenAlerts(ctx context.Context, severity string) (int64, error) {
+	q, args := `UPDATE alerts SET dismissed = 1 WHERE resolved_at IS NULL AND dismissed = 0`, []any{}
+	if severity != "" {
+		q += ` AND severity = ?`
+		args = append(args, severity)
+	}
+	res, err := s.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }

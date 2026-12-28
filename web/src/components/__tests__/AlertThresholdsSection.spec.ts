@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAppI18n } from '@/i18n'
 import { api, ApiError } from '@/lib/api'
-import type { AlertThresholds } from '@/lib/types'
+import type { AlertThresholds, AlertThresholdSettings } from '@/lib/types'
 
 import AlertThresholdsSection from '../AlertThresholdsSection.vue'
 import { plugins } from './helpers'
@@ -33,11 +33,20 @@ const defaults: AlertThresholds = {
   slow_uplink_mbps: 1000,
 }
 
+/** The server's answer: the thresholds, with weak_wifi turned off in another section. */
+function answer(values: AlertThresholds): AlertThresholdSettings {
+  return {
+    values: { ...values, disabled_rules: ['weak_wifi'] },
+    defaults: { ...defaults, disabled_rules: [] },
+    rules: ['weak_wifi', 'disk_full'],
+  }
+}
+
 describe('AlertThresholdsSection', () => {
   beforeEach(() => {
     vi.mocked(api.alertThresholds)
       .mockReset()
-      .mockResolvedValue({ values: { ...defaults, wifi_errors_per_min: 600 }, defaults })
+      .mockResolvedValue(answer({ ...defaults, wifi_errors_per_min: 600 }))
     vi.mocked(api.setAlertThresholds).mockReset()
   })
 
@@ -64,10 +73,11 @@ describe('AlertThresholdsSection', () => {
     const w = mount(AlertThresholdsSection, { global: { plugins: plugins() } })
     await flushPromises()
     const saved = { ...defaults, wifi_errors_per_min: 600, wired_errors_per_min: 5 }
-    vi.mocked(api.setAlertThresholds).mockResolvedValueOnce({ values: saved, defaults })
+    vi.mocked(api.setAlertThresholds).mockResolvedValueOnce(answer(saved))
     await w.get('[data-test=th-wired_errors_per_min]').setValue('5')
     await w.get('form').trigger('submit')
     await flushPromises()
+    // The alert types turned off are not sent: they are another section's.
     expect(api.setAlertThresholds).toHaveBeenLastCalledWith(saved)
     expect(w.find('[data-test=thresholds-saved]').exists()).toBe(true)
 
@@ -113,9 +123,10 @@ describe('AlertThresholdsSection', () => {
   it('resets to the defaults', async () => {
     const w = mount(AlertThresholdsSection, { global: { plugins: plugins() } })
     await flushPromises()
-    vi.mocked(api.setAlertThresholds).mockResolvedValueOnce({ values: defaults, defaults })
+    vi.mocked(api.setAlertThresholds).mockResolvedValueOnce(answer(defaults))
     await w.get('[data-test=thresholds-reset]').trigger('click')
     await flushPromises()
+    // Only the thresholds go back to their defaults, not the alert types.
     expect(api.setAlertThresholds).toHaveBeenLastCalledWith(defaults)
     expect(w.get<HTMLInputElement>('[data-test=th-wifi_errors_per_min]').element.value).toBe('120')
     expect(w.get('[data-test=thresholds-reset]').attributes('disabled')).toBeDefined()

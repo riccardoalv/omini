@@ -28,7 +28,8 @@ import type {
   ChannelPlan,
   ChannelResult,
   ChangeSettings,
-  AlertThresholds,
+  AlertSettings,
+  Severity,
   AlertThresholdSettings,
   MapSettings,
   MapSettingsPreview,
@@ -231,7 +232,7 @@ export const api = {
   setChangeSettings: (input: Partial<ChangeSettings>) =>
     request<ChangeSettings>('PUT', '/api/change-settings', input),
   alertThresholds: () => request<AlertThresholdSettings>('GET', '/api/alert-thresholds'),
-  setAlertThresholds: (input: Partial<AlertThresholds>) =>
+  setAlertThresholds: (input: Partial<AlertSettings>) =>
     request<AlertThresholdSettings>('PUT', '/api/alert-thresholds', input),
   mapSettings: () => request<MapSettings>('GET', '/api/map-settings'),
   setMapSettings: (input: Partial<MapSettings>) =>
@@ -281,6 +282,9 @@ export const api = {
     ),
   dismissAlert: (id: number, dismissed: boolean) =>
     request<void>('POST', `/api/alerts/${id}/dismiss`, { dismissed }),
+  /** Dismisses every open alert (of one severity, when given) in one call. */
+  dismissAlerts: (severity?: Severity) =>
+    request<{ dismissed: number }>('POST', '/api/alerts/dismiss', severity ? { severity } : {}),
   presence: (q: { node?: string; before?: number; limit?: number; first?: boolean } = {}) => {
     const params = new URLSearchParams()
     if (q.node) params.set('node', q.node)

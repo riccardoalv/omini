@@ -17,6 +17,7 @@ vi.mock('@/lib/api', async (orig) => {
       ...mod.api,
       alerts: vi.fn<typeof mod.api.alerts>(),
       dismissAlert: vi.fn<typeof mod.api.dismissAlert>(),
+      dismissAlerts: vi.fn<typeof mod.api.dismissAlerts>(),
       presence: vi.fn<typeof mod.api.presence>(),
       inventory: vi.fn<typeof mod.api.inventory>(),
       wifiChannelPlan: vi.fn<typeof mod.api.wifiChannelPlan>(),
@@ -154,6 +155,44 @@ describe('AlertsView', () => {
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('map')
     expect(router.currentRoute.value.query.node).toBe('dev:fw')
+    w.unmount()
+  })
+
+  it('dismisses every alert the list shows in one call, without asking', async () => {
+    const open = [
+      alert({ id: 1 }),
+      alert({ id: 4, key: 'k4', rule: 'weak_wifi', params: { node: 'Phone', signal: -80 } }),
+      alert({ id: 2, rule: 'disk_full', severity: 'critical', params: { node: 'NAS', pct: 95 } }),
+    ]
+    vi.mocked(api.alerts).mockResolvedValue(open)
+    vi.mocked(api.dismissAlerts).mockImplementation(async (severity) => {
+      const hit = open.filter((a) => !severity || a.severity === severity)
+      vi.mocked(api.alerts).mockResolvedValue(
+        open.map((a) => (hit.includes(a) ? { ...a, dismissed: true } : a)),
+      )
+      return { dismissed: hit.length }
+    })
+    const router = setup()
+    await router.push('/alerts')
+    const w = mount(AlertsView, { global: { plugins: [...plugins(), router] } })
+    await flushPromises()
+    expect(w.get('[data-test=dismiss-all]').text()).toBe('Dismiss all (3)')
+
+    // Filtered to warnings: only those two go.
+    await w.get('[data-test=sev-warning]').trigger('click')
+    expect(w.get('[data-test=dismiss-all]').text()).toBe('Dismiss all (2)')
+    await w.get('[data-test=dismiss-all]').trigger('click')
+    await flushPromises()
+    expect(api.dismissAlerts).toHaveBeenLastCalledWith('warning')
+    expect(w.findAll('[data-test=alert]')).toHaveLength(0)
+    expect(w.find('[data-test=dismiss-all]').exists()).toBe(false)
+    await w.get('[data-test=sev-all]').trigger('click')
+    expect(w.findAll('[data-test=alert]').map((r) => r.text())).toEqual([
+      expect.stringContaining('Disk almost full on NAS'),
+    ])
+    // One left: its own button is enough.
+    expect(w.find('[data-test=dismiss-all]').exists()).toBe(false)
+    expect(w.find('[role=dialog]').exists()).toBe(false)
     w.unmount()
   })
 

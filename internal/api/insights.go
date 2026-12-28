@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/riccardoalv/omini/internal/insights"
 	"github.com/riccardoalv/omini/internal/store"
 )
 
@@ -49,6 +50,29 @@ func (s *Server) dismissAlert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// dismissAlerts hides, in one call, every open alert not dismissed yet: all
+// of them, or those of one severity (the list's filter). It answers how many.
+func (s *Server) dismissAlerts(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Severity string `json:"severity"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	switch body.Severity {
+	case "", insights.Critical, insights.Warning, insights.Info:
+	default:
+		writeError(w, http.StatusBadRequest, "severity must be critical, warning, info or empty")
+		return
+	}
+	n, err := s.Store.DismissOpenAlerts(r.Context(), body.Severity)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"dismissed": n})
 }
 
 // presence lists the presence timeline, newest first: `node` for one device,

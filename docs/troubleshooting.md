@@ -232,6 +232,8 @@ set `OMINI_NMAP=install`.
    **Info** alerts (new devices, unmanaged switches) need "Everything".
 3. An alert that opens again within 30 minutes of its last notification is
    not sent again, and the resolution of a dismissed alert is not sent.
+   Nothing is sent about an alert type turned off in Settings → Alerts →
+   Alert types.
 4. Messages are sent at the end of a collection round, when an alert opens or
    resolves, not for alerts that were already open when the channel was
    added.

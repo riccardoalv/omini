@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import AlertThresholdsSection from '@/components/AlertThresholdsSection.vue'
+import AlertTypesSection from '@/components/AlertTypesSection.vue'
 import ApiTokensSection from '@/components/ApiTokensSection.vue'
 import NotificationsSection from '@/components/NotificationsSection.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
@@ -373,7 +374,10 @@ onMounted(async () => {
           </div>
         </template>
 
-        <AlertThresholdsSection v-else-if="current === 'alerts'" />
+        <template v-else-if="current === 'alerts'">
+          <AlertThresholdsSection />
+          <AlertTypesSection />
+        </template>
 
         <NotificationsSection v-else-if="current === 'notifications'" />
 
