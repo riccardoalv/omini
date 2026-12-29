@@ -14,6 +14,7 @@ vi.mock('@/lib/api', async (orig) => {
       ...mod.api,
       updateIntegration: vi.fn<typeof mod.api.updateIntegration>(),
       topology: vi.fn<typeof mod.api.topology>(),
+      integrationRuns: vi.fn<typeof mod.api.integrationRuns>().mockResolvedValue([]),
     },
   }
 })

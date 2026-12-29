@@ -747,3 +747,35 @@ func TestAttachmentsSurviveARestart(t *testing.T) {
 		t.Fatalf("after a restart the phone hangs from %q (%+v)", n.ParentID, n)
 	}
 }
+
+// TestEveryCollectionIsInTheRunHistory: rounds and "run now" both record a
+// run, a failed one with its error, a panic with its kind.
+func TestEveryCollectionIsInTheRunHistory(t *testing.T) {
+	e := setup(t)
+	in := e.addIntegration(t, "fake", integration.Config{})
+	e.fake.set([]model.Device{{Key: "aa:00:00:00:00:01", Name: "sw"}}, nil)
+	e.collect(t)
+	e.fake.set(nil, errors.New("host unreachable"))
+	if _, err := e.coll.CollectIntegration(context.Background(), in.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.fake.panic = true
+	e.collect(t)
+
+	runs, err := e.st.ListRuns(context.Background(), in.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 3 {
+		t.Fatalf("runs = %d, want 3", len(runs))
+	}
+	if r := runs[2]; !r.OK || r.Action != "collect" || r.Devices != 1 {
+		t.Fatalf("first run: %+v", r)
+	}
+	if r := runs[1]; r.OK || r.Error != "host unreachable" {
+		t.Fatalf("failed run: %+v", r)
+	}
+	if r := runs[0]; r.OK || r.Failure != string(integration.FailurePanicked) {
+		t.Fatalf("panicked run: %+v", r)
+	}
+}

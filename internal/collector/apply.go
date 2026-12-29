@@ -273,14 +273,17 @@ func (c *Collector) applyWith(ctx context.Context, in store.Integration, change 
 	if err != nil {
 		return nil, err
 	}
+	start, runLog := c.opts.Now(), &integration.RunLog{}
+	defer func() { c.saveRun(ctx, in.ID, "apply", start, countDevices(devices), err, runLog) }()
 	limit := c.opts.Timeout
 	if t, ok := impl.(interface{ Timeout() time.Duration }); ok && t.Timeout() > limit {
 		limit = t.Timeout()
 	}
-	ctx, cancel := context.WithTimeout(integration.WithInstance(ctx, in.ID), limit)
+	ctx, cancel := context.WithTimeout(integration.WithRunLog(integration.WithInstance(ctx, in.ID), runLog), limit)
 	defer cancel()
 	defer func() {
 		if r := recover(); r != nil {
+			runLog.Fail(integration.FailurePanicked)
 			devices, err = nil, fmt.Errorf("integration panicked: %v", r)
 		}
 	}()

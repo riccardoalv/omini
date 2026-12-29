@@ -1195,6 +1195,24 @@ export default {
       snmp: 'SNMP',
     },
     plugin: 'Plugin',
+    runs: {
+      title: 'Recent runs',
+      empty: 'No runs yet.',
+      devices: 'No devices | {n} device | {n} devices',
+      failed: 'Failed',
+      failure: {
+        timeout: 'Did not answer in time',
+        invalid_answer: 'Invalid answer',
+        too_large: 'Answer too large',
+        crashed: 'The plugin crashed',
+        panicked: 'Internal error',
+      },
+      action: { apply: 'Change', backup: 'Backup' },
+      noLog: 'Nothing was logged.',
+      copy: 'Copy',
+      copied: 'Copied',
+      showAll: 'Show all ({n})',
+    },
   },
   // Field labels default to the integration's own (English) texts; other
   // languages translate them as fields.<integration type>.<field key>.label/help.

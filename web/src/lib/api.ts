@@ -17,6 +17,7 @@ import type {
   Capabilities,
   CollectionInfo,
   Integration,
+  IntegrationRun,
   IntegrationType,
   InventoryEntry,
   Person,
@@ -151,6 +152,7 @@ export const api = {
     request<Integration>('PUT', `/api/integrations/${id}`, input).then(afterIntegrationChange),
   deleteIntegration: (id: number) =>
     request<void>('DELETE', `/api/integrations/${id}`).then(afterIntegrationChange),
+  integrationRuns: (id: number) => request<IntegrationRun[]>('GET', `/api/integrations/${id}/runs`),
   notifierTypes: () => request<NotifierType[]>('GET', '/api/notifier-types'),
   notifiers: () => request<Notifier[]>('GET', '/api/notifiers'),
   notifierSettings: () => request<{ public_url: string }>('GET', '/api/notifier-settings'),

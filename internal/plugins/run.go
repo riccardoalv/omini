@@ -123,30 +123,41 @@ func (m *Manager) runRequest(ctx context.Context, p *Plugin, action model.Plugin
 	start := time.Now()
 	runErr := cmd.Run()
 	log := slog.With("plugin", p.Manifest.ID, "action", action, "duration", time.Since(start).Round(time.Millisecond))
-	if s := stderr.String(); s != "" {
-		log.Debug("plugin log", "stderr", tail(masked(s, p.Manifest.Fields, cfg), 4000))
+	// What the plugin logged, free of credentials: kept in the run history
+	// (and in the log at debug level).
+	logged := masked(stderr.String(), p.Manifest.Fields, cfg)
+	if logged != "" {
+		log.Debug("plugin log", "stderr", tail(logged, 4000))
 	}
+	runLog := integration.RunLogFrom(ctx)
+	runLog.Write(logged)
 	if ctx.Err() != nil {
+		runLog.Fail(integration.FailureTimeout)
 		return resp, fmt.Errorf("plugin %s did not answer within %s", p.Manifest.ID, timeout(p.Manifest))
 	}
 	if stdout.overflow {
+		runLog.Fail(integration.FailureTooLarge)
 		return resp, fmt.Errorf("plugin %s answered more than %d MB", p.Manifest.ID, maxOutput>>20)
 	}
 	out := bytes.TrimSpace(stdout.Bytes())
 	if len(out) == 0 {
+		runLog.Fail(integration.FailureCrashed)
 		if runErr != nil {
-			return resp, fmt.Errorf("plugin %s failed: %w: %s", p.Manifest.ID, runErr, tail(masked(stderr.String(), p.Manifest.Fields, cfg), 500))
+			return resp, fmt.Errorf("plugin %s failed: %w: %s", p.Manifest.ID, runErr, tail(logged, 500))
 		}
 		return resp, errNoOutput
 	}
 	if err := json.Unmarshal(out, &resp); err != nil {
-		log.Warn("plugin gave an invalid answer", "err", err, "stderr", tail(masked(stderr.String(), p.Manifest.Fields, cfg), 4000))
+		runLog.Fail(integration.FailureInvalidAnswer)
+		log.Warn("plugin gave an invalid answer", "err", err, "stderr", tail(logged, 4000))
 		return resp, fmt.Errorf("plugin %s gave an invalid answer: %w%s", p.Manifest.ID, err, excerpt(out, err, p.Manifest.Fields, cfg))
 	}
 	if resp.Error != nil {
+		runLog.Fail(integration.FailureReported)
 		return resp, errors.New(*resp.Error)
 	}
 	if runErr != nil {
+		runLog.Fail(integration.FailureCrashed)
 		return resp, fmt.Errorf("plugin %s failed: %w", p.Manifest.ID, runErr)
 	}
 	return resp, nil

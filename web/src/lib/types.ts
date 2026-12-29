@@ -507,6 +507,22 @@ export interface Integration {
   status?: CollectionStatus
 }
 
+/** One run of an integration (GET /api/integrations/{id}/runs). */
+export interface IntegrationRun {
+  id: number
+  integration_id: number
+  action: 'collect' | 'apply' | 'backup'
+  started_at: string
+  duration_ms: number
+  ok: boolean
+  error?: string
+  /** timeout | invalid_answer | too_large | crashed | reported | panicked */
+  failure?: string
+  devices: number
+  /** What the integration logged (a plugin's stderr), free of credentials. */
+  log?: string
+}
+
 export interface InventoryEntry {
   id: string
   kind: NodeKind
