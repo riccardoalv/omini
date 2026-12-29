@@ -1,3 +1,4 @@
+import { demoRequest, isDemo } from './demo'
 import { noteIntegrations } from './features'
 import type {
   Alert,
@@ -78,6 +79,14 @@ export function setUnauthorizedHandler(fn: () => void) {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (isDemo) {
+    const answer = await demoRequest(method, path)
+    if (answer.status >= 400) {
+      const err = (answer.body as { error?: string } | undefined)?.error
+      throw new ApiError(answer.status, err ?? 'error', answer.body)
+    }
+    return answer.body as T
+  }
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (method !== 'GET') {
     headers['X-Omini-Request'] = '1' // required by the server for state-changing requests (CSRF)

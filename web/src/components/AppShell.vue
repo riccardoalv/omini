@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n'
 
 import { alertsState, attentionCount, refreshAlerts } from '@/lib/alerts'
 import { api } from '@/lib/api'
+import { isDemo } from '@/lib/demo'
 import { features, noteIntegrations } from '@/lib/features'
 import { prefs } from '@/lib/prefs'
 
@@ -91,7 +92,8 @@ onBeforeUnmount(() => clearInterval(timer))
     <main class="content">
       <slot />
     </main>
-    <AlertToasts />
+    <!-- The demo opens on a network with open alerts: no popups over the map. -->
+    <AlertToasts v-if="!isDemo" />
   </div>
 </template>
 

@@ -1828,6 +1828,10 @@ const ptBR: typeof en = {
     failed: 'não aplicada: {error}',
     through: '{what} (em {name})',
   },
+  demo: {
+    note: 'Uma demonstração com uma rede fictícia, só leitura',
+    get: 'Instalar o Omini',
+  },
 }
 
 export default ptBR

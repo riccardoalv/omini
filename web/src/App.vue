@@ -3,6 +3,8 @@ import { onMounted } from 'vue'
 
 import AppShell from './components/AppShell.vue'
 import AuthView from './components/AuthView.vue'
+import DemoBadge from './components/DemoBadge.vue'
+import { isDemo } from './lib/demo'
 import { loadSession, session } from './lib/session'
 
 onMounted(loadSession)
@@ -14,6 +16,7 @@ onMounted(loadSession)
   <AppShell v-else>
     <RouterView />
   </AppShell>
+  <DemoBadge v-if="isDemo" />
 </template>
 
 <style scoped>

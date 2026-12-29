@@ -1643,4 +1643,8 @@ export default {
     failed: 'not applied: {error}',
     through: '{what} (on {name})',
   },
+  demo: {
+    note: 'A demo with a fictional network, read-only',
+    get: 'Get Omini',
+  },
 }

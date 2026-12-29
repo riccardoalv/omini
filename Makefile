@@ -11,7 +11,7 @@ SDK := uv run --project sdk/python
 # The devnet emulator (testdata/devnet) is a uv project of its own.
 DEVNET := uv run --project testdata/devnet
 
-.PHONY: geoip image models generate check-generated test cover lint fmt hooks ci web run dev oui icons devnet
+.PHONY: geoip image models generate check-generated test cover lint fmt hooks ci web run dev oui icons devnet site
 
 ## run: build the web UI and run Omini on http://localhost:8080 (scans your network)
 run: web
@@ -24,6 +24,10 @@ dev: web/node_modules
 		go run ./cmd/omini & \
 		(cd web && npm run dev) & \
 		wait
+
+## site: build the GitHub Pages site (landing page + demo) into _site; refresh the demo's data with `python3 site/demo/capture.py` while `make devnet` runs
+site: web/node_modules
+	site/build.sh _site
 
 ## devnet: run Omini on http://localhost:8093 with its real integrations against Acme's emulated network (testdata/devnet)
 devnet: web
