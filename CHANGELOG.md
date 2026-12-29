@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.0](https://github.com/riccardoalv/omini/compare/v1.16.0...v1.17.0) (2026-12-29)
+
+
+### Features
+
+* **collector:** keep each integration's last runs with what it logged ([#114](https://github.com/riccardoalv/omini/issues/114)) ([7c8e7db](https://github.com/riccardoalv/omini/commit/7c8e7dbac38e5982725c5960b0449d790175a2cf))
+* **web:** show Omini's own log in Settings, and put it in the diagnostics file ([#115](https://github.com/riccardoalv/omini/issues/115)) ([25fc4cf](https://github.com/riccardoalv/omini/commit/25fc4cff1641a301ade65a13786e708d194bbeb6))
+
 ## [1.16.0](https://github.com/riccardoalv/omini/compare/v1.15.0...v1.16.0) (2026-12-28)
 
 
