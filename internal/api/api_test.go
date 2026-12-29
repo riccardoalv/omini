@@ -24,6 +24,7 @@ import (
 	"github.com/riccardoalv/omini/internal/collector"
 	"github.com/riccardoalv/omini/internal/demo"
 	"github.com/riccardoalv/omini/internal/integration"
+	"github.com/riccardoalv/omini/internal/logbuf"
 	"github.com/riccardoalv/omini/internal/netscan"
 	"github.com/riccardoalv/omini/internal/plugins"
 	"github.com/riccardoalv/omini/internal/secret"
@@ -53,6 +54,7 @@ type harness struct {
 	box    *secret.Box
 	web    *fakeWeb
 	plugs  *plugins.Manager
+	api    *api.Server
 }
 
 // extraPlugins are more development plugin folders.
@@ -87,6 +89,7 @@ func newHarness(t *testing.T, ui *fstest.MapFS, extraPlugins ...string) *harness
 	s := &api.Server{
 		Icons: icons,
 		Store: st, Registry: reg, Box: box, Collector: coll, Auth: auth.New(st, 0), Version: "test", WebUI: web, Plugins: plugs,
+		Logs: logbuf.New(),
 	}
 	if ui != nil {
 		s.UI = ui
@@ -94,7 +97,7 @@ func newHarness(t *testing.T, ui *fstest.MapFS, extraPlugins ...string) *harness
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
-	return &harness{t: t, srv: srv, client: &http.Client{Jar: jar}, store: st, coll: coll, box: box, web: web, plugs: plugs}
+	return &harness{t: t, srv: srv, client: &http.Client{Jar: jar}, store: st, coll: coll, box: box, web: web, plugs: plugs, api: s}
 }
 
 // do sends a request (with the CSRF header unless csrf is false) and decodes the JSON response into out.

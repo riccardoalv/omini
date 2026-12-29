@@ -6,6 +6,7 @@ import {
   KeyRound,
   Map as MapIcon,
   Palette,
+  ScrollText,
   ShieldAlert,
   UserRound,
 } from 'lucide-vue-next'
@@ -15,6 +16,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AlertThresholdsSection from '@/components/AlertThresholdsSection.vue'
 import AlertTypesSection from '@/components/AlertTypesSection.vue'
+import LogSection from '@/components/LogSection.vue'
 import MutedDevicesSection from '@/components/MutedDevicesSection.vue'
 import ApiTokensSection from '@/components/ApiTokensSection.vue'
 import NotificationsSection from '@/components/NotificationsSection.vue'
@@ -92,6 +94,7 @@ const sections = [
   { id: 'notifications', icon: Bell },
   { id: 'tokens', icon: KeyRound },
   { id: 'account', icon: UserRound },
+  { id: 'log', icon: ScrollText },
   { id: 'about', icon: Info },
 ] as const
 type Section = (typeof sections)[number]['id']
@@ -384,6 +387,8 @@ onMounted(async () => {
         <NotificationsSection v-else-if="current === 'notifications'" />
 
         <ApiTokensSection v-else-if="current === 'tokens'" />
+
+        <LogSection v-else-if="current === 'log'" />
 
         <template v-else-if="current === 'account'">
           <div class="rows card">

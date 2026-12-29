@@ -24,6 +24,7 @@ import (
 	"github.com/riccardoalv/omini/internal/flows"
 	"github.com/riccardoalv/omini/internal/geoip"
 	"github.com/riccardoalv/omini/internal/integration"
+	"github.com/riccardoalv/omini/internal/logbuf"
 	"github.com/riccardoalv/omini/internal/model"
 	"github.com/riccardoalv/omini/internal/netscan"
 	"github.com/riccardoalv/omini/internal/nmapscan"
@@ -133,7 +134,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "omini:", err)
 		os.Exit(2)
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: cfg.LogLevel})))
+	// The log screen keeps INFO and up, and DEBUG too when the log level is debug.
+	slog.SetDefault(slog.New(logs.Handler(
+		slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: cfg.LogLevel}), min(cfg.LogLevel, slog.LevelInfo),
+	)))
 	if len(os.Args) > 1 && os.Args[1] == "reset-password" {
 		if err := resetPassword(context.Background(), cfg, os.Args[2:], os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "omini:", err)
@@ -152,6 +156,9 @@ func main() {
 
 // run starts Omini and blocks until ctx is done. If ready is not nil, it
 // receives the listening address once the server accepts connections.
+// logs keeps the last log lines in memory for the log screen.
+var logs = logbuf.New()
+
 func run(ctx context.Context, cfg config, ready chan<- string) error {
 	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 		return err
@@ -226,7 +233,7 @@ func run(ctx context.Context, cfg config, ready chan<- string) error {
 	}
 	server := &api.Server{
 		Store: st, Registry: reg, Box: box, Collector: coll, Auth: authService,
-		WebUI: webui.New(), Plugins: plugs, PluginIndex: index, Flows: flowSvc, Geo: geo, UI: web.FS(), Version: version,
+		WebUI: webui.New(), Plugins: plugs, PluginIndex: index, Flows: flowSvc, Geo: geo, UI: web.FS(), Version: version, Logs: logs,
 		Icons:        appicons.NewServer(filepath.Join(cfg.DataDir, "icons")),
 		Capabilities: caps,
 	}

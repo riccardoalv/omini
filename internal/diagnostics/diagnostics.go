@@ -15,6 +15,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -22,6 +23,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/riccardoalv/omini/internal/logbuf"
 )
 
 // mode is the pass the anonymizer is in: the data is walked twice to learn
@@ -626,6 +629,8 @@ type Input struct {
 	Alerts       []Alert
 	Round        any
 	Topology     any // the map: nodes (with what each integration reported) and links
+	// Log is Omini's recent log (logbuf), newest first; DEBUG lines are left out.
+	Log []logbuf.Entry
 }
 
 // Summary says what the file hides; the UI and docs say the same.
@@ -633,7 +638,8 @@ const Summary = "MACs keep their vendor part; public and IPv6 addresses (prefixe
 	"host names found by the scan, names on certificates, interface names that are not generic and private " +
 	"container images are placeholders, the same one wherever the value appears (inside labels, ports, IDs, " +
 	"host names; a MAC also as 12 or 6 hex digits); private IPv4 addresses stay. Passwords, integration " +
-	"settings and configuration backups are left out."
+	"settings and configuration backups are left out. Omini's recent log (INFO and up) is included with the " +
+	"same placeholders."
 
 // Bundle is the anonymized file.
 func Bundle(in Input) (map[string]any, error) {
@@ -668,6 +674,7 @@ func Bundle(in Input) (map[string]any, error) {
 	a.mode = rewrite
 	ints, alerts, t := pass()
 	return map[string]any{
+		"log":           a.log(in.Log),
 		"omini_version": in.Version,
 		"generated_at":  in.GeneratedAt,
 		"anonymized":    Summary,
@@ -676,6 +683,28 @@ func Bundle(in Input) (map[string]any, error) {
 		"round":         in.Round,
 		"topology":      t,
 	}, nil
+}
+
+// log anonymizes the log lines: the message as free text, each value as
+// the same key would be elsewhere in the file (a "name" is a placeholder).
+func (a *Anonymizer) log(entries []logbuf.Entry) []map[string]any {
+	out := []map[string]any{}
+	for _, e := range entries {
+		if e.Level == slog.LevelDebug.String() {
+			continue
+		}
+		line := map[string]any{"time": e.Time, "level": e.Level, "component": e.Component, "message": a.Text(e.Message)}
+		if len(e.Attrs) > 0 {
+			attrs := make(map[string]string, len(e.Attrs))
+			for _, at := range e.Attrs {
+				key := at.Key[strings.LastIndexByte(at.Key, '.')+1:]
+				attrs[at.Key] = a.String(at.Value, key, "log")
+			}
+			line["attrs"] = attrs
+		}
+		out = append(out, line)
+	}
+	return out
 }
 
 // alert anonymizes an alert (params: its parameters as JSON data): its

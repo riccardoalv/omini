@@ -8,6 +8,12 @@ import (
 	"github.com/riccardoalv/omini/internal/diagnostics"
 )
 
+// logs is Omini's recent log, newest first: the last logbuf.Size lines,
+// kept in memory since the last start.
+func (s *Server) logs(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, s.Logs.Entries())
+}
+
 // diagnosticsBundle is the anonymized file a tester attaches to a bug
 // report (Settings → Help us improve Omini).
 func (s *Server) diagnosticsBundle(w http.ResponseWriter, r *http.Request) {
@@ -24,7 +30,10 @@ func (s *Server) diagnosticsBundle(w http.ResponseWriter, r *http.Request) {
 			versions[p.Manifest.ID] = p.Manifest.Version
 		}
 	}
-	in := diagnostics.Input{Version: s.Version, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Topology: state.Topology}
+	in := diagnostics.Input{
+		Version: s.Version, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Topology: state.Topology,
+		Log: s.Logs.Entries(),
+	}
 	if state.Round != nil {
 		in.Round = state.Round
 	}

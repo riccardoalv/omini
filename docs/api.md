@@ -291,7 +291,8 @@ How to connect an assistant: [Use Omini from an AI assistant](mcp.md).
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| `GET` | `/api/diagnostics` | yes | The anonymized diagnostics file (Settings → About): integrations and their status, open alerts, the last round and the map with what each integration reported. MACs keep their vendor part; names, SSIDs, serials, scanned host names, names on certificates, non-generic interface names, private container images, public IPv4 and IPv6 addresses (prefixes too) become placeholders, the same one wherever the value appears; private IPv4 addresses stay; secrets, integration settings and backups are left out |
+| `GET` | `/api/diagnostics` | yes | The anonymized diagnostics file (Settings → About): integrations and their status, open alerts, the last round, the map with what each integration reported and Omini's recent log (INFO and up). MACs keep their vendor part; names, SSIDs, serials, scanned host names, names on certificates, non-generic interface names, private container images, public IPv4 and IPv6 addresses (prefixes too) become placeholders, the same one wherever the value appears; private IPv4 addresses stay; secrets, integration settings and backups are left out |
+| `GET` | `/api/logs` | yes | Omini's recent log, newest first: the last 2000 lines since it started (INFO and up, DEBUG too with `OMINI_LOG_LEVEL=debug`), each with `time`, `level`, `component` (the part of Omini that logged it: `collector`, `plugins`, `api`...), `message` and `attrs` |
 | `GET` | `/api/icons` | no | Names of the app icons Omini has |
 | `GET` | `/api/icons/{name}` | no | One app icon (SVG), cached a day |
 

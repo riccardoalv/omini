@@ -18,6 +18,7 @@ import (
 	"github.com/riccardoalv/omini/internal/flows"
 	"github.com/riccardoalv/omini/internal/geoip"
 	"github.com/riccardoalv/omini/internal/integration"
+	"github.com/riccardoalv/omini/internal/logbuf"
 	"github.com/riccardoalv/omini/internal/netscan"
 	"github.com/riccardoalv/omini/internal/plugins"
 	"github.com/riccardoalv/omini/internal/secret"
@@ -56,7 +57,9 @@ type Server struct {
 	NotifyClient *http.Client
 	// Capabilities: what the network scan can do where Omini runs.
 	Capabilities netscan.Capabilities
-	Version      string
+	// Logs is Omini's recent log, for the log screen (nil: none).
+	Logs    *logbuf.Buffer
+	Version string
 }
 
 // Handler returns the HTTP handler with all routes.
@@ -167,6 +170,7 @@ func (s *Server) Handler() http.Handler {
 	private.HandleFunc("POST /api/fix-ip", s.fixMany)
 	private.HandleFunc("POST /api/nodes/{id}/vlans", s.applyVlans)
 	private.HandleFunc("GET /api/diagnostics", s.diagnosticsBundle)
+	private.HandleFunc("GET /api/logs", s.logs)
 	private.HandleFunc("GET /api/notifier-types", s.notifierTypes)
 	private.HandleFunc("GET /api/notifiers", s.listNotifiers)
 	private.HandleFunc("POST /api/notifiers", s.createNotifier)
