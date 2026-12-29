@@ -20,6 +20,7 @@ import type {
   IntegrationRun,
   IntegrationType,
   InventoryEntry,
+  LogEntry,
   Person,
   PersonDeviceResult,
   MapArea,
@@ -152,6 +153,7 @@ export const api = {
     request<Integration>('PUT', `/api/integrations/${id}`, input).then(afterIntegrationChange),
   deleteIntegration: (id: number) =>
     request<void>('DELETE', `/api/integrations/${id}`).then(afterIntegrationChange),
+  logs: () => request<LogEntry[]>('GET', '/api/logs'),
   integrationRuns: (id: number) => request<IntegrationRun[]>('GET', `/api/integrations/${id}/runs`),
   notifierTypes: () => request<NotifierType[]>('GET', '/api/notifier-types'),
   notifiers: () => request<Notifier[]>('GET', '/api/notifiers'),

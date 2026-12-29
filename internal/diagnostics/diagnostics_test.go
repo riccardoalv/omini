@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/riccardoalv/omini/internal/logbuf"
+
 	"github.com/riccardoalv/omini/internal/insights"
 	"github.com/riccardoalv/omini/internal/model"
 	"github.com/riccardoalv/omini/internal/topology"
@@ -471,6 +473,37 @@ func TestMACInsideNames(t *testing.T) {
 	} {
 		if got := a.Text(in); got != want {
 			t.Errorf("Text(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestBundleAnonymizesTheLog: the log lines get the same placeholders as the
+// map, and DEBUG lines (a plugin's whole stderr) are left out.
+func TestBundleAnonymizesTheLog(t *testing.T) {
+	topo := map[string]any{"nodes": []any{map[string]any{
+		"id": "dev:00:11:32:aa:bb:cc", "label": "Ricardo's NAS", "mac": "00:11:32:aa:bb:cc", "ip": "192.168.1.10",
+	}}}
+	out, err := Bundle(Input{Topology: topo, Log: []logbuf.Entry{
+		{Level: "DEBUG", Component: "plugins", Message: "plugin log", Attrs: []logbuf.Attr{{Key: "stderr", Value: "site Casa Silva"}}},
+		{Level: "WARN", Component: "collector", Message: "integration collection failed", Attrs: []logbuf.Attr{
+			{Key: "integration", Value: "omada"},
+			{Key: "err", Value: "Ricardo's NAS at 00:11:32:aa:bb:cc (177.45.10.2) did not answer"},
+			{Key: "req.name", Value: "Ricardo's NAS"},
+		}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(out["log"])
+	s := string(raw)
+	for _, gone := range []string{"Casa Silva", "Ricardo", "aa:bb:cc", "177.45.10", "DEBUG"} {
+		if strings.Contains(s, gone) {
+			t.Errorf("log still holds %q: %s", gone, s)
+		}
+	}
+	for _, kept := range []string{`"integration collection failed"`, `"collector"`, `"omada"`, `00:11:32:00:00:01`, `"WARN"`} {
+		if !strings.Contains(s, kept) {
+			t.Errorf("log lost %s: %s", kept, s)
 		}
 	}
 }

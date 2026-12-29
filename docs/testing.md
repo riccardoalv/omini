@@ -61,7 +61,7 @@ checking:
 ## Reporting
 
 1. **Settings → About → Download diagnostics.** The file is what Omini
-   collected and drew, anonymized: MACs keep only their vendor part; names,
+   collected and drew, and its recent log, anonymized: MACs keep only their vendor part; names,
    SSIDs, serial numbers, host names, interface names that are not generic,
    private container images and public and IPv6 addresses are replaced
    wherever they appear (also inside labels and port names); private IPv4
@@ -71,8 +71,12 @@ checking:
    [a device that is not recognized](https://github.com/riccardoalv/omini/issues/new?template=device_support.yml),
    or [a tester report](https://github.com/riccardoalv/omini/issues/new?template=tester_report.yml)
    when you just want to tell us how it went. Attach the diagnostics file.
-3. For a plugin error, the log helps: `docker logs omini`, with
-   `OMINI_LOG_LEVEL=debug` for more. Remove anything private first.
+3. For a plugin error, open the integration's **Recent runs**, click the
+   failed run and **Copy** it into the issue: the error and what the plugin
+   logged, with its secrets masked. The diagnostics file already carries
+   Omini's recent log (Settings → Log), anonymized. For more,
+   `docker logs omini` with `OMINI_LOG_LEVEL=debug`. Remove anything private
+   first.
 
 Ideas and questions go to [Discussions](https://github.com/riccardoalv/omini/discussions).
 Blunt feedback is welcome: what is wrong, missing or not worth having.

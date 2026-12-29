@@ -1288,4 +1288,7 @@ for many devices at once.
      goes with the integration when it is deleted.
   3. **Omini's own log in the UI**: the last ~2000 lines in memory, filtered
      by level and component, and included, anonymized, in the diagnostics
-     file. Gone on restart.
+     file. Gone on restart. It is Settings → Log; it keeps INFO and up (DEBUG
+     too with `OMINI_LOG_LEVEL=debug`), the component is the package that
+     logged the line, so no call site changes, and the diagnostics file
+     leaves the DEBUG lines out (a plugin's whole stderr is there).

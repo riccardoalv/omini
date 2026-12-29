@@ -1,12 +1,16 @@
 # Troubleshooting
 
-Start with two places:
+Start with three places:
 
 - **Integrations**: each integration shows its last collection, its error and
-  what it found. **Network scan → On this server** says what discovery can do
-  where Omini runs.
-- **The log**: `docker logs omini` (or the service's journal). Set
-  `OMINI_LOG_LEVEL=debug` for details, including what plugins print.
+  what it found, and under **Recent runs** its last 50 runs with what it
+  logged. **Network scan → On this server** says what discovery can do where
+  Omini runs.
+- **Settings → Log**: Omini's last 2,000 log lines since it started, filtered
+  by level, by part of Omini (`collector`, `plugins`, `api`...) or by text.
+- **The full log**: `docker logs omini` (or the service's journal). Set
+  `OMINI_LOG_LEVEL=debug` for details, including what plugins print; the
+  log screen then keeps DEBUG lines too.
 
 ## Questions
 
@@ -142,8 +146,8 @@ Traffic is computed from interface counters, between two collections:
    masked. **Copy** puts both in the clipboard, ready for an issue.
    "Did not answer in time" means it ran past its time limit (the device is
    slow or unreachable); "Invalid answer" quotes where the answer broke.
-3. For more, turn on `OMINI_LOG_LEVEL=debug`: Omini's own log has the same
-   plugin output too.
+3. **Settings → Log**, filtered by `plugins`, shows the errors around the
+   run. For more, turn on `OMINI_LOG_LEVEL=debug`.
 
 Common causes:
 

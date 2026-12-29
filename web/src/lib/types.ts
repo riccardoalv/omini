@@ -507,6 +507,16 @@ export interface Integration {
   status?: CollectionStatus
 }
 
+/** One line of Omini's own log (GET /api/logs). */
+export interface LogEntry {
+  time: string
+  level: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR'
+  /** The part of Omini that logged it: collector, plugins, api... */
+  component: string
+  message: string
+  attrs?: { key: string; value: string }[]
+}
+
 /** One run of an integration (GET /api/integrations/{id}/runs). */
 export interface IntegrationRun {
   id: number

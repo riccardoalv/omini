@@ -17,7 +17,7 @@ starts; everything else is changed in the web UI and stored in the database.
 | `OMINI_DATA_DIR` | `./data` (`/data` in Docker) | Where the database, the secret key, plugins and caches live |
 | `OMINI_POLL_INTERVAL` | `60` | Default time between [collection rounds](#collection-rounds): seconds (`90`) or a duration (`1m30s`). Minimum 10 s. The interval chosen on the Integrations screen takes precedence |
 | `OMINI_SECRET_KEY` | (generated) | Base64 of a 32-byte key used to encrypt credentials in the database. When unset, Omini creates `<data dir>/secret.key` on first start. Back it up with the database |
-| `OMINI_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` also shows what plugins write to stderr |
+| `OMINI_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` also shows what plugins write to stderr, and Settings → Log keeps DEBUG lines too (it keeps INFO and up otherwise) |
 | `OMINI_AUTOSCAN` | `true` | Create the Network scan integration on first start (when there are no integrations yet) |
 | `OMINI_AUTH` | `on` | `off` turns the login off, for development only: accepted only when `OMINI_ADDR` is a loopback address (the devnet uses it) |
 | `OMINI_NMAP` | (unset) | Docker image only: `install` installs nmap when the container starts |
