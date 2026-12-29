@@ -1,7 +1,10 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
+
+import { isDemo } from './lib/demo'
 
 export const router = createRouter({
-  history: createWebHistory(),
+  // The demo is static files (GitHub Pages): no server to send every path to the UI.
+  history: isDemo ? createWebHashHistory() : createWebHistory(),
   routes: [
     { path: '/', name: 'map', component: () => import('./views/MapView.vue') },
     { path: '/devices', redirect: { path: '/', query: { devices: '1' } } }, // the list is a drawer on the map

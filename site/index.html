@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Omini: a live map of your network</title>
+    <meta
+      name="description"
+      content="Omini is a self-hosted, open source network map for homelabs and small networks: it finds every device, works out what is plugged into what and shows it live."
+    />
+    <meta property="og:title" content="Omini: a live map of your network" />
+    <meta
+      property="og:description"
+      content="Self-hosted and open source. Finds every device, draws what is plugged into what, with ports, speeds, traffic and alerts."
+    />
+    <meta property="og:image" content="https://riccardoalv.github.io/omini/assets/social-preview.png" />
+    <meta property="og:url" content="https://riccardoalv.github.io/omini/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="demo/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: dark light;
+        --bg: #0d1117;
+        --bg-elevated: #151b23;
+        --surface: #1a212b;
+        --border: #2a3441;
+        --text: #e6ebf1;
+        --muted: #8b98a8;
+        --accent: #4c8dff;
+        --accent-text: #ffffff;
+        --ok: #3fb950;
+        --mono: ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f5f7fa;
+          --bg-elevated: #ffffff;
+          --surface: #ffffff;
+          --border: #dde2ea;
+          --text: #1b2330;
+          --muted: #5b6878;
+          --accent: #2563eb;
+          --ok: #1a7f37;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          16px/1.6 Inter,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      a {
+        color: var(--accent);
+      }
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+      header.top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 0;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 18px;
+        color: var(--text);
+        text-decoration: none;
+      }
+      .brand svg {
+        width: 28px;
+        height: 28px;
+      }
+      nav.links {
+        display: flex;
+        gap: 18px;
+        font-size: 15px;
+      }
+      nav.links a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+      nav.links a:hover {
+        color: var(--text);
+      }
+      .hero {
+        padding: 48px 0 28px;
+        text-align: center;
+      }
+      .hero h1 {
+        margin: 0 auto 14px;
+        max-width: 820px;
+        font-size: clamp(34px, 6vw, 56px);
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+      }
+      .hero p.lead {
+        margin: 0 auto 28px;
+        max-width: 680px;
+        color: var(--muted);
+        font-size: clamp(17px, 2.2vw, 20px);
+      }
+      .cta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 20px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .btn.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-text);
+      }
+      .btn:hover {
+        filter: brightness(1.08);
+      }
+      .video {
+        margin: 40px auto 0;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: #0d1117;
+        box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
+        aspect-ratio: 16 / 9;
+      }
+      .video video {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .note {
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 14px;
+        text-align: center;
+      }
+      section {
+        padding: 56px 0 8px;
+      }
+      h2 {
+        margin: 0 0 22px;
+        font-size: 28px;
+        letter-spacing: -0.01em;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        padding: 20px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg-elevated);
+      }
+      .card h3 {
+        margin: 0 0 6px;
+        font-size: 17px;
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 16px;
+      }
+      .shots figure {
+        margin: 0;
+      }
+      .shots img {
+        display: block;
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+      .shots figcaption {
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chips span {
+        padding: 6px 12px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--bg-elevated);
+        font-size: 14px;
+      }
+      .install {
+        position: relative;
+        margin: 0 0 12px;
+        padding: 18px 20px;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg-elevated);
+        font: 14px/1.6 var(--mono);
+        white-space: pre;
+      }
+      .copy {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        padding: 4px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--text);
+        font: 600 13px/1.4 system-ui, sans-serif;
+        cursor: pointer;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      footer {
+        margin-top: 64px;
+        padding: 28px 0 40px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 14px;
+      }
+      footer .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      @media (max-width: 640px) {
+        nav.links a.hide-sm {
+          display: none;
+        }
+        .hero {
+          padding-top: 24px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="./">
+          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <circle cx="16" cy="16" r="11" stroke="#4c8dff" stroke-width="2" opacity="0.45" />
+            <circle cx="16" cy="16" r="4" fill="#4c8dff" />
+            <circle cx="16" cy="5" r="2.6" fill="#4c8dff" />
+            <circle cx="25.5" cy="21.5" r="2.6" fill="#4c8dff" />
+            <circle cx="6.5" cy="21.5" r="2.6" fill="#4c8dff" />
+          </svg>
+          Omini
+        </a>
+        <nav class="links">
+          <a href="demo/">Demo</a>
+          <a class="hide-sm" href="https://github.com/riccardoalv/omini/tree/main/docs">Docs</a>
+          <a href="https://github.com/riccardoalv/omini">GitHub</a>
+        </nav>
+      </header>
+
+      <div class="hero">
+        <h1>See your whole network, live.</h1>
+        <p class="lead">
+          Omini finds every device on your network, recognizes what each one is and draws what
+          is plugged into what: ports, link speeds, traffic, Wi-Fi clients, VMs and the apps on
+          them. Self-hosted, open source, one small container.
+        </p>
+        <div class="cta">
+          <a class="btn primary" href="demo/">Try the live demo</a>
+          <a class="btn" href="#install">Install in one command</a>
+          <a class="btn" href="https://github.com/riccardoalv/omini">Star on GitHub</a>
+        </div>
+        <div class="video">
+          <video autoplay muted loop playsinline poster="assets/screens/map.png" aria-label="The Omini map: zooming into a core switch, opening its panel with the ports, and filtering one VLAN">
+            <source src="assets/omini-map.mp4" type="video/mp4" />
+          </video>
+        </div>
+        <p class="note">Acme, a fictional company network emulated for Omini's tests. The demo is the same.</p>
+      </div>
+
+      <section>
+        <h2>What it does</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>Finds everything, no setup</h3>
+            <p>ARP, ping, mDNS, SSDP, NetBIOS, SNMP and optional nmap: every device within a minute, with its type, brand, model and the evidence behind each guess.</p>
+          </div>
+          <div class="card">
+            <h3>A map that draws itself</h3>
+            <p>LLDP, MAC tables, ARP, DHCP leases and Wi-Fi client lists are cross-referenced to find each device's switch port or access point, even behind unmanaged switches.</p>
+          </div>
+          <div class="card">
+            <h3>Live traffic</h3>
+            <p>Every device and link shows its current rate, every port its history. With NetFlow or sFlow, where your internet traffic goes and who uses it.</p>
+          </div>
+          <div class="card">
+            <h3>Alerts that matter</h3>
+            <p>Over 50 rules: a device offline, a link that fell to 100 Mbps, a network loop, a full disk, a rogue DHCP server, a port open to the internet. Telegram, Discord, Slack, ntfy, e-mail.</p>
+          </div>
+          <div class="card">
+            <h3>Changes, guarded</h3>
+            <p>Disable a port or set its VLANs from the map. Omini shows what changes on each switch first, checks it took effect, and refuses what would cut it off.</p>
+          </div>
+          <div class="card">
+            <h3>Yours</h3>
+            <p>One container, amd64 or arm64; a Raspberry Pi is enough. An embedded database, credentials encrypted at rest, no cloud, no account, MIT licensed.</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Connects to what you already run</h2>
+        <div class="chips">
+          <span>OPNsense</span><span>pfSense</span><span>MikroTik</span><span>UniFi</span><span>Omada</span><span>OpenWrt</span><span>Proxmox</span><span>Docker</span><span>Kubernetes</span><span>TrueNAS</span><span>Synology</span><span>AdGuard Home</span><span>Pi-hole</span><span>Mercusys</span><span>Horaco</span><span>ZTE ONT</span><span>Any SNMP device</span>
+        </div>
+        <p class="muted">Plugins are short Python scripts, installed from the store in one click or from any GitHub repository.</p>
+      </section>
+
+      <section>
+        <h2>A closer look</h2>
+        <div class="shots">
+          <figure>
+            <img src="assets/screens/panel.png" alt="A device panel with CPU, memory, a front view of the ports and traffic" loading="lazy" />
+            <figcaption>The device panel: health, ports and their speeds, traffic, alerts.</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/screens/vlan-filter.png" alt="The VLAN filter framing one network on the map" loading="lazy" />
+            <figcaption>One VLAN or subnet at a time, framed on the map.</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/screens/alerts.png" alt="The alerts screen with hints" loading="lazy" />
+            <figcaption>Alerts with a hint on what to do.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="install">
+        <h2>Install</h2>
+        <div class="install" id="cmd">docker run -d --name omini --network host --restart unless-stopped \
+  -v omini-data:/data -e OMINI_NMAP=install riccardoalv/omini:latest<button class="copy" type="button" data-copy="cmd">Copy</button></div>
+        <p class="muted">
+          Open <code>http://&lt;your-server&gt;:8080</code>, create the admin account and watch the
+          map fill in. Compose, systemd and building from source are in the
+          <a href="https://github.com/riccardoalv/omini/blob/main/docs/installation.md">installation guide</a>.
+          Omini is young: <a href="https://github.com/riccardoalv/omini/blob/main/docs/testing.md">trying it on your network</a>
+          and telling us what you find helps the most.
+        </p>
+      </section>
+    </div>
+
+    <footer>
+      <div class="wrap">
+        <span>Omini is open source under the MIT license.</span>
+        <span>
+          <a href="https://github.com/riccardoalv/omini">GitHub</a> ·
+          <a href="https://github.com/riccardoalv/omini/tree/main/docs">Documentation</a> ·
+          <a href="https://github.com/riccardoalv/omini/discussions">Discussions</a>
+        </span>
+      </div>
+    </footer>
+
+    <script>
+      for (const b of document.querySelectorAll('[data-copy]')) {
+        b.addEventListener('click', async () => {
+          const box = document.getElementById(b.dataset.copy)
+          const text = box.firstChild.textContent.trim()
+          try {
+            await navigator.clipboard.writeText(text)
+            b.textContent = 'Copied'
+            setTimeout(() => (b.textContent = 'Copy'), 2000)
+          } catch {
+            // no clipboard: the command can still be selected
+          }
+        })
+      }
+      // Respect a request for less motion: show the poster, no autoplay.
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        for (const v of document.querySelectorAll('video')) {
+          v.removeAttribute('autoplay')
+          v.pause()
+          v.controls = true
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1292,3 +1292,11 @@ for many devices at once.
      too with `OMINI_LOG_LEVEL=debug`), the component is the package that
      logged the line, so no call site changes, and the diagnostics file
      leaves the DEBUG lines out (a plugin's whole stderr is there).
+- **A demo without a server** (maintainer, 2026-12-28): instead of hosting a
+  live demo, the project's GitHub Pages site carries a landing page with a
+  recording of the map and the web UI itself in a demo build that answers
+  from responses captured on Acme (the devnet's fictional network). It costs
+  nothing to host and can never show a real network; in exchange it is a
+  snapshot: traffic does not move (history is drawn from the captured
+  rates), and nothing can be changed. The recording (GIF in the README, MP4
+  on the page) is made on Acme too.

@@ -14,7 +14,12 @@
 It runs as one small container (amd64 and arm64, a Raspberry Pi is enough) and keeps everything in an embedded database. Where an integration supports it, you can also **change your devices from the map**: disable a switch port with one click, with Omini guarding the links it needs to reach them.
 
 <p align="center">
-  <img src="docs/assets/screens/map.png" alt="The network map: firewall, WANs, switches, access points, servers and clients, with port names, link speeds and live traffic" width="100%">
+  <img src="docs/assets/omini-map.gif" alt="The Omini map: zooming into a core switch with live traffic, opening its panel with the ports, and filtering one VLAN" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://riccardoalv.github.io/omini/demo/"><b>Try the live demo</b></a> (a fictional network, in your browser) ·
+  <a href="https://riccardoalv.github.io/omini/">Website</a>
 </p>
 
 > **Omini is young and looking for testers.** It has run on few networks so far,

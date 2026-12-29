@@ -33,6 +33,7 @@ SNMP devices).
 | `make dev` | Backend on `:8080` and the Vite dev server with hot reload on `http://localhost:5173` |
 | `make devnet` | Runs Omini on `http://localhost:8093` against a large [simulated network](#the-simulated-network) |
 | `make web` | Builds the UI into `web/dist` (embedded into the binary) |
+| `make site` | Builds the [project site](#the-project-site-and-the-demo) (landing page and demo) into `_site` |
 | `make test` | Go, Python SDK and web tests |
 | `make cover` | Tests with a coverage report per package |
 | `make lint` | golangci-lint, ruff, ESLint + oxlint, Prettier check, vue-tsc |
@@ -87,6 +88,28 @@ its own data folder (`data-devnet/`); `bootstrap.py` creates the admin user
 with generated credentials (saved in `data-devnet/devnet-admin.json`) and adds
 the integrations. It only reads simulated data and never touches a real
 device.
+
+## The project site and the demo
+
+The GitHub Pages site (<https://riccardoalv.github.io/omini/>) is built by
+`site/build.sh` and published by `.github/workflows/pages.yml` on every push
+to `main` that touches `site/`, `web/` or `docs/assets/`:
+
+- `site/index.html` is the landing page; it uses `docs/assets` (the
+  screenshots, `omini-map.gif` for the README and `omini-map.mp4` for the
+  page).
+- `demo/` is the web UI built with `VITE_DEMO=1`: no server behind it. Every
+  GET is answered from `site/demo/data.json` (dates moved so the capture is
+  "now"), traffic history is drawn from each port's current rate, app icons
+  come from `site/demo/icons/`, alert popups are off, and anything that would
+  change something is refused (`web/src/lib/demo.ts`).
+
+`data.json` and the icons are captured from Acme, never from a real
+network: run `make devnet`, let it go a few rounds, then
+`python3 site/demo/capture.py`. It reads the screens' GET routes and each
+device's panel routes, swaps local paths for `/data`, and keeps the catalog
+icons the map can name. Check what changed before committing it: whatever it
+read is published.
 
 ## Tests
 

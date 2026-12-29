@@ -80,6 +80,7 @@ import {
 } from 'simple-icons'
 
 import { catalog } from './catalog'
+import { demoIconURL, isDemo } from './demo'
 
 /** A logo: an SVG path on a 24x24 grid and its brand color. */
 export interface Logo {
@@ -261,7 +262,8 @@ const catalogNames: Record<string, string> = {
 const catalogName = (slug: string) => catalogNames[slug] ?? slug
 
 /** URL of an app catalog icon. */
-export const iconURL = (slug: string) => `/api/icons/${catalogName(slug)}.svg`
+export const iconURL = (slug: string) =>
+  isDemo ? demoIconURL(catalogName(slug)) : `/api/icons/${catalogName(slug)}.svg`
 
 /** Whether the app catalog has an icon for a slug. */
 export const inCatalog = (slug: string) => catalog.names.has(catalogName(slug))
