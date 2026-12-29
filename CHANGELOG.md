@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/riccardoalv/omini/compare/v1.17.0...v1.18.0) (2026-12-29)
+
+
+### Features
+
+* **web:** a demo of the UI and a project site on GitHub Pages ([#117](https://github.com/riccardoalv/omini/issues/117)) ([ffc6531](https://github.com/riccardoalv/omini/commit/ffc6531f401a553478f9fd58490266a4b6628d5c))
+
 ## [1.17.0](https://github.com/riccardoalv/omini/compare/v1.16.0...v1.17.0) (2026-12-29)
 
 
