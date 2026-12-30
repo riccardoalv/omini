@@ -24,6 +24,7 @@ starts; everything else is changed in the web UI and stored in the database.
 | `OMINI_NMAP_PRIVILEGED` | `false` | `true` when the nmap binary has raw-socket capabilities while Omini does not run as root, so nmap may detect operating systems (see [nmap without root](discovery.md#nmap-without-root)) |
 | `OMINI_PLUGIN_DIRS` | (unset) | Comma-separated folders of plugins loaded in place, without installing them (plugin development, see [Writing a plugin](plugins.md#development-mode)) |
 | `OMINI_PLUGIN_INDEX` | this repository's `internal/plugins/catalog.json` on GitHub | URL of the plugin store's index, fetched once a day. `off` uses only the list shipped in the binary |
+| `OMINI_PLUGIN_SANDBOX` | `auto` | Runs plugins in a sandbox that shows them only their own files ([the sandbox](plugins.md#the-sandbox)). `auto`: when the kernel offers Landlock (Linux 5.13+), else they run without it and the log and the store say so. `required`: plugins do not run without it. `off`: never (they can then read the data folder) |
 | `OMINI_UV` | `uv` | Path of the [uv](https://docs.astral.sh/uv/) binary used to build plugin environments |
 
 The Docker image also sets `UV_PYTHON_DOWNLOADS=never` (plugins use the

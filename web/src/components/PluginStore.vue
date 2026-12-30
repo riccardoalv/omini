@@ -7,6 +7,8 @@ import {
   Puzzle,
   RefreshCw,
   Search,
+  ShieldAlert,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-vue-next'
@@ -18,6 +20,7 @@ import { formatAgo } from '@/lib/format'
 import type {
   CatalogEntry,
   PluginIndexStatus,
+  PluginSandboxStatus,
   Integration,
   IntegrationType,
   PluginInfo,
@@ -71,6 +74,7 @@ const filter = ref<'all' | 'installed' | 'available'>('all')
 const category = ref<string>()
 const trustFilter = ref<PluginTrust | ''>('')
 const index = ref<PluginIndexStatus>()
+const sandbox = ref<PluginSandboxStatus>()
 const refreshingIndex = ref(false)
 const busy = ref<string>()
 const errors = ref<Record<string, string>>({})
@@ -90,7 +94,10 @@ async function load() {
       api.integrationTypes(),
       api.integrations(),
     ])
-    index.value = await api.pluginIndex().catch(() => undefined)
+    ;[index.value, sandbox.value] = await Promise.all([
+      api.pluginIndex().catch(() => undefined),
+      api.pluginSandbox().catch(() => undefined),
+    ])
     // Newer releases (GitHub, at most once an hour): not waited for.
     void api
       .pluginUpdates()
@@ -541,6 +548,29 @@ onMounted(load)
         </button>
       </div>
 
+      <p
+        v-if="sandbox"
+        class="sandbox small"
+        :class="sandbox.enabled ? 'muted' : 'warn-text'"
+        data-test="store-sandbox"
+      >
+        <ShieldCheck v-if="sandbox.enabled" :size="13" />
+        <ShieldAlert v-else :size="13" />
+        {{
+          sandbox.enabled
+            ? t('store.sandbox.on')
+            : sandbox.mode === 'required'
+              ? t('store.sandbox.required')
+              : t('store.sandbox.off')
+        }}
+        <span v-if="sandbox.reason" class="mono">({{ sandbox.reason }})</span>
+        <a
+          href="https://github.com/riccardoalv/omini/blob/main/docs/plugins.md#the-sandbox"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ t('store.sandbox.more') }}</a
+        >
+      </p>
       <p v-if="index" class="index muted small" data-test="store-index">
         <template v-if="index.url">
           {{
@@ -669,6 +699,13 @@ onMounted(load)
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+.sandbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0 0;
 }
 .add-row {
   display: flex;

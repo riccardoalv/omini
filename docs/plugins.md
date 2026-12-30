@@ -564,6 +564,36 @@ Many devices lock an account after repeated failed logins: when a login is
 refused, wait before trying again with `LoginBackoff` (10 minutes by
 default; the Mercusys plugin waits 15).
 
+## The sandbox
+
+On Linux, Omini runs every plugin process in a sandbox
+([Landlock](https://docs.kernel.org/userspace-api/landlock.html), Linux 5.13
+and later, no root needed, also in Docker). The plugin can use the network as
+usual, but of the files it only sees:
+
+| What | Access |
+|---|---|
+| Its code and its Python environment | read |
+| Its integration's `state_dir`, and its own temporary folder (`TMPDIR`) | read and write |
+| The system: programs, libraries, Python's standard library, certificates, `/etc/hosts` and the DNS settings | read |
+
+Everything else is out of reach: Omini's database and secret key, the
+configuration backups, the other plugins and the state of the other
+integrations. As root (the Docker image), the plugin also gets no
+capabilities.
+
+Its dependencies: when `requirements.txt` only names packages and versions
+(`httpx>=0.27,<1`), they are installed as wheels (`uv pip install
+--no-build`: unpacked, none of their code runs) from uv's shared cache. A
+package that has to be built (`setup.py`), or any other line (an option, a
+URL, a file), is installed in the plugin's sandbox with a uv cache of its
+own: slower, so prefer packages that publish wheels.
+
+So write to `state_dir` or `tempfile`, never next to your code or in the home
+folder. A file the plugin needs to read belongs in its repository.
+`OMINI_PLUGIN_SANDBOX` ([configuration](configuration.md)) turns the sandbox
+off, or makes it required; the plugin store says whether it is on.
+
 ## Testing
 
 Test against **recorded answers of real devices**, anonymized (replace MACs,

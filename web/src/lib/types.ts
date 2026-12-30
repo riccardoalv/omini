@@ -708,6 +708,15 @@ export interface Notifier {
   last_error?: string
 }
 
+/** Whether plugins run in their sandbox (only their own files). */
+export interface PluginSandboxStatus {
+  mode: 'auto' | 'required' | 'off'
+  enabled: boolean
+  abi?: number
+  /** Why it is not enabled. */
+  reason?: string
+}
+
 /** Where the store's index comes from. */
 export interface PluginIndexStatus {
   url?: string

@@ -23,6 +23,7 @@ vi.mock('@/lib/api', async (orig) => {
       integrationTypes: vi.fn<typeof mod.api.integrationTypes>(),
       integrations: vi.fn<typeof mod.api.integrations>(),
       pluginIndex: vi.fn<typeof mod.api.pluginIndex>(),
+      pluginSandbox: vi.fn<typeof mod.api.pluginSandbox>(),
       refreshPluginIndex: vi.fn<typeof mod.api.refreshPluginIndex>(),
     },
   }
@@ -66,6 +67,9 @@ describe('PluginStore', () => {
     vi.mocked(api.plugins).mockReset().mockResolvedValue([])
     vi.mocked(api.pluginUpdates).mockReset().mockResolvedValue([])
     vi.mocked(api.pluginIndex).mockReset().mockResolvedValue({ url: '', plugins: 2 })
+    vi.mocked(api.pluginSandbox)
+      .mockReset()
+      .mockResolvedValue({ mode: 'auto', enabled: true, abi: 6 })
     vi.mocked(api.installPlugin).mockReset().mockResolvedValue(installed('opnsense', URL))
     vi.mocked(api.removePlugin).mockReset().mockResolvedValue()
     vi.mocked(api.integrationTypes).mockReset().mockResolvedValue([])
@@ -251,6 +255,27 @@ describe('PluginStore', () => {
     expect(w.findAll('[data-test=store-card]').map((c) => c.text())).toEqual([
       expect.stringContaining('OPNsense'),
     ])
+  })
+
+  it('says whether plugins run in their sandbox', async () => {
+    let w = await mountStore()
+    expect(w.get('[data-test=store-sandbox]').text()).toContain('Plugins run in a sandbox')
+    expect(w.get('[data-test=store-sandbox]').classes()).not.toContain('warn-text')
+
+    vi.mocked(api.pluginSandbox).mockResolvedValue({
+      mode: 'auto',
+      enabled: false,
+      reason: 'this kernel has no Landlock',
+    })
+    w = await mountStore()
+    const off = w.get('[data-test=store-sandbox]')
+    expect(off.text()).toContain('without a sandbox')
+    expect(off.text()).toContain('this kernel has no Landlock')
+    expect(off.classes()).toContain('warn-text')
+
+    vi.mocked(api.pluginSandbox).mockResolvedValue({ mode: 'required', enabled: false })
+    w = await mountStore()
+    expect(w.get('[data-test=store-sandbox]').text()).toContain('Plugins do not run')
   })
 
   it('shows where the index comes from and refreshes it', async () => {

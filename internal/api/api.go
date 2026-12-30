@@ -113,6 +113,7 @@ func (s *Server) Handler() http.Handler {
 	private.HandleFunc("GET /api/plugins", s.listPlugins)
 	private.HandleFunc("GET /api/plugins/catalog", s.pluginCatalog)
 	private.HandleFunc("GET /api/plugins/index", s.pluginIndex)
+	private.HandleFunc("GET /api/plugins/sandbox", s.pluginSandbox)
 	private.HandleFunc("POST /api/plugins/index/refresh", s.refreshPluginIndex)
 	private.HandleFunc("GET /api/plugins/updates", s.pluginUpdates)
 	private.HandleFunc("POST /api/plugins/update-all", s.updateAllPlugins)
