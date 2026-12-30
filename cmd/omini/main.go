@@ -30,6 +30,7 @@ import (
 	"github.com/riccardoalv/omini/internal/nmapscan"
 	"github.com/riccardoalv/omini/internal/notify"
 	"github.com/riccardoalv/omini/internal/plugins"
+	"github.com/riccardoalv/omini/internal/sandbox"
 	"github.com/riccardoalv/omini/internal/secret"
 	"github.com/riccardoalv/omini/internal/snmp"
 	"github.com/riccardoalv/omini/internal/store"
@@ -48,11 +49,12 @@ type config struct {
 	PollInterval time.Duration
 	SecretKey    string
 	LogLevel     slog.Level
-	AutoScan     bool     // create the network scan integration on first start
-	PluginDirs   []string // plugins loaded in place (development)
-	UV           string   // uv binary used to build plugin environments
-	PluginIndex  string   // the store's remote index; "" = only the shipped list
-	NoLogin      bool     // OMINI_AUTH=off: no login (development, loopback only)
+	AutoScan     bool         // create the network scan integration on first start
+	PluginDirs   []string     // plugins loaded in place (development)
+	UV           string       // uv binary used to build plugin environments
+	PluginIndex  string       // the store's remote index; "" = only the shipped list
+	Sandbox      sandbox.Mode // OMINI_PLUGIN_SANDBOX: auto, required or off
+	NoLogin      bool         // OMINI_AUTH=off: no login (development, loopback only)
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -82,6 +84,11 @@ func loadConfig(getenv func(string) string) (config, error) {
 		}
 	}
 	cfg.UV = getenv("OMINI_UV")
+	mode, err := sandbox.ParseMode(getenv("OMINI_PLUGIN_SANDBOX"))
+	if err != nil {
+		return cfg, err
+	}
+	cfg.Sandbox = mode
 	// The store's index: OMINI_PLUGIN_INDEX=<url>, or "off" for the shipped list only.
 	switch v := strings.TrimSpace(getenv("OMINI_PLUGIN_INDEX")); v {
 	case "":
@@ -129,6 +136,8 @@ func parseInterval(v string) (time.Duration, error) {
 }
 
 func main() {
+	// Started by a plugin's sandbox (internal/sandbox): becomes the plugin.
+	sandbox.Main()
 	cfg, err := loadConfig(os.Getenv)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "omini:", err)
@@ -194,6 +203,7 @@ func run(ctx context.Context, cfg config, ready chan<- string) error {
 		slog.Debug("snmp profiles loaded", "count", n)
 	}
 	plugs := &plugins.Manager{Dir: filepath.Join(cfg.DataDir, "plugins"), DevDirs: cfg.PluginDirs, UV: cfg.UV, SDK: sdk.Python}
+	plugs.Sandbox = pluginSandbox(cfg.Sandbox)
 	loaded, loadErrs := plugs.Load()
 	for _, err := range loadErrs {
 		slog.Warn("plugin not loaded", "err", err)
@@ -423,4 +433,25 @@ func primaryFirst(ips []string, primary string) []string {
 	}
 	out := append([]string{primary}, ips[:i]...)
 	return append(out, ips[i+1:]...)
+}
+
+// pluginSandbox sets up the sandbox plugins run in and says how it went.
+func pluginSandbox(mode sandbox.Mode) *sandbox.Sandbox {
+	exe, err := os.Executable()
+	if err != nil && mode != sandbox.ModeOff {
+		slog.Warn("plugins run without a sandbox: cannot find Omini's own binary", "err", err)
+		return sandbox.New(sandbox.ModeOff, "")
+	}
+	box := sandbox.New(mode, exe)
+	switch st := box.Status(); {
+	case st.Enabled:
+		slog.Info("plugins run in a sandbox", "landlock", st.ABI)
+	case mode == sandbox.ModeRequired:
+		slog.Error("plugins will not run: the sandbox is required but unavailable", "reason", st.Reason)
+	case mode == sandbox.ModeOff:
+		slog.Warn("plugins run without a sandbox (OMINI_PLUGIN_SANDBOX=off): they can read Omini's data folder")
+	default:
+		slog.Warn("plugins run without a sandbox: they can read Omini's data folder", "reason", st.Reason)
+	}
+	return box
 }

@@ -1422,6 +1422,13 @@ const ptBR: typeof en = {
     anyTrust: 'Qualquer nível',
     reviewed: 'Revisado na versão {version}',
     knownIssues: 'Problemas conhecidos',
+    sandbox: {
+      on: 'Os plugins rodam isolados: só enxergam os próprios arquivos, não os dados do Omini.',
+      off: 'Os plugins rodam sem isolamento: podem ler a pasta de dados do Omini, inclusive as senhas.',
+      required:
+        'Os plugins não rodam: o isolamento é obrigatório (OMINI_PLUGIN_SANDBOX=required) e não está disponível aqui.',
+      more: 'Sobre o isolamento',
+    },
     unreviewed: 'A versão instalada ainda não foi revisada: pode se comportar diferente.',
     askUnreviewed:
       'A versão {version} deste plugin não foi revisada para a loja (a revisada é a {reviewed}): ela pode fazer algo que a revisão não viu.',

@@ -100,6 +100,9 @@ func (m *Manager) runRequest(ctx context.Context, p *Plugin, action model.Plugin
 	if err := os.MkdirAll(state, 0o700); err != nil {
 		return resp, err
 	}
+	if err := os.MkdirAll(p.tmp(), 0o700); err != nil {
+		return resp, err
+	}
 	req, err := json.Marshal(model.PluginRequest{
 		Protocol: p.Manifest.Protocol, Action: action, Config: model.PluginRequestConfig(cfg), StateDir: &state, Change: change,
 	})
@@ -111,7 +114,10 @@ func (m *Manager) runRequest(ctx context.Context, p *Plugin, action model.Plugin
 	defer cancel()
 	cmd := exec.CommandContext(ctx, interpreter, filepath.Join(p.root, p.Manifest.Entrypoint))
 	cmd.Dir = p.root
-	cmd.Env = append(childEnv(), "PYTHONUNBUFFERED=1", "PYTHONDONTWRITEBYTECODE=1")
+	cmd.Env = append(childEnv(), "PYTHONUNBUFFERED=1", "PYTHONDONTWRITEBYTECODE=1", "TMPDIR="+p.tmp())
+	if err := m.Sandbox.Wrap(cmd, m.runPolicy(p, interpreter, state)); err != nil {
+		return resp, fmt.Errorf("plugin %s: %w", p.Manifest.ID, err)
+	}
 	cmd.Stdin = bytes.NewReader(req)
 	var stdout limitedBuffer
 	stdout.max = maxOutput

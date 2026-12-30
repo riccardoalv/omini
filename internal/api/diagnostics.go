@@ -34,6 +34,9 @@ func (s *Server) diagnosticsBundle(w http.ResponseWriter, r *http.Request) {
 		Version: s.Version, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Topology: state.Topology,
 		Log: s.Logs.Entries(),
 	}
+	if s.Plugins != nil {
+		in.PluginSandbox = s.Plugins.Sandbox.Status()
+	}
 	if state.Round != nil {
 		in.Round = state.Round
 	}

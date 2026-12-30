@@ -44,6 +44,7 @@ import type {
   FixCandidate,
   FixResult,
   PluginIndexStatus,
+  PluginSandboxStatus,
   Network,
   NetworkVlan,
   PluginInfo,
@@ -280,6 +281,7 @@ export const api = {
   plugins: () => request<PluginInfo[]>('GET', '/api/plugins'),
   pluginCatalog: () => request<CatalogEntry[]>('GET', '/api/plugins/catalog'),
   pluginIndex: () => request<PluginIndexStatus>('GET', '/api/plugins/index'),
+  pluginSandbox: () => request<PluginSandboxStatus>('GET', '/api/plugins/sandbox'),
   refreshPluginIndex: () => request<PluginIndexStatus>('POST', '/api/plugins/index/refresh'),
   /** unreviewed confirms a version of a store plugin other than the
    * reviewed one (else the server answers 409, code "unreviewed"). */

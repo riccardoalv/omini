@@ -631,6 +631,8 @@ type Input struct {
 	Topology     any // the map: nodes (with what each integration reported) and links
 	// Log is Omini's recent log (logbuf), newest first; DEBUG lines are left out.
 	Log []logbuf.Entry
+	// PluginSandbox is whether plugins run in their sandbox (sandbox.Status).
+	PluginSandbox any
 }
 
 // Summary says what the file hides; the UI and docs say the same.
@@ -674,14 +676,15 @@ func Bundle(in Input) (map[string]any, error) {
 	a.mode = rewrite
 	ints, alerts, t := pass()
 	return map[string]any{
-		"log":           a.log(in.Log),
-		"omini_version": in.Version,
-		"generated_at":  in.GeneratedAt,
-		"anonymized":    Summary,
-		"integrations":  ints,
-		"alerts":        alerts,
-		"round":         in.Round,
-		"topology":      t,
+		"log":            a.log(in.Log),
+		"omini_version":  in.Version,
+		"generated_at":   in.GeneratedAt,
+		"anonymized":     Summary,
+		"integrations":   ints,
+		"alerts":         alerts,
+		"round":          in.Round,
+		"topology":       t,
+		"plugin_sandbox": in.PluginSandbox,
 	}, nil
 }
 

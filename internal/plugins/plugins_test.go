@@ -273,7 +273,7 @@ if [ "$1" = venv ]; then mkdir -p "$5/bin" && touch "$5/bin/python"; fi
 	b, _ := os.ReadFile(log)
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 	if len(lines) != 2 || !strings.HasPrefix(lines[0], "venv ") || !strings.Contains(lines[1], "pip install") ||
-		!strings.Contains(lines[1], "-r "+filepath.Join(root, "requirements.txt")) || !strings.Contains(lines[1], "omini-sdk-") {
+		!strings.Contains(lines[1], "-r "+filepath.Join(root, "requirements.txt")) || !strings.Contains(lines[1], filepath.Join(p.home, ".sdk-")) {
 		t.Fatalf("uv calls:\n%s", b)
 	}
 

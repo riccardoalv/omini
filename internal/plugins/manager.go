@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/riccardoalv/omini/internal/model"
+	"github.com/riccardoalv/omini/internal/sandbox"
 )
 
 // Plugin is an installed (or development) plugin.
@@ -48,6 +49,9 @@ type Manager struct {
 	// Interpreter runs entrypoints directly with this program, without
 	// building Python environments (tests use /bin/sh plugins).
 	Interpreter string
+	// Sandbox runs plugin processes with access to their own files only
+	// (nil: no sandbox).
+	Sandbox *sandbox.Sandbox
 
 	mu      sync.Mutex
 	plugins map[string]*Plugin

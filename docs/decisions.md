@@ -1176,6 +1176,25 @@ for many devices at once.
   installing another version of it asks the user to confirm. A tag moved
   after the review changes nothing: the commit is what was read. Official
   plugins (this project's account) follow their latest release.
+- **Plugins run in a sandbox** (maintainer's choice, 2026-12-29): a review
+  reads one release, but a plugin is code running next to Omini's database
+  and secret key. On Linux each plugin process (and the install of its
+  dependencies that must be built) runs under Landlock through Omini's own binary (`omini
+  __omini-sandbox …` applies the policy and becomes the plugin): it reads its
+  code, its environment and the system's files, writes its integration's
+  state and its temporary folder, and nothing else of the data folder or of
+  `/etc`. The network stays open (plugins talk to devices), so a malicious
+  plugin could still send out the credentials of its own integration, never
+  the others'. No root, no new dependency, works in Docker; without Landlock
+  (old kernel, seccomp) `auto` runs plugins unsandboxed and says so in the log,
+  the store and the diagnostics file, `required` refuses to run them. Signals
+  and abstract sockets toward Omini are scoped where the kernel can (Landlock
+  6). Dependencies named by version are installed as wheels outside it
+  (`--no-build`, nothing of theirs runs; the shared uv cache keeps working
+  offline); anything else in `requirements.txt` is read and built only in the
+  sandbox, with the plugin's own uv cache (a shared one could be poisoned for
+  the other plugins). Not covered: the Omini API on localhost (it needs a
+  login, except with `OMINI_AUTH=off`).
 - **Update every plugin at once** (maintainer's choice, 2026-10-19): the
   Integrations screen has an **Update plugins** button with the number of
   plugins that have a newer release; it updates them one by one to their

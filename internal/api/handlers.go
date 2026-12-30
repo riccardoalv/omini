@@ -15,6 +15,7 @@ import (
 	"github.com/riccardoalv/omini/internal/integration"
 	"github.com/riccardoalv/omini/internal/model"
 	"github.com/riccardoalv/omini/internal/plugins"
+	"github.com/riccardoalv/omini/internal/sandbox"
 	"github.com/riccardoalv/omini/internal/store"
 	"github.com/riccardoalv/omini/internal/topology"
 	"github.com/riccardoalv/omini/internal/webui"
@@ -544,6 +545,15 @@ func (s *Server) pluginIndex(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.PluginIndex.Status())
+}
+
+// pluginSandbox tells whether plugins run in their sandbox, and why not.
+func (s *Server) pluginSandbox(w http.ResponseWriter, _ *http.Request) {
+	if s.Plugins == nil {
+		writeJSON(w, http.StatusOK, sandbox.Status{Mode: sandbox.ModeOff, Reason: "plugins are not available"})
+		return
+	}
+	writeJSON(w, http.StatusOK, s.Plugins.Sandbox.Status())
 }
 
 // refreshPluginIndex fetches the remote index now.

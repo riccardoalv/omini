@@ -1242,6 +1242,13 @@ export default {
     anyTrust: 'Any trust level',
     reviewed: 'Reviewed at version {version}',
     knownIssues: 'Known issues',
+    sandbox: {
+      on: 'Plugins run in a sandbox: they only see their own files, not Omini’s data.',
+      off: 'Plugins run without a sandbox: they can read Omini’s data folder, passwords included.',
+      required:
+        'Plugins do not run: the sandbox is required (OMINI_PLUGIN_SANDBOX=required) and not available here.',
+      more: 'About the sandbox',
+    },
     unreviewed: 'The installed version was not reviewed yet: it may behave differently.',
     askUnreviewed:
       'Version {version} of this plugin was not reviewed for the store (the reviewed one is {reviewed}): it may do something the review did not see.',
