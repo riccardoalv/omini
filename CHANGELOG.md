@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.19.0](https://github.com/riccardoalv/omini/compare/v1.18.0...v1.19.0) (2026-12-30)
+
+
+### Features
+
+* **plugins:** run plugins in a sandbox that shows them only their own files ([#122](https://github.com/riccardoalv/omini/issues/122)) ([05d9d1c](https://github.com/riccardoalv/omini/commit/05d9d1c81f7c0fb6c23352fc53411fc1d3c2b3be))
+* **plugins:** the store installs the commit that was reviewed ([#121](https://github.com/riccardoalv/omini/issues/121)) ([ce89181](https://github.com/riccardoalv/omini/commit/ce8918130b3d46df82159d0f26b0e22c56320ff5))
+
 ## [1.18.0](https://github.com/riccardoalv/omini/compare/v1.17.0...v1.18.0) (2026-12-29)
 
 
