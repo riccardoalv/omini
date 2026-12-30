@@ -104,7 +104,7 @@ func TestInstallRunAndRemove(t *testing.T) {
 	m := newManager(t, gh)
 	ctx := context.Background()
 
-	p, err := m.Install(ctx, "https://github.com/someone/omini-plugin-fake", "")
+	p, err := m.Install(ctx, "https://github.com/someone/omini-plugin-fake", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestInstallRunAndRemove(t *testing.T) {
 func TestRepositoriesWithoutReleasesInstallTheMainBranch(t *testing.T) {
 	gh := fakeGitHub(t, map[string]string{"x/plugin.yaml": manifest, "x/main.sh": script}, true)
 	m := newManager(t, gh)
-	p, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "")
+	p, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,13 +157,13 @@ func TestRepositoriesWithoutReleasesInstallTheMainBranch(t *testing.T) {
 		t.Fatalf("source %+v", p.Source)
 	}
 	// A branch or tag can also be asked for explicitly.
-	if p, err = m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "main"); err != nil || p.Source.Version != "main" {
+	if p, err = m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "main", false); err != nil || p.Source.Version != "main" {
 		t.Fatalf("install main: %+v %v", p, err)
 	}
-	if _, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "v9"); err == nil || !strings.Contains(err.Error(), "version v9 not found") {
+	if _, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "v9", false); err == nil || !strings.Contains(err.Error(), "version v9 not found") {
 		t.Fatalf("unknown version: %v", err)
 	}
-	if _, err := m.Install(context.Background(), "https://github.com/someone/missing", ""); err == nil || !strings.Contains(err.Error(), "not found") {
+	if _, err := m.Install(context.Background(), "https://github.com/someone/missing", "", false); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Fatalf("missing repository: %v", err)
 	}
 }
@@ -171,7 +171,7 @@ func TestRepositoriesWithoutReleasesInstallTheMainBranch(t *testing.T) {
 func TestPluginErrors(t *testing.T) {
 	gh := fakeGitHub(t, map[string]string{"x/plugin.yaml": manifest, "x/main.sh": script})
 	m := newManager(t, gh)
-	p, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "v1.0.0")
+	p, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "v1.0.0", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestInstallRejectsBadPlugins(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := newManager(t, fakeGitHub(t, files))
-			if _, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", ""); err == nil {
+			if _, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "", false); err == nil {
 				t.Fatal("expected an error")
 			}
 			if list := m.List(); len(list) != 0 {
@@ -326,7 +326,7 @@ func TestRelativeDataDir(t *testing.T) {
 		t.Skip("temp dir not reachable relatively")
 	}
 	m := &Manager{Dir: rel, Interpreter: "/bin/sh", GitHub: gh.URL, Codeload: gh.URL, HTTP: gh.Client()}
-	p, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "")
+	p, err := m.Install(context.Background(), "https://github.com/someone/omini-plugin-fake", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +378,7 @@ func TestRemoteIndex(t *testing.T) {
 	}
 	// A new plugin and a promoted one.
 	served = `[{"id":"opnsense","name":"OPNsense","url":"https://github.com/riccardoalv/omini-plugin-opnsense","publisher":"official","trust":"stable","reviewed_version":"0.3.0"},
-	{"id":"newone","name":"New","url":"https://github.com/someone/omini-plugin-new","publisher":"community","trust":"experimental"}]`
+	{"id":"newone","name":"New","url":"https://github.com/someone/omini-plugin-new","publisher":"community","trust":"experimental","reviewed_version":"0.1.0","reviewed_commit":"0123456789abcdef0123456789abcdef01234567"}]`
 	if err := x.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
 	}

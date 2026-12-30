@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -34,7 +35,13 @@ type CatalogEntry struct {
 	// ReviewedVersion is the release the trust level was given to; newer
 	// releases are shown as not reviewed yet.
 	ReviewedVersion string `json:"reviewed_version,omitempty"`
-	ReviewedAt      string `json:"reviewed_at,omitempty"` // date, YYYY-MM-DD
+	// ReviewedCommit is the commit that was reviewed. When set, the store
+	// installs exactly this commit, whatever the repository's latest release
+	// or where its tag points now: a release published after the review is
+	// only installed when the user confirms it (see Install). Required for
+	// reviewed community plugins.
+	ReviewedCommit string `json:"reviewed_commit,omitempty"`
+	ReviewedAt     string `json:"reviewed_at,omitempty"` // date, YYYY-MM-DD
 	// KnownIssues links the documented issues (stable plugins).
 	KnownIssues string `json:"known_issues,omitempty"`
 	// Detect says which devices it reads, by what Omini identified on them,
@@ -233,6 +240,8 @@ func setRemote(list []CatalogEntry) {
 	catalogMu.Unlock()
 }
 
+var fullCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
 var trusts = map[string]bool{"plug-and-play": true, "stable": true, "experimental": true, "unverified": true}
 
 // ParseIndex reads and checks an index: a JSON list of entries. Invalid
@@ -258,6 +267,10 @@ func ParseIndex(raw []byte) ([]CatalogEntry, error) {
 			return nil, fmt.Errorf("plugin %q: unknown trust level %q", e.ID, e.Trust)
 		case e.Publisher != "official" && e.Publisher != "community":
 			return nil, fmt.Errorf("plugin %q: unknown publisher %q", e.ID, e.Publisher)
+		case e.ReviewedCommit != "" && !fullCommit.MatchString(e.ReviewedCommit):
+			return nil, fmt.Errorf("plugin %q: reviewed_commit must be a full commit id (40 hex characters)", e.ID)
+		case e.Publisher == "community" && e.Trust != "unverified" && (e.ReviewedCommit == "" || e.ReviewedVersion == ""):
+			return nil, fmt.Errorf("plugin %q: a reviewed community plugin needs reviewed_version and reviewed_commit", e.ID)
 		}
 		seen[e.ID] = true
 	}

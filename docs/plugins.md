@@ -627,7 +627,9 @@ loaded from a folder.
 4. To be listed in the store, open a **Plugin review** issue in the Omini
    repository with the repository, the release, the trust level asked for, what
    it was tested on and its known issues. The process and the criteria are in
-   [Plugin review](plugin-review.md).
+   [Plugin review](plugin-review.md). Once listed, the store installs the
+   commit that was reviewed: each new release reaches the store's users after
+   its own review.
 
 A store entry in `internal/plugins/catalog.json` looks like this:
 
@@ -643,6 +645,7 @@ A store entry in `internal/plugins/catalog.json` looks like this:
   "trust": "experimental",
   "categories": ["router"],
   "reviewed_version": "0.1.0",
+  "reviewed_commit": "4f1c2d0e9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d",
   "reviewed_at": "2026-10-01",
   "known_issues": "https://github.com/you/omini-plugin-example#known-issues"
 }

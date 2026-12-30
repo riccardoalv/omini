@@ -151,7 +151,7 @@ func TestUpdatesAndUpdateAll(t *testing.T) {
 	m.now = func() time.Time { return now }
 	ctx := context.Background()
 	for repo, version := range map[string]string{"alpha": "", "bravo": "", "pinned": "main", "norel": ""} {
-		if _, err := m.Install(ctx, "https://github.com/someone/"+repo, version); err != nil {
+		if _, err := m.Install(ctx, "https://github.com/someone/"+repo, version, false); err != nil {
 			t.Fatalf("install %s: %v", repo, err)
 		}
 	}

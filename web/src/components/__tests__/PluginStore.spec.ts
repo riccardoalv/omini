@@ -103,7 +103,7 @@ describe('PluginStore', () => {
     vi.mocked(api.plugins).mockResolvedValue([installed('opnsense', URL)])
     await w.get('[data-test=store-install]').trigger('click')
     await flushPromises()
-    expect(api.installPlugin).toHaveBeenCalledWith(URL, undefined)
+    expect(api.installPlugin).toHaveBeenCalledWith(URL, undefined, false)
     expect(w.emitted('changed')).toHaveLength(1)
 
     const card = w.findAll('[data-test=store-card]')[0]!
@@ -141,12 +141,36 @@ describe('PluginStore', () => {
     expect(api.installPlugin).toHaveBeenCalledWith(
       'https://github.com/me/omini-plugin-custom',
       undefined,
+      false,
     )
     expect(w.find('[data-test=store-add-form]').exists()).toBe(false)
     // Shown with the installed ones, marked unverified.
     const cards = w.findAll('[data-test=store-card]')
     expect(cards).toHaveLength(1)
     expect(cards[0]!.text()).toContain('Unverified')
+  })
+
+  it('asks before installing a release the store did not review', async () => {
+    const { ApiError } = await import('@/lib/api')
+    vi.mocked(api.installPlugin).mockRejectedValueOnce(
+      new ApiError(409, 'not reviewed', { code: 'unreviewed', reviewed_version: 'v0.3.0' }),
+    )
+    const w = await mountStore()
+    await w.get('[data-test=store-add]').trigger('click')
+    await w.get('[data-test=store-url]').setValue(URL)
+    await w.findAll('[data-test=store-add-form] input')[1]!.setValue('v0.4.0')
+    await w.get('[data-test=store-add-form]').trigger('submit')
+    await flushPromises()
+
+    const ask = w.get('[data-test=store-ask-unreviewed]')
+    expect(ask.text()).toContain('v0.4.0')
+    expect(ask.text()).toContain('v0.3.0')
+    expect(w.find('[data-test=store-add-form] [role=alert]').exists()).toBe(false)
+
+    await ask.get('[data-test=store-install-unreviewed]').trigger('click')
+    await flushPromises()
+    expect(api.installPlugin).toHaveBeenLastCalledWith(URL, 'v0.4.0', true)
+    expect(w.find('[data-test=store-add-form]').exists()).toBe(false)
   })
 
   it('shows install errors on the card', async () => {
@@ -271,6 +295,6 @@ describe('PluginStore', () => {
     // It installs the latest release, as before.
     await opn!.trigger('click')
     await flushPromises()
-    expect(api.installPlugin).toHaveBeenCalledWith(URL, undefined)
+    expect(api.installPlugin).toHaveBeenCalledWith(URL, undefined, false)
   })
 })

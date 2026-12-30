@@ -21,6 +21,9 @@ const (
 	ReasonPinned    = "pinned"     // installed from a branch or a commit
 	ReasonNoRelease = "no_release" // the repository has no release
 	ReasonGitHub    = "github"     // GitHub could not be asked (see Error)
+	// The repository has a newer release than the one reviewed for the
+	// store (Latest): it is not installed until it is reviewed.
+	ReasonUnreviewed = "unreviewed"
 )
 
 // Update tells whether an installed plugin has a newer release.
@@ -146,6 +149,8 @@ func (m *Manager) Updates(ctx context.Context, force bool) []Update {
 			u.Reason = ReasonDev
 		case !isTag(p.Source.Version):
 			u.Installed, u.Reason = p.Source.Version, ReasonPinned
+		case reviewedEntry(p.Source.URL) != nil:
+			m.reviewedUpdate(ctx, &u, p.Source, *reviewedEntry(p.Source.URL), force)
 		default:
 			u.Installed = p.Source.Version
 			owner, repo, err := parseGitHubURL(p.Source.URL)
@@ -168,6 +173,29 @@ func (m *Manager) Updates(ctx context.Context, force bool) []Update {
 	return out
 }
 
+// reviewedUpdate is Updates for a plugin the store pins to its reviewed
+// commit: the update is the reviewed release; a newer release on GitHub is
+// only reported (ReasonUnreviewed).
+func (m *Manager) reviewedUpdate(ctx context.Context, u *Update, src *Source, e CatalogEntry, force bool) {
+	u.Installed = src.Version
+	u.Latest = e.ReviewedVersion
+	// Also when the version is the same but the commit is not: its tag was
+	// moved after the review.
+	u.Update = newer(e.ReviewedVersion, src.Version) ||
+		(sameVersion(e.ReviewedVersion, src.Version) && src.Commit != e.ReviewedCommit)
+	if u.Update {
+		return
+	}
+	owner, repo, err := parseGitHubURL(src.URL)
+	if err != nil {
+		return
+	}
+	if tag, err := m.latest(ctx, owner, repo, force); err == nil && tag != "" &&
+		newer(tag, e.ReviewedVersion) && newer(tag, src.Version) {
+		u.Latest, u.Reason = tag, ReasonUnreviewed
+	}
+}
+
 // UpdateAll updates, one by one, every plugin with a newer release to its
 // latest release, through Install (as POST /api/plugins with no version).
 // One failure does not stop the others; installed is called for each plugin
@@ -185,7 +213,7 @@ func (m *Manager) UpdateAll(ctx context.Context, installed func(*Plugin)) []Upda
 			continue
 		}
 		r := UpdateResult{ID: u.ID, From: u.Installed, To: u.Latest}
-		np, err := m.Install(ctx, p.Source.URL, "")
+		np, err := m.Install(ctx, p.Source.URL, "", false)
 		if err != nil {
 			r.Error = err.Error()
 			slog.Warn("plugin update failed", "plugin", u.ID, "err", err)

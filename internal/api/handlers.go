@@ -567,6 +567,9 @@ func (s *Server) installPlugin(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		URL     string `json:"url"`
 		Version string `json:"version"`
+		// Unreviewed confirms a version of a store plugin other than the
+		// reviewed one.
+		Unreviewed bool `json:"unreviewed"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -577,7 +580,14 @@ func (s *Server) installPlugin(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := contextWithTimeout(r, 10*time.Minute)
 	defer cancel()
-	p, err := s.Plugins.Install(ctx, in.URL, strings.TrimSpace(in.Version))
+	p, err := s.Plugins.Install(ctx, in.URL, strings.TrimSpace(in.Version), in.Unreviewed)
+	var unrev *plugins.UnreviewedError
+	if errors.As(err, &unrev) {
+		writeJSON(w, http.StatusConflict, map[string]string{
+			"error": err.Error(), "code": "unreviewed", "reviewed_version": unrev.Reviewed,
+		})
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

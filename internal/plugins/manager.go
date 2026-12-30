@@ -196,7 +196,11 @@ func (m *Manager) Remove(id string) error {
 // Install downloads a plugin from GitHub (see resolve for the version),
 // checks it and builds its environment. Installing a
 // plugin that is already installed updates it.
-func (m *Manager) Install(ctx context.Context, url, version string) (*Plugin, error) {
+//
+// A plugin the store pins to a reviewed commit (CatalogEntry.ReviewedCommit)
+// is installed at that commit; another version needs unreviewed (the user
+// confirmed it), else an *UnreviewedError.
+func (m *Manager) Install(ctx context.Context, url, version string, unreviewed bool) (*Plugin, error) {
 	m.mu.Lock()
 	m.init()
 	m.mu.Unlock()
@@ -204,9 +208,22 @@ func (m *Manager) Install(ctx context.Context, url, version string) (*Plugin, er
 	if err != nil {
 		return nil, err
 	}
-	sha, version, err := m.resolve(ctx, owner, repo, strings.TrimSpace(version))
-	if err != nil {
-		return nil, err
+	var sha string
+	if e := reviewedEntry(url); e != nil {
+		s, label, ok, err := pickReviewed(*e, version, unreviewed)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			sha, version = s, label
+		} else {
+			slog.Warn("installing a release that was not reviewed for the store", "plugin", e.ID, "version", version)
+		}
+	}
+	if sha == "" {
+		if sha, version, err = m.resolve(ctx, owner, repo, strings.TrimSpace(version)); err != nil {
+			return nil, err
+		}
 	}
 	if err := os.MkdirAll(m.Dir, 0o750); err != nil {
 		return nil, err
