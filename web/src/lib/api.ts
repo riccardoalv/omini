@@ -281,8 +281,10 @@ export const api = {
   pluginCatalog: () => request<CatalogEntry[]>('GET', '/api/plugins/catalog'),
   pluginIndex: () => request<PluginIndexStatus>('GET', '/api/plugins/index'),
   refreshPluginIndex: () => request<PluginIndexStatus>('POST', '/api/plugins/index/refresh'),
-  installPlugin: (url: string, version?: string) =>
-    request<PluginInfo>('POST', '/api/plugins', { url, version }),
+  /** unreviewed confirms a version of a store plugin other than the
+   * reviewed one (else the server answers 409, code "unreviewed"). */
+  installPlugin: (url: string, version?: string, unreviewed = false) =>
+    request<PluginInfo>('POST', '/api/plugins', { url, version, unreviewed }),
   removePlugin: (id: string) => request<void>('DELETE', `/api/plugins/${encodeURIComponent(id)}`),
   /** Installed plugins with a newer release (GitHub is asked at most once an hour). */
   pluginUpdates: (refresh = false) =>

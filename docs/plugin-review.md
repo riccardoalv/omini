@@ -33,9 +33,13 @@ level asked for, what it was tested on and its known issues. The reviewer:
 3. **Runs it** (stable and above) against the devices listed, or collects
    reports from users who did.
 4. **Opens the pull request** that adds or updates the index entry: `trust`,
-   `reviewed_version` (the release reviewed), `reviewed_at` and `known_issues`.
+   `reviewed_version` (the release reviewed), `reviewed_commit` (its full
+   commit id), `reviewed_at` and `known_issues`.
 
-A trust level belongs to a release. When users install a newer release, the
-store says it was not reviewed yet (it keeps the level, as a hint); the author
+A trust level belongs to a release, and for community plugins to its commit.
+The store installs a community plugin **at the reviewed commit**, whatever its
+latest release is or where its tag points now; "Update plugins" moves to a
+newer release only once it is reviewed. A user can still install another
+version from **+**, after confirming that it was not reviewed. The author
 asks for a new review by opening another issue. A plugin that breaks the rules
 (writes to a device, leaks a secret) is removed from the index at once.

@@ -4,11 +4,15 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/riccardoalv/omini/internal/plugins"
 )
 
 // fakePluginRepo serves someone/omini-plugin-up on a fake GitHub: tags
@@ -152,5 +156,51 @@ func TestUpdatePlugins(t *testing.T) {
 	// Nothing left: an empty result.
 	if code := h.do("POST", "/api/plugins/update-all", nil, &results); code != 200 || len(results) != 0 {
 		t.Fatalf("nothing to update: %d %v", code, results)
+	}
+}
+
+// useIndex makes the store's index the given entries (as a fetched remote
+// index), and the shipped list again when the test ends.
+func useIndex(t *testing.T, entries []plugins.CatalogEntry) {
+	t.Helper()
+	shipped, _ := json.Marshal(plugins.Catalog())
+	serve := func(body []byte) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) }))
+		defer srv.Close()
+		if err := (&plugins.Index{URL: srv.URL}).Refresh(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body, _ := json.Marshal(entries)
+	serve(body)
+	t.Cleanup(func() { serve(shipped) })
+}
+
+func TestInstallingAnUnreviewedReleaseNeedsConfirming(t *testing.T) {
+	h := newHarness(t, nil)
+	gh, _ := fakePluginRepo(t)
+	h.plugs.GitHub, h.plugs.Codeload, h.plugs.HTTP = gh.URL, gh.URL, gh.Client()
+	useIndex(t, []plugins.CatalogEntry{{
+		ID: "up", Name: "Up", URL: "https://github.com/someone/omini-plugin-up", Publisher: "community",
+		Trust: "experimental", ReviewedVersion: "v1.0.0", ReviewedCommit: strings.Repeat("a", 40),
+	}})
+	h.login()
+	const url = "https://github.com/someone/omini-plugin-up"
+
+	var refused map[string]string
+	if code := h.do("POST", "/api/plugins", map[string]string{"url": url, "version": "v1.1.0"}, &refused); code != http.StatusConflict ||
+		refused["code"] != "unreviewed" || refused["reviewed_version"] != "v1.0.0" || refused["error"] == "" {
+		t.Fatalf("unconfirmed: %d %v", code, refused)
+	}
+	var p struct {
+		Source struct{ Version, Commit string } `json:"source"`
+	}
+	if code := h.do("POST", "/api/plugins", map[string]any{"url": url, "version": "v1.1.0", "unreviewed": true}, &p); code != http.StatusCreated ||
+		p.Source.Version != "v1.1.0" {
+		t.Fatalf("confirmed: %d %+v", code, p)
+	}
+	if code := h.do("POST", "/api/plugins", map[string]string{"url": url}, &p); code != http.StatusCreated ||
+		p.Source.Version != "v1.0.0" || p.Source.Commit != strings.Repeat("a", 40) {
+		t.Fatalf("from the store: %d %+v", code, p)
 	}
 }

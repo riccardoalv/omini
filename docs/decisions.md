@@ -1168,6 +1168,14 @@ for many devices at once.
   (official / community) and a **trust level** set by the maintainers for a
   release (plug-and-play, stable, experimental, unverified — always the level
   of a URL import). Review process: [plugin-review.md](plugin-review.md).
+- **The store installs what was reviewed** (maintainer's choice,
+  2026-12-29): a reviewed community plugin's index entry carries the
+  reviewed commit (`reviewed_commit`, required), and the store, "Update
+  plugins" and `POST /api/plugins` install exactly that commit. A release
+  published after the review is reported, never installed on its own;
+  installing another version of it asks the user to confirm. A tag moved
+  after the review changes nothing: the commit is what was read. Official
+  plugins (this project's account) follow their latest release.
 - **Update every plugin at once** (maintainer's choice, 2026-10-19): the
   Integrations screen has an **Update plugins** button with the number of
   plugins that have a newer release; it updates them one by one to their

@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, ApiError } from '@/lib/api'
@@ -179,16 +179,26 @@ const counts = computed(() => ({
   available: items.value.filter((i) => !i.builtin && !i.installed).length,
 }))
 
-async function install(item: Pick<Item, 'id' | 'url'>, version?: string) {
+async function install(item: Pick<Item, 'id' | 'url'>, version?: string, unreviewed = false) {
   if (!item.url) return
   busy.value = item.id
   errors.value = { ...errors.value, [item.id]: '' }
   try {
-    await api.installPlugin(item.url.trim(), version?.trim() || undefined)
+    await api.installPlugin(item.url.trim(), version?.trim() || undefined, unreviewed)
     await load()
     emit('changed')
     return true
   } catch (e) {
+    const data =
+      e instanceof ApiError ? (e.data as { code?: string; reviewed_version?: string }) : undefined
+    if (data?.code === 'unreviewed') {
+      // A store plugin at a version other than the reviewed one: ask first.
+      askUnreviewed.value = {
+        version: version?.trim() ?? '',
+        reviewed: data.reviewed_version ?? '',
+      }
+      return false
+    }
     errors.value = { ...errors.value, [item.id]: message(e) }
     return false
   } finally {
@@ -226,8 +236,12 @@ async function toggleAdd() {
     urlInput.value?.focus()
   }
 }
-async function addFromURL() {
-  const ok = await install({ id: '_url', url: addURL.value }, addVersion.value)
+/** The version asked for in "+" was not reviewed for the store: confirm. */
+const askUnreviewed = ref<{ version: string; reviewed: string }>()
+watch([addURL, addVersion], () => (askUnreviewed.value = undefined))
+async function addFromURL(unreviewed = false) {
+  askUnreviewed.value = undefined
+  const ok = await install({ id: '_url', url: addURL.value }, addVersion.value, unreviewed)
   if (ok) {
     adding.value = false
     addURL.value = ''
@@ -307,7 +321,7 @@ onMounted(load)
         v-if="adding"
         class="add-url card"
         data-test="store-add-form"
-        @submit.prevent="addFromURL"
+        @submit.prevent="addFromURL()"
       >
         <div class="add-head">
           <strong>{{ t('store.addByUrl') }}</strong>
@@ -337,6 +351,18 @@ onMounted(load)
         </div>
         <p class="warn-text">{{ t('plugins.trustHint.unverified') }}</p>
         <p v-if="errors._url" class="alert error" role="alert">{{ errors._url }}</p>
+        <div v-if="askUnreviewed" class="ask-unreviewed" data-test="store-ask-unreviewed">
+          <p class="warn-text">{{ t('store.askUnreviewed', askUnreviewed) }}</p>
+          <button
+            class="btn small"
+            type="button"
+            data-test="store-install-unreviewed"
+            :disabled="busy === '_url'"
+            @click="addFromURL(true)"
+          >
+            {{ t('store.installAnyway') }}
+          </button>
+        </div>
       </form>
 
       <div class="tabs" role="tablist">
@@ -637,6 +663,12 @@ onMounted(load)
   gap: 2px;
   margin-bottom: 10px;
   font-size: 13px;
+}
+.ask-unreviewed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .add-row {
   display: flex;

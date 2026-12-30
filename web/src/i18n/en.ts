@@ -1243,6 +1243,9 @@ export default {
     reviewed: 'Reviewed at version {version}',
     knownIssues: 'Known issues',
     unreviewed: 'The installed version was not reviewed yet: it may behave differently.',
+    askUnreviewed:
+      'Version {version} of this plugin was not reviewed for the store (the reviewed one is {reviewed}): it may do something the review did not see.',
+    installAnyway: 'Install anyway',
     indexUpdated: 'Index updated {ago} ({n} plugins).',
     indexShipped: 'Index shipped with Omini ({n} plugins).',
     indexOff: 'Remote index off: the list shipped with Omini ({n} plugins).',

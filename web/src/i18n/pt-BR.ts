@@ -1423,6 +1423,9 @@ const ptBR: typeof en = {
     reviewed: 'Revisado na versão {version}',
     knownIssues: 'Problemas conhecidos',
     unreviewed: 'A versão instalada ainda não foi revisada: pode se comportar diferente.',
+    askUnreviewed:
+      'A versão {version} deste plugin não foi revisada para a loja (a revisada é a {reviewed}): ela pode fazer algo que a revisão não viu.',
+    installAnyway: 'Instalar mesmo assim',
     indexUpdated: 'Índice atualizado {ago} ({n} plugins).',
     indexShipped: 'Índice que veio com o Omini ({n} plugins).',
     indexOff: 'Índice remoto desligado: a lista que veio com o Omini ({n} plugins).',
