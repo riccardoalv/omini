@@ -1903,7 +1903,8 @@ func (b *builder) listsClients(id string) bool {
 // a PC port, and an unknown type proves nothing.
 var endTypes = []string{
 	classify.Printer, classify.Printer3D, classify.Camera, classify.TV, classify.MediaPlayer,
-	classify.Speaker, classify.SmartHome, classify.Appliance, classify.AirConditioner,
+	classify.Speaker, classify.SmartHome, classify.SmartLight, classify.SmartPlug, classify.SmartSwitch,
+	classify.Sensor, classify.Thermostat, classify.Appliance, classify.AirConditioner,
 	classify.SolarInverter, classify.GameConsole, classify.UPS, classify.Phone, classify.Tablet,
 	classify.Wearable,
 }

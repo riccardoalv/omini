@@ -42,13 +42,21 @@ function where(c: TopoNode): { text: string; weak?: boolean } | undefined {
   return text ? { text } : undefined
 }
 
-const rows = computed(() =>
-  props.data.group.clients.map((c) => ({
+function row(c: TopoNode) {
+  return {
     node: c,
     name: displayName(c, t),
     sub: c.ip && displayName(c, t) !== c.ip ? c.ip : '',
     where: where(c),
     alert: props.data.alerts.get(c.id),
+  }
+}
+
+/** The rows, under a heading per kind in a split table. */
+const sections = computed(() =>
+  (props.data.group.sections ?? [{ kind: '', clients: props.data.group.clients }]).map((s) => ({
+    kind: s.kind,
+    rows: s.clients.map(row),
   })),
 )
 </script>
@@ -56,7 +64,11 @@ const rows = computed(() =>
 <template>
   <div
     class="client-table"
-    :style="{ '--row': `${TABLE.row}px`, '--title': `${TABLE.title}px` }"
+    :style="{
+      '--row': `${TABLE.row}px`,
+      '--title': `${TABLE.title}px`,
+      '--section': `${TABLE.section}px`,
+    }"
     data-test="client-table"
   >
     <Handle type="target" :position="horizontal ? Position.Left : Position.Top" class="handle" />
@@ -75,28 +87,36 @@ const rows = computed(() =>
       }}</span>
     </header>
     <ul>
-      <li
-        v-for="r in rows"
-        :key="r.node.id"
-        :class="{ offline: !r.node.online, selected: r.node.id === selectedId }"
-        :title="r.name"
-        data-test="table-row"
-        @click.stop="emit('pick', r.node.id)"
-      >
-        <span class="icon"><DeviceIcon :device="r.node" :size="15" /></span>
-        <span class="text">
-          <strong>{{ r.name }}</strong>
-          <span v-if="r.sub" class="sub">{{ r.sub }}</span>
-        </span>
-        <AlertTriangle
-          v-if="r.alert && r.alert !== 'info'"
-          :size="13"
-          class="alert"
-          :class="r.alert"
-          :title="t(`insights.severity.${r.alert}`)"
-        />
-        <span v-if="r.where" class="where" :class="{ weak: r.where.weak }">{{ r.where.text }}</span>
-      </li>
+      <template v-for="s in sections" :key="s.kind">
+        <li v-if="s.kind" class="section" data-test="table-section">
+          <span>{{ t(`map.tables.sections.${s.kind}`) }}</span>
+          <span class="section-count">{{ s.rows.length }}</span>
+        </li>
+        <li
+          v-for="r in s.rows"
+          :key="r.node.id"
+          :class="{ offline: !r.node.online, selected: r.node.id === selectedId }"
+          :title="r.name"
+          data-test="table-row"
+          @click.stop="emit('pick', r.node.id)"
+        >
+          <span class="icon"><DeviceIcon :device="r.node" :size="15" /></span>
+          <span class="text">
+            <strong>{{ r.name }}</strong>
+            <span v-if="r.sub" class="sub">{{ r.sub }}</span>
+          </span>
+          <AlertTriangle
+            v-if="r.alert && r.alert !== 'info'"
+            :size="13"
+            class="alert"
+            :class="r.alert"
+            :title="t(`insights.severity.${r.alert}`)"
+          />
+          <span v-if="r.where" class="where" :class="{ weak: r.where.weak }">{{
+            r.where.text
+          }}</span>
+        </li>
+      </template>
     </ul>
   </div>
 </template>
@@ -135,6 +155,26 @@ header {
 .fold:hover {
   background: var(--surface-hover);
   color: var(--text);
+}
+li.section {
+  justify-content: space-between;
+  height: var(--section);
+  margin: 0;
+  padding: 0 8px 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: default;
+}
+li.section:hover {
+  border-color: transparent;
+}
+.section-count {
+  font-weight: 500;
 }
 .title {
   flex: 1;

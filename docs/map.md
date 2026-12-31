@@ -516,7 +516,10 @@ name, address, and its port and speed on the parent, or its Wi-Fi band and
 signal (orange when weak). A few clients share one table; from six on there
 is one per kind (computers, phones and tablets, TV and media, cameras,
 printers, smart home, apps and containers), and kinds with a single client
-go in "Other devices". A table stays inside one area. Servers, NAS,
+go in "Other devices". A smart home table with more than one kind lists its
+devices under a heading per kind: lights, switches and dimmers, plugs,
+sensors, thermostats, air conditioners, appliances, solar inverters, UPS,
+and the rest under "Other". A table stays inside one area. Servers, NAS,
 hypervisors, VMs and anything with devices below it keep their own card.
 Click a row to open that device's panel; the arrow in the title folds the
 table back into a bubble. The panel of a bubble or a table, and a node's

@@ -56,6 +56,29 @@ func TestParseMDNS(t *testing.T) {
 	}
 }
 
+// A HomeKit accessory says its category while paired, a Matter device its
+// type while it can be commissioned: both kept as evidence.
+func TestParseMDNSAccessoryKinds(t *testing.T) {
+	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{Response: true, Authoritative: true})
+	_ = b.StartAnswers()
+	hdr := func(name string) dnsmessage.ResourceHeader {
+		return dnsmessage.ResourceHeader{Name: dnsmessage.MustNewName(name), Type: dnsmessage.TypeTXT, Class: dnsmessage.ClassINET, TTL: 120}
+	}
+	_ = b.TXTResource(hdr("Desk Lamp._hap._tcp.local."), dnsmessage.TXTResource{TXT: []string{"c#=2", "md=Lamp", "ci=5", "sf=0"}})
+	_ = b.TXTResource(hdr("B1C2D3E4F5A6B7C8._matterc._udp.local."), dnsmessage.TXTResource{TXT: []string{"VP=4874+77", "DT=266", "CM=1"}})
+	msg, err := b.Finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, ok := parseMDNS(msg)
+	if !ok {
+		t.Fatal("answer not parsed")
+	}
+	if want := []string{"hap:ci=5", "matter:dt=266"}; !reflect.DeepEqual(a.Services, want) {
+		t.Errorf("services = %v, want %v", a.Services, want)
+	}
+}
+
 func TestServiceType(t *testing.T) {
 	cases := map[string]string{
 		"Living Room._airplay._tcp.local": "_airplay._tcp",

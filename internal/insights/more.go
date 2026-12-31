@@ -92,6 +92,7 @@ func init() {
 // phones...): at that speed they are fine, not a bad cable (maintainer's rule).
 var fastEthernetKinds = []string{
 	"camera", "ups", "air_conditioner", "smart_home", "appliance", "solar_inverter", "ip_phone",
+	"smart_light", "smart_plug", "smart_switch", "sensor", "thermostat",
 }
 
 func fastEthernet(in Input, idx index) []Insight {

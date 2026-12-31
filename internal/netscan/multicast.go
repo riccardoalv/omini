@@ -52,9 +52,10 @@ var mdnsTypes = []string{
 	"_services._dns-sd._udp", "_device-info._tcp", "_workstation._tcp", "_http._tcp", "_ssh._tcp",
 	"_smb._tcp", "_afpovertcp._tcp", "_airplay._tcp", "_raop._tcp", "_companion-link._tcp",
 	"_googlecast._tcp", "_androidtvremote2._tcp", "_amzn-wplay._tcp", "_spotify-connect._tcp",
-	"_sonos._tcp", "_homekit._tcp", "_hap._tcp", "_hue._tcp", "_matter._tcp", "_home-assistant._tcp",
+	"_sonos._tcp", "_homekit._tcp", "_hap._tcp", "_hue._tcp", "_matter._tcp", "_matterc._udp", "_home-assistant._tcp",
 	"_esphomelib._tcp", "_mqtt._tcp", "_ipp._tcp", "_ipps._tcp", "_printer._tcp",
 	"_pdl-datastream._tcp", "_scanner._tcp", "_rfb._tcp", "_nvstream._tcp", "_miio._udp",
+	"_shelly._tcp", "_nanoleafapi._tcp",
 }
 
 var mdnsGroup = netip.MustParseAddrPort("224.0.0.251:5353")
@@ -206,11 +207,21 @@ func readRecord(p *dnsmessage.Parser, rh dnsmessage.ResourceHeader, a *announce,
 		if err != nil {
 			return false
 		}
-		if strings.Contains(name, "._device-info._tcp") {
-			for _, kv := range r.TXT {
-				if v, ok := strings.CutPrefix(kv, "model="); ok {
-					a.Model = v
-				}
+		switch {
+		case strings.Contains(name, "._device-info._tcp"):
+			if v := txtValue(r.TXT, "model"); v != "" {
+				a.Model = v
+			}
+		case strings.Contains(name, "._hap._tcp"):
+			// The HomeKit accessory category (5 a light, 7 an outlet...),
+			// announced while paired too.
+			if v := txtValue(r.TXT, "ci"); v != "" {
+				a.Services = appendUnique(a.Services, "hap:ci="+v)
+			}
+		case strings.Contains(name, "._matterc._udp"):
+			// The Matter device type, announced while it can be commissioned.
+			if v := txtValue(r.TXT, "dt"); v != "" {
+				a.Services = appendUnique(a.Services, "matter:dt="+v)
 			}
 		}
 	case dnsmessage.TypeSRV:
@@ -229,6 +240,17 @@ func readRecord(p *dnsmessage.Parser, rh dnsmessage.ResourceHeader, a *announce,
 }
 
 // serviceType extracts "_airplay._tcp" from "Living Room._airplay._tcp.local".
+// txtValue is the value of key in a TXT record (key=value strings, the key
+// in any case).
+func txtValue(txt []string, key string) string {
+	for _, kv := range txt {
+		if k, v, ok := strings.Cut(kv, "="); ok && strings.EqualFold(k, key) {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
 func serviceType(name string) string {
 	name = strings.TrimSuffix(name, ".local")
 	labels := strings.Split(name, ".")
