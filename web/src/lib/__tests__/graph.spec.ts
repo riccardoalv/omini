@@ -473,6 +473,30 @@ describe('folding any node', () => {
 describe('tabulateClients', () => {
   const view = (nodes: TopoNode[], edges: TopoEdge[]) => ({ nodes, edges, groups: [] })
 
+  it('splits a smart home table by kind', () => {
+    const nodes = [
+      device('ap'),
+      client('lamp', { type: 'smart_light' }),
+      client('plug', { type: 'smart_plug' }),
+      client('strip', { type: 'smart_light' }),
+    ]
+    const edges = nodes.slice(1).map((n) => edge('ap', n.id))
+    const [table] = tabulateClients(view(nodes, edges)).groups
+    expect(table!.table).toBe('smart_home')
+    expect(table!.sections!.map((s) => [s.kind, s.clients.map((c) => c.id)])).toEqual([
+      ['smart_light', ['lamp', 'strip']],
+      ['smart_plug', ['plug']],
+    ])
+    // One kind only: no headings.
+    const lamps = tabulateClients(
+      view(
+        nodes.filter((n) => n.id !== 'plug'),
+        edges.slice(0, 1).concat(edges.slice(2)),
+      ),
+    )
+    expect(lamps.groups[0]!.sections).toBeUndefined()
+  })
+
   it('puts a few clients in one table with a single link, in port order', () => {
     const nodes = [
       device('sw'),

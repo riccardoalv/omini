@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import type { ClientGroup } from '@/lib/graph'
+import { tableSections, type ClientGroup } from '@/lib/graph'
 import type { TopoNode } from '@/lib/types'
 
 import ClientTable from '../map/ClientTable.vue'
@@ -67,5 +67,35 @@ describe('ClientTable', () => {
     await w.get('[data-test=table-fold]').trigger('click')
     expect(w.emitted('pick')).toEqual([['laptop']])
     expect(w.emitted('fold')).toHaveLength(1)
+  })
+
+  it('shows a smart home table split by kind', () => {
+    const clients = [
+      pc('lamp', { type: 'smart_light' }),
+      pc('hub', { type: 'smart_home' }),
+      pc('strip', { type: 'smart_light' }),
+    ]
+    const smart: ClientGroup = {
+      id: 'tbl:sw|smart_home|',
+      parentId: 'sw',
+      table: 'smart_home',
+      online: 3,
+      clients,
+    }
+    const w = mount(ClientTable, {
+      props: { data: { group: { ...smart, sections: tableSections(smart) }, alerts: new Map() } },
+      global: { plugins: plugins(), stubs: { Handle: true } },
+    })
+    const headings = w.findAll('[data-test=table-section]')
+    expect(headings.map((h) => h.text())).toEqual(['Lights2', 'Other1'])
+    expect(w.findAll('[data-test=table-row]').map((r) => r.text())).toEqual([
+      'lamp',
+      'strip',
+      'hub',
+    ])
+  })
+
+  it('has no headings in a table of one kind', () => {
+    expect(mountTable().find('[data-test=table-section]').exists()).toBe(false)
   })
 })

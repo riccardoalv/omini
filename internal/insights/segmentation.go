@@ -19,6 +19,7 @@ func init() { Rules["iot_with_trusted"] = iotWithTrusted }
 var iotTypes = map[string]bool{
 	classify.Camera: true, classify.NVR: true, classify.TV: true, classify.MediaPlayer: true, classify.Speaker: true,
 	classify.SmartHome: true, classify.Appliance: true, classify.AirConditioner: true, classify.SolarInverter: true,
+	classify.SmartLight: true, classify.SmartPlug: true, classify.SmartSwitch: true, classify.Sensor: true, classify.Thermostat: true,
 }
 
 // trustedTypes hold what is worth keeping away from them.

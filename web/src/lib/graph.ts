@@ -15,6 +15,14 @@ export interface ClientGroup {
   table?: TableKind
   /** A table's link to each client (its port on the parent), by client id. */
   links?: Record<string, TopoEdge>
+  /** A smart home table split by kind: its clients by section, in order. */
+  sections?: TableSection[]
+}
+
+/** One kind of client in a split table, under its own heading. */
+export interface TableSection {
+  kind: string
+  clients: TopoNode[]
 }
 
 /** The kinds of client a table gathers, in the order tables stand under their parent. */
@@ -47,6 +55,11 @@ const KIND_OF_TYPE: Record<string, TableKind> = {
   printer: 'printers',
   '3d_printer': 'printers',
   smart_home: 'smart_home',
+  smart_light: 'smart_home',
+  smart_switch: 'smart_home',
+  smart_plug: 'smart_home',
+  sensor: 'smart_home',
+  thermostat: 'smart_home',
   appliance: 'smart_home',
   air_conditioner: 'smart_home',
   solar_inverter: 'smart_home',
@@ -59,6 +72,38 @@ const KIND_OF_TYPE: Record<string, TableKind> = {
 export function tableKind(n: TopoNode): TableKind {
   if (n.kind === 'app') return 'apps'
   return KIND_OF_TYPE[n.type ?? ''] ?? 'other'
+}
+
+/**
+ * The sections a smart home table splits into, in order: what the devices
+ * do, the rest ("smart_home": hubs, bridges, kinds not known) last.
+ */
+const SECTION_ORDER = [
+  'smart_light',
+  'smart_switch',
+  'smart_plug',
+  'sensor',
+  'thermostat',
+  'air_conditioner',
+  'appliance',
+  'solar_inverter',
+  'ups',
+  'smart_home',
+]
+
+/** A table's clients by kind, in section order (each in the table's order). */
+export function tableSections(g: ClientGroup): TableSection[] {
+  const by = new Map<string, TopoNode[]>()
+  for (const c of g.clients) {
+    const kind = SECTION_ORDER.includes(c.type ?? '') ? c.type! : 'smart_home'
+    by.set(kind, [...(by.get(kind) ?? []), c])
+  }
+  return SECTION_ORDER.filter((k) => by.has(k)).map((kind) => ({ kind, clients: by.get(kind)! }))
+}
+
+/** Whether a table can be split by kind: a smart home table with several kinds in it. */
+export function canSplit(g: ClientGroup): boolean {
+  return g.table === 'smart_home' && tableSections(g).length > 1
 }
 
 /** Fewer clients than this under a node stay as cards. */
@@ -141,14 +186,17 @@ export function tabulateClients(
           byPort.compare(a.node.label, b.node.label),
       )
       for (const r of list) tabled.add(r.node.id)
-      tables.push({
+      const table: ClientGroup = {
         id: `tbl:${parentId}|${key}`,
         parentId,
         clients: list.map((r) => r.node),
         online: list.filter((r) => r.node.online).length,
         table: key.split('|')[0] as TableKind,
         links: Object.fromEntries(list.map((r) => [r.node.id, r.edge])),
-      })
+      }
+      // A smart home table with several kinds is split by kind (lights, plugs...).
+      if (canSplit(table)) table.sections = tableSections(table)
+      tables.push(table)
     }
   }
   if (!tables.length) return view

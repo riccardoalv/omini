@@ -162,6 +162,21 @@ choices and the reasons behind them.
 - **Icons:** homelab software shows its logo alone; other devices show their
   type with an OS or brand badge; an unknown type shows the brand's logo, not
   a question mark.
+- **Smart home devices by what they do** (maintainer's decision,
+  2026-12-31, issue #125): light, switch (and dimmer, relay, button), plug,
+  sensor and thermostat are types of their own; a hub, a bridge or a device
+  whose kind is not known stays "smart home". From every source that says
+  it: the HomeKit category (`ci` of `_hap._tcp`, announced while paired
+  too), the Matter device type (`DT` of `_matterc._udp`, only while the
+  device can be commissioned: a paired Matter device announces no type),
+  UPnP (WeMo), product names and models (Shelly, Kasa and Tapo only for a
+  TP-Link, Meross, WiZ, LIFX, Nanoleaf, Nest, ecobee, tado), and the words of
+  the name in English and Portuguese ("living-room-lamp", "tomada-quarto").
+  Words only refine a device already known as smart home gear: a PC named
+  "lamp-desktop" stays a computer; badge readers and door controllers are
+  left as they are. Zigbee and Thread devices are not on the network: only
+  an integration (Home Assistant, a Hue bridge) could tell them. No custom
+  categories (areas and the type override already organize the map).
 - **Lists embedded for offline use:** IEEE OUI (MAC vendors), Simple Icons,
   Dashboard Icons, model names (Apple identifiers, Google Play's devices).
 - **A web title names an app only by a distinctive phrase**, and a title
@@ -514,6 +529,12 @@ tested with fixtures). The rules that are easy to break:
   infrastructure (servers, NAS, hypervisors, VMs) and anything with children
   keep their own card and link. A client's dragged position is not kept: it
   moves with its table.
+- **A smart home table is split by kind** (maintainer's decision,
+  2026-12-31, issue #125): when it holds more than one kind, its rows go
+  under a heading per kind (lights, switches and dimmers, plugs, sensors,
+  thermostats, air conditioners, appliances, solar inverters, UPS, other
+  last), always, with no button to turn it off. A table of one kind has no
+  headings.
 - **Wi-Fi networks** are mini nodes between an access point and its clients
   (a click folds them).
 - **Export** to PNG, SVG, draw.io or JSON, always of the whole map expanded,

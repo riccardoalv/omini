@@ -36,7 +36,7 @@ its settings are in **Integrations → Network scan**.
 | Open ports | Open ports | Services on about 85 common homelab ports (web, SSH, SMB, printers, cameras, media servers, *arr apps, Home Assistant, Proxmox...), and the ones the [insecure service](alerts.md#network-and-security) alert looks for: FTP (21), Telnet (23), IPMI (623), the Docker API without TLS (2375), VNC (5900, 5901), Redis (6379), TR-069 (7547), Elasticsearch (9200), Memcached (11211) and MongoDB (27017). Set your own list in **Advanced → Ports to check** (up to 1024) |
 | Reverse DNS | Reverse DNS | Names from this server's DNS, then from the gateway's DNS. Kubernetes cluster names (`*.cluster.local`, `<name>.<namespace>.svc.<domain>`, `<ip>.<namespace>.pod.<domain>`), which a DNS server running in a pod gives LAN addresses, are ignored |
 | NetBIOS | NetBIOS | Names of Windows and Samba machines |
-| mDNS / Bonjour | mDNS / Bonjour | What devices announce: names, models, services (AirPlay, Chromecast, printers, HomeKit...). Omini both asks and listens on UDP 5353 |
+| mDNS / Bonjour | mDNS / Bonjour | What devices announce: names, models, services (AirPlay, Chromecast, printers, HomeKit...), a HomeKit accessory's category and a Matter device's type while it can be paired. Omini both asks and listens on UDP 5353 |
 | SSDP / UPnP | SSDP / UPnP | Manufacturer and model of TVs, routers and media players, from their UPnP descriptions; the port mappings devices opened on the router. See [UPnP port mappings](#upnp-port-mappings) |
 | ONVIF | ONVIF | IP cameras and video recorders, with their model: a WS-Discovery probe (a small SOAP message, `dn:NetworkVideoTransmitter`) sent to the multicast group 239.255.255.250, UDP 3702, at the same time as mDNS and SSDP. Only cameras and recorders answer; their name, model, type and location scopes are kept. Answers are read for 3 seconds, at most one datagram's worth each |
 | Web page titles | Web page titles | The title of each web interface, to recognize apps (Proxmox, TrueNAS, Home Assistant...), and over HTTPS the names on its certificate (subject, alternative names, issuer), read on the same connection and never verified |
@@ -381,7 +381,7 @@ DHCP fingerprint, the model, UPnP, ONVIF, a TLS certificate, an integration, or
 
 | | Examples |
 |---|---|
-| Types | Firewall, router, switch, access point, server, NAS, hypervisor, virtual machine, computer, phone, tablet, TV, media player, speaker, printer, 3D printer, camera, video recorder (NVR), IP phone, UPS, solar inverter, smart home device, air conditioner, appliance, game console, wearable |
+| Types | Firewall, router, switch, access point, server, NAS, hypervisor, virtual machine, computer, phone, tablet, TV, media player, speaker, printer, 3D printer, camera, video recorder (NVR), IP phone, UPS, solar inverter, smart light, smart switch, smart plug, sensor, thermostat, other smart home device, air conditioner, appliance, game console, wearable |
 | Operating systems | Windows, macOS, iOS, Android, Linux distributions, FreeBSD-based firewalls... |
 | Brands | From the MAC vendor, mDNS, UPnP, ONVIF, the device's own pages or the authority that issued its certificate |
 | Products | Homelab software and appliances: Proxmox, TrueNAS, OPNsense, Home Assistant... |

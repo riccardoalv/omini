@@ -30,8 +30,13 @@ const (
 	Printer        = "printer"
 	Printer3D      = "3d_printer"
 	Camera         = "camera"
-	NVR            = "nvr" // a network video recorder (or DVR) the cameras record to
-	SmartHome      = "smart_home"
+	NVR            = "nvr"        // a network video recorder (or DVR) the cameras record to
+	SmartHome      = "smart_home" // a hub, a bridge, or one whose kind is not known
+	SmartLight     = "smart_light"
+	SmartPlug      = "smart_plug"
+	SmartSwitch    = "smart_switch" // a wall switch, a dimmer, a relay or a button
+	Sensor         = "sensor"
+	Thermostat     = "thermostat"
 	Appliance      = "appliance"
 	AirConditioner = "air_conditioner"
 	SolarInverter  = "solar_inverter"
@@ -661,6 +666,9 @@ func deviceType(s *state) {
 		s.set(&r.Type, in.Role, "integration:"+in.Role)
 	}
 	onvifType(s)
+	if typ, reason := accessory(s); typ != "" {
+		s.set(&r.Type, typ, reason)
+	}
 	for _, rule := range nameRules {
 		if r.Type != "" {
 			break
@@ -726,6 +734,7 @@ func deviceType(s *state) {
 	case r.Brand == "nintendo" || r.Brand == "playstation":
 		s.set(&r.Type, GameConsole, "vendor:"+in.Vendor)
 	}
+	smartHomeKind(s)
 	host := strings.ToLower(in.Hostname)
 	switch {
 	case r.OS == "ios" && strings.Contains(host, "ipad"):
