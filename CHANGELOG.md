@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/riccardoalv/omini/compare/v1.19.0...v1.20.0) (2026-12-31)
+
+
+### Features
+
+* tell smart home devices apart by what they do ([#126](https://github.com/riccardoalv/omini/issues/126)) ([0abb214](https://github.com/riccardoalv/omini/commit/0abb214477790346f5e3ee6dce97f20373e331aa))
+
 ## [1.19.0](https://github.com/riccardoalv/omini/compare/v1.18.0...v1.19.0) (2026-12-30)
 
 
