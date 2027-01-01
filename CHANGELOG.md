@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.20.1](https://github.com/riccardoalv/omini/compare/v1.20.0...v1.20.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **collector:** a missed SNMP read keeps the device's last one ([#130](https://github.com/riccardoalv/omini/issues/130)) ([4faf1b6](https://github.com/riccardoalv/omini/commit/4faf1b60876be78b45b319a16a8a27bd120a9b21))
+* **snmp:** a file system mounted read only is no disk ([#129](https://github.com/riccardoalv/omini/issues/129)) ([308b9ac](https://github.com/riccardoalv/omini/commit/308b9ac7b72619b408eecb3e9034f88f4512eed0))
+
 ## [1.20.0](https://github.com/riccardoalv/omini/compare/v1.19.0...v1.20.0) (2026-12-31)
 
 
