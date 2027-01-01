@@ -103,7 +103,14 @@ choices and the reasons behind them.
   host found there stays reported as it was until its address is checked
   again (no flapping offline). Each SNMP read has its own limit (20 s), and
   stops after 3 reads in a row get no answer (the device is then reported
-  with what it answered if its interfaces were read, else not that round).
+  with what it answered if its interfaces were read, else with its last good
+  read). **A missed SNMP read keeps the last one** (maintainer's choice,
+  2027-01-01, issue #128): a host the scan still finds whose read fails is
+  told with its last good read for up to 3 rounds, without its interfaces'
+  counters (no traffic from numbers that did not move; the next read
+  measures over the whole time), so a busy agent does not close its alerts
+  one round and open them again the next (a mail each time). A host no
+  longer found is not told.
   Rejected: a time limit that grows with the subnets (rounds would get
   longer than their interval) and fewer liveness ports (misses devices).
 - **SNMP is a method of the scan, not an integration**: every host is probed

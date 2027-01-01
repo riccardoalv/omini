@@ -128,7 +128,10 @@ The scan always ends before its time limit (45 s by default): if something
 is still running then (a routed sweep, ports and names, an SNMP read), it
 stops and the scan reports the hosts found so far, logging a warning that
 names what did not finish. One SNMP device can take at most 20 seconds, and
-its read stops after three requests in a row get no answer.
+its read stops after three requests in a row get no answer. A device that
+still answers on the network but misses its SNMP read (a busy access point)
+is shown with its last read, without traffic, for up to three rounds: its
+alerts neither close nor open again.
 
 To get names for devices on the router's networks, let the router register
 its DHCP leases in its DNS (OPNsense: **Services → Unbound DNS → General →
