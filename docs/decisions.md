@@ -588,6 +588,12 @@ tested with fixtures). The rules that are easy to break:
 - **Rules are pure functions of the topology** returning keys and
   parameters; **texts are translated in the UI**, never built on the server.
   An alert opens, refreshes and resolves by its key.
+- **A read-only file system is no disk** (maintainer's choice, 2027-01-01,
+  issue #128): an access point's or a router's root is its firmware, mounted
+  read only and always 100 % full, and raised a critical `disk_full`. The
+  SNMP read leaves out every file system `hrFSTable` says is read only
+  (`hrFSAccess`), whatever the device. Agents without that table are read as
+  before.
 - **A device DHCP moved** (decided 2026-10-24): when an integration fails
   and the network (a router's ARP or DHCP leases) sees its device's MAC at
   another address, `device_offline` (or `integration_failed`) carries

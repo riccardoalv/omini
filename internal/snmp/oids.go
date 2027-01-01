@@ -47,6 +47,7 @@ const (
 	oidHrStorage          = "1.3.6.1.2.1.25.2.3.1" // .2 type, .3 descr, .4 alloc units, .5 size, .6 used
 	oidHrStorageRAM       = ".1.3.6.1.2.1.25.2.1.2"
 	oidHrStorageFixedDisk = ".1.3.6.1.2.1.25.2.1.4"
+	oidHrFS               = "1.3.6.1.2.1.25.3.8.1" // .5 access (1 read-write, 2 read-only), .7 its hrStorageIndex
 )
 
 // lldpCapabilities names the bits of LLDP's system capabilities, in order
