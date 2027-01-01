@@ -41,7 +41,7 @@ attention) and **info** (worth knowing).
 | `high_swap` | warning above 50 % | Swap use of an online device |
 | `hot_cpu` | warning from 70 °C, critical from 85 °C¹ | The hottest CPU temperature sensor |
 | `hot_sensor` | warning | A disk sensor above 55 °C or a board sensor above 80 °C (CPUs are `hot_cpu`'s) |
-| `disk_full` | warning from 80 %, critical from 90 %¹ | Use of a disk or filesystem |
+| `disk_full` | warning from 80 %, critical from 90 %¹ | Use of a disk or filesystem. Not for a file system mounted read only (a device's firmware, always full) |
 | `update_pending` | warning | The device knows of a pending update (from its own last check; Omini never starts one) |
 | `reboot_pending` | info | The device asks for a restart (to finish an update or a change), whether or not an update is pending |
 | `dhcp_pool_full` | warning from 90 % | Addresses in use in a DHCP pool. A router that reports its networks' DHCP ranges but no pools is counted by Omini: its leases and reservations inside each range |

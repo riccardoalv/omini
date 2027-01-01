@@ -945,6 +945,7 @@ func collectResources(c *client, d *model.Device) error {
 		}
 	}
 	slices.Sort(indexes)
+	readOnly := c.readOnlyStorage()
 	ram := false
 	for _, n := range indexes {
 		idx := strconv.Itoa(n)
@@ -964,7 +965,7 @@ func collectResources(c *client, d *model.Device) error {
 			}
 		case oidHrStorageFixedDisk:
 			mount := storageMount(pduString(t[3][idx]))
-			if mount == "" || !ok1 || !ok2 || !ok3 || size == 0 || units == 0 || used > size {
+			if mount == "" || readOnly[idx] || !ok1 || !ok2 || !ok3 || size == 0 || units == 0 || used > size {
 				continue
 			}
 			d.Storage = append(d.Storage, model.Storage{
@@ -973,6 +974,26 @@ func collectResources(c *client, d *model.Device) error {
 		}
 	}
 	return cpuErr
+}
+
+// readOnlyStorage is the hrStorageIndex of every file system mounted read
+// only (hrFSTable): an access point's or a router's firmware, always full,
+// is no disk to fill. Agents without the table have none.
+func (c *client) readOnlyStorage() map[string]bool {
+	rows, err := c.walk(oidHrFS)
+	if err != nil {
+		return nil
+	}
+	t := table(rows)
+	out := map[string]bool{}
+	for idx, access := range t[5] {
+		if v, ok := pduInt(access); ok && v == 2 {
+			if s, ok := pduInt(t[7][idx]); ok && s > 0 {
+				out[strconv.FormatInt(s, 10)] = true
+			}
+		}
+	}
+	return out
 }
 
 // pseudoMounts are file systems an agent lists as fixed disks that are not

@@ -365,6 +365,32 @@ func TestStorageFromFixedDisks(t *testing.T) {
 	}
 }
 
+// An access point's root is its firmware, mounted read only and always full
+// (issue #128): hrFSTable says so, and it is no disk. A read-write file
+// system on the same agent still is.
+func TestReadOnlyFileSystemIsNoDisk(t *testing.T) {
+	const mib = 1 << 20
+	d := model.Device{Key: "x", Name: "ap", Storage: []model.Storage{
+		{Mount: "/", TotalBytes: model.Ptr(uint64(12 * mib)), UsedBytes: model.Ptr(uint64(12 * mib))},
+		{Mount: "/writable", TotalBytes: model.Ptr(uint64(40 * mib)), UsedBytes: model.Ptr(uint64(4 * mib))},
+	}}
+	pdus := snmptest.FromDevice(d, snmptest.Options{})
+	// hrFSTable: "/" read only on storage 31, "/writable" read-write on 32.
+	for fs, row := range map[int]struct{ access, storage int }{1: {2, 31}, 2: {1, 32}} {
+		pdus = append(pdus,
+			gosnmp.SnmpPDU{Name: fmt.Sprintf(".1.3.6.1.2.1.25.3.8.1.5.%d", fs), Type: gosnmp.Integer, Value: row.access},
+			gosnmp.SnmpPDU{Name: fmt.Sprintf(".1.3.6.1.2.1.25.3.8.1.7.%d", fs), Type: gosnmp.Integer, Value: row.storage})
+	}
+	agent := snmptest.Start(t, "public", pdus)
+	got, err := snmp.Collect(context.Background(), target(agent, "public"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := d.Storage[1:]; !reflect.DeepEqual(got.Storage, want) {
+		t.Fatalf("storage: %+v, want only %+v", got.Storage, want)
+	}
+}
+
 // IPv6 neighbors are ipNetToPhysicalTable's IPv6 rows, named by their port;
 // its IPv4 rows are ARP only for agents without ipNetToMediaTable.
 func TestNDPFromIPNetToPhysical(t *testing.T) {
