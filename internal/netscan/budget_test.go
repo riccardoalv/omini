@@ -314,3 +314,47 @@ func TestACutShortOrARPlessScanSweptNothing(t *testing.T) {
 		}
 	}
 }
+
+// A busy agent (an access point running its controller) times out on one
+// round: its last good read is told instead, without traffic counters, so
+// its alerts (a full disk) neither resolve nor open again. After
+// keepSNMPRounds misses in a row it is not told any more (issue #128).
+func TestAMissedSNMPReadKeepsTheLastOne(t *testing.T) {
+	s := &Integration{SNMPHostLimit: time.Second}
+	s.defaults()
+	h := &hostAcc{ip: netip.MustParseAddr("127.0.0.10")}
+	s.deep[h.ip.String()] = deepInfo{snmp: "public"}
+	answer := true
+	s.readSNMP = func(context.Context, snmp.Target) (model.Device, error) {
+		if !answer {
+			return model.Device{}, snmp.ErrNotAnswering
+		}
+		return model.Device{
+			Key: "ap", Name: "ap",
+			Storage:    []model.Storage{{Mount: "/data", TotalBytes: model.Ptr(uint64(100)), UsedBytes: model.Ptr(uint64(95))}},
+			Interfaces: []model.Interface{{Name: "eth0", RxBytes: model.Ptr(uint64(1000)), TxBytes: model.Ptr(uint64(2000))}},
+		}, nil
+	}
+	if out := s.collectSNMP(context.Background(), []*hostAcc{h}, nil); len(out) != 1 {
+		t.Fatalf("first read: %+v", out)
+	}
+	answer = false
+	for round := 1; round <= keepSNMPRounds; round++ {
+		out := s.collectSNMP(context.Background(), []*hostAcc{h}, nil)
+		if len(out) != 1 || len(out[0].Storage) != 1 {
+			t.Fatalf("missed read %d: the last one is not told: %+v", round, out)
+		}
+		if i := out[0].Interfaces[0]; i.RxBytes != nil || i.TxBytes != nil {
+			t.Fatalf("missed read %d: old counters told again: %+v", round, i)
+		}
+	}
+	if out := s.collectSNMP(context.Background(), []*hostAcc{h}, nil); len(out) != 0 {
+		t.Fatalf("after %d missed reads the last one is still told: %+v", keepSNMPRounds, out)
+	}
+	// It answers again: read as usual, with its counters.
+	answer = true
+	out := s.collectSNMP(context.Background(), []*hostAcc{h}, nil)
+	if len(out) != 1 || out[0].Interfaces[0].RxBytes == nil {
+		t.Fatalf("read again: %+v", out)
+	}
+}

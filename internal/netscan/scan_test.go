@@ -294,11 +294,11 @@ func TestAFailedProbeKeepsTheCredential(t *testing.T) {
 	if !read() {
 		t.Fatal("the switch was not read")
 	}
-	// The next deep scan finds the agent silent...
+	// The next deep scan finds the agent silent: its last read stands in...
 	agent.Drop(-1)
 	clock = clock.Add(7 * time.Hour)
-	if read() {
-		t.Fatal("a silent agent was read")
+	if !read() {
+		t.Fatal("a missed read dropped the switch at once")
 	}
 	// ...and it answers again on the round after.
 	agent.Drop(0)

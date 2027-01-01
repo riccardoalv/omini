@@ -58,7 +58,10 @@ type Integration struct {
 	deep map[string]deepInfo // per host (MAC, or IP when unknown)
 	// SNMP devices read, by device key: where to send a change.
 	agents map[string]agent
-	now    func() time.Time
+	// The last good SNMP read of each host (by address), told again for a
+	// few rounds when a read fails (see collectSNMP).
+	lastSNMP map[string]lastRead
+	now      func() time.Time
 	// ssdp browses SSDP (default browseSSDP; tests replace it).
 	ssdp func(ctx context.Context, wait time.Duration, allowed func(netip.Addr) bool) map[netip.Addr]announce
 	// onvif sends the ONVIF WS-Discovery probe (default browseONVIF; tests replace it).
@@ -748,7 +751,31 @@ func (s *Integration) snmpTarget(ip netip.Addr, credential string, v3 *snmp.V3) 
 	return t
 }
 
-// collectSNMP reads every host whose SNMP agent answered during the deep scan.
+// keepSNMPRounds is how many rounds in a row a host's last good SNMP read
+// stands in for reads that failed.
+const keepSNMPRounds = 3
+
+type lastRead struct {
+	device model.Device
+	misses int
+}
+
+// withoutCounters is a device read earlier, told again: its interfaces'
+// byte and error counters are left out, so no traffic is computed from
+// numbers that did not move (the next read measures over the whole time).
+func withoutCounters(d model.Device) model.Device {
+	d.Interfaces = slices.Clone(d.Interfaces)
+	for i := range d.Interfaces {
+		d.Interfaces[i].RxBytes, d.Interfaces[i].TxBytes = nil, nil
+		d.Interfaces[i].RxErrors, d.Interfaces[i].TxErrors = nil, nil
+	}
+	return d
+}
+
+// collectSNMP reads every host whose SNMP agent answered during the deep
+// scan. A host whose read fails (a busy agent timing out) is told with its
+// last good read for up to keepSNMPRounds rounds: one missed read must not
+// resolve its alerts and open them again on the next round.
 func (s *Integration) collectSNMP(ctx context.Context, hosts []*hostAcc, v3 *snmp.V3) []model.Device {
 	var (
 		mu  sync.Mutex
@@ -770,6 +797,25 @@ func (s *Integration) collectSNMP(ctx context.Context, hosts []*hostAcc, v3 *snm
 			} else {
 				slog.Debug("snmp read failed", "host", h.ip, "err", err)
 			}
+			if ctx.Err() != nil {
+				return // the scan itself stopped: nothing to stand in for
+			}
+			s.mu.Lock()
+			last, ok := s.lastSNMP[h.ip.String()]
+			if ok && last.misses < keepSNMPRounds {
+				last.misses++
+				s.lastSNMP[h.ip.String()] = last
+			} else {
+				ok = false
+				delete(s.lastSNMP, h.ip.String())
+			}
+			s.mu.Unlock()
+			if ok {
+				mu.Lock()
+				h.src = appendUnique(h.src, "snmp")
+				out = append(out, withoutCounters(last.device))
+				mu.Unlock()
+			}
 			return
 		}
 		mu.Lock()
@@ -781,6 +827,10 @@ func (s *Integration) collectSNMP(ctx context.Context, hosts []*hostAcc, v3 *snm
 			s.agents = map[string]agent{}
 		}
 		s.agents[d.Key] = agent{ip: h.ip, credential: credential}
+		if s.lastSNMP == nil {
+			s.lastSNMP = map[string]lastRead{}
+		}
+		s.lastSNMP[h.ip.String()] = lastRead{device: d}
 		s.mu.Unlock()
 	})
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
