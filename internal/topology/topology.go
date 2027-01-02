@@ -370,6 +370,7 @@ func BuildWith(sources []Source, opts Options) Topology {
 	for _, id := range managed {
 		b.addNeighborEdges(id)
 	}
+	b.throughDeclaredSwitches()
 	b.lagUplinks()
 	b.rememberFDB(opts.LastSeen)
 	b.placeUnlinkedDevices(managed)

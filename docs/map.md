@@ -207,6 +207,13 @@ stay on the map, placed by what other devices see of them. The rule applies
 on the side that has LLDP; a device reporting only CDP or MNDP on a port
 still links what it sees there.
 
+An unmanaged switch forwards LLDP untouched: when one machine behind it
+speaks LLDP, the managed switch lists it on its port as if it were cabled
+there. When an integration declares a device plugged into that same port
+(the unmanaged switch) with that machine behind it, the machine hangs from
+the declared device, and so does what the port's MAC table sees: the port
+keeps one link, to the declared device.
+
 ### Where a device stays
 
 A device stays where Omini last saw it **for sure** until it is seen

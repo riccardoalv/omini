@@ -219,6 +219,18 @@ choices and the reasons behind them.
 The topology is a pure function of the devices integrations report (no I/O,
 tested with fixtures). The rules that are easy to break:
 
+- **A declared switch in between takes the LLDP neighbor** (maintainer's
+  choice, 2027-01-02, issue #124): an unmanaged switch forwards LLDP, so the
+  managed switch above lists the one machine behind it that speaks LLDP as
+  cabled to its port. When a device an integration declares (a link of
+  protocol `other`) is plugged into that same port and also names that
+  machine, the port's LLDP link to the machine is dropped, the machine hangs
+  from the declared device (not the other way round, as a declared link
+  would say for a VM and its host), and what the port's MAC table sees goes
+  behind it too. Nothing declared, or a declared device that does not name
+  the machine: the LLDP link stays. An unknown unmanaged switch is still
+  found only by the MAC table (a segment).
+
 - **A stale neighbor entry is not presence** (agreed with the maintainer,
   2026-12-22). Routers keep ARP and NDP entries long after a host left (Linux
   collects them only above a minimum table size), which kept phones with
