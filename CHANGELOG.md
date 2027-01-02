@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.2](https://github.com/riccardoalv/omini/compare/v1.20.1...v1.20.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **topology:** a declared switch in between takes the LLDP neighbor ([#132](https://github.com/riccardoalv/omini/issues/132)) ([ae6c255](https://github.com/riccardoalv/omini/commit/ae6c25506f66c457add4c2f1e41c17bf5f7f0b9b))
+
 ## [1.20.1](https://github.com/riccardoalv/omini/compare/v1.20.0...v1.20.1) (2027-01-01)
 
 
